@@ -1,6 +1,6 @@
 // Biblioteca de ROMs no próprio aparelho (IndexedDB). Os metadados são leves (nome, sistema, tamanho, estatísticas)
 // e ficam num armazém separado dos ficheiros, para listar milhares de ROMs sem carregar os dados.
-import { unzipSync } from 'fflate';
+import { zipEntries, zipRead } from './zipstream';
 import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 
 const DB = 'steeldeck_roms';
@@ -55,92 +55,106 @@ export async function touchRom(id, patch) {
   await tx('meta', 'readwrite', async (m) => { const r = await req(m.get(id)); if (r) m.put({ ...r, ...patch(r) }); });
 }
 
-// identificador estável: sistema + nome + tamanho (importar o mesmo ficheiro duas vezes não duplica)
-const romId = (system, file) => `${system}|${file.name}|${file.size}`;
 const niceName = (name) => name.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').replace(/\s*[[(][^\])]*[\])]/g, (m) => m).trim();
 
-/**
- * Importa ficheiros (de um seletor, de uma pasta ou de arrastar e largar).
- * chooseSystem(file, candidatos) é chamado quando a extensão serve vários sistemas (ex.: .zip em MAME e Neo Geo);
- * devolve o id escolhido, ou null para saltar. A mesma escolha pode ser aplicada aos restantes ficheiros com essa extensão.
- * onProgress({ done, total, name }) dá o progresso; o ciclo cede a vez à interface entre ficheiros.
- */
-// ---------- packs .zip ----------
-// Um .zip pode ser (a) um pack com vários jogos de consola, (b) um jogo de consola embrulhado num .zip, ou
+// ---------- importação (ficheiros soltos, pastas e packs .zip de qualquer tamanho) ----------
+// Um .zip pode ser (a) um pack com muitos jogos (pastas NES/, SNES/, MAME/…), (b) um jogo de consola embrulhado, ou
 // (c) um romset de arcade (MAME/Neo Geo: ficheiros de chips sem extensão de consola), que tem de ficar inteiro.
-// (a) e (b) são abertos e cada jogo vira uma entrada da biblioteca; (c) fica como está.
+// (a) e (b) são lidos por partes (zipstream.js) e cada jogo vira uma entrada da biblioteca; (c) fica como está.
 const CONSOLE_EXTS = new Set(SYSTEMS.flatMap((x) => x.exts).filter((e) => !['zip', 'bin', 'html', 'htm'].includes(e)));
-const JUNK = /\.(txt|nfo|diz|jpe?g|png|gif|pdf|url|htm|html|xml|dat|md|ini|cfg|sfv|md5|sha1)$/i;
+const JUNK = /\.(txt|nfo|diz|jpe?g|png|gif|bmp|pdf|url|htm|html|xml|dat|md|ini|cfg|sfv|md5|sha1|db|exe|bat|sh|lnk|ds_store)$/i;
+const ARCHIVES = new Set(['7z', 'rar', 'gz', 'tar']);
 const base = (n) => n.split('/').pop();
-async function expandZip(file, depth = 0) {
-  if (depth > 2 || file.size > 1024 * 1024 * 1024) return [file];
-  let data;
-  try { data = new Uint8Array(await file.arrayBuffer()); } catch { return [file]; }
-  const entries = [];
-  try { unzipSync(data, { filter: (f) => { if (!f.name.endsWith('/')) entries.push(f); return false; } }); } catch { return [file]; } // só lista
-  const roms = entries.filter((f) => !JUNK.test(f.name) && !base(f.name).startsWith('.'));
-  const consoleRoms = roms.filter((f) => CONSOLE_EXTS.has(extOf(f.name)));
-  const innerZips = roms.filter((f) => extOf(f.name) === 'zip');
-  // pack de jogos .bin (Mega Drive/Atari): todos os ficheiros úteis são .bin grandes
-  const binPack = roms.length > 0 && roms.every((f) => extOf(f.name) === 'bin' && f.originalSize >= 2048);
-  const take = consoleRoms.length ? [...consoleRoms, ...innerZips] : innerZips.length && innerZips.length === roms.length ? innerZips : binPack ? roms : null;
-  if (!take) return [file]; // romset de arcade: fica inteiro
-  const out = [];
-  for (const f of take) {
-    let u8;
-    try { u8 = unzipSync(data, { filter: (x) => x.name === f.name })[f.name]; } catch { continue; }
-    if (!u8) continue;
-    const inner = new File([u8], base(f.name), { type: 'application/octet-stream' });
-    if (extOf(inner.name) === 'zip') out.push(...(await expandZip(inner, depth + 1))); else out.push(inner);
-    await new Promise((r) => setTimeout(r, 0));
-  }
-  return out.length ? out : [file];
+// sistema sugerido pelo caminho (pastas típicas dos packs)
+const HINTS = [
+  [/(^|[^a-z])(neo ?geo|ngeo)([^a-z]|$)/i, 'neogeo'], [/(^|[^a-z])(mame|arcade|fba|fbneo|cps[123]?)([^a-z]|$)/i, 'mame'],
+  [/(^|[^a-z])(snes|super ?nintendo|super ?famicom|sfc)([^a-z]|$)/i, 'snes'], [/(^|[^a-z])(nes|famicom|fc)([^a-z]|$)/i, 'nes'],
+  [/(^|[^a-z])(n64|nintendo ?64)([^a-z]|$)/i, 'n64'], [/(^|[^a-z])(gba|game ?boy ?advance)([^a-z]|$)/i, 'gba'],
+  [/(^|[^a-z])(genesis|mega ?drive|megadrive|md|smd)([^a-z]|$)/i, 'md'], [/(^|[^a-z])(sms|master ?system)([^a-z]|$)/i, 'sms'],
+  [/(^|[^a-z])(atari|2600|a26)([^a-z]|$)/i, 'atari2600'], [/(^|[^a-z])(pce|pc ?engine|turbo ?grafx|tg16)([^a-z]|$)/i, 'pce'],
+  [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'],
+];
+const hintOf = (path) => { const dir = path.split('/').slice(0, -1).join('/'); for (const [re, id] of HINTS) if (re.test(dir)) return id; return null; };
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+async function saveRom(system, name, blob, res) {
+  const id = `${system}|${name}|${blob.size}`;
+  const exists = await tx('meta', 'readonly', (m) => req(m.get(id)));
+  if (exists) { res.dup++; return; }
+  await tx(['meta', 'files'], 'readwrite', (m, f) => {
+    m.put({ id, system, name: niceName(name), file: name, size: blob.size, added: Date.now(), plays: 0, time: 0, last: 0 });
+    f.put(blob, id);
+  });
+  res.added++;
 }
 
+/**
+ * Importa ficheiros (seletor, pasta ou arrastar e largar), incluindo packs .zip com centenas/milhares de jogos.
+ * chooseSystem(file, candidatos) é chamado quando a extensão serve vários sistemas e o caminho não diz qual;
+ * devolve { system, all } ou null para saltar. onProgress({ done, total, name }) dá o progresso.
+ */
 export async function importFiles(fileList, { chooseSystem, onProgress, forceSystem } = {}) {
-  let files = [...fileList];
-  // abre os .zip primeiro (packs de jogos são separados em entradas individuais)
-  if (!forceSystem || !['mame', 'neogeo'].includes(forceSystem)) {
-    const exp = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      if (extOf(f.name) === 'zip') { onProgress?.({ done: i, total: files.length, name: `${f.name} (a abrir o pack…)` }); exp.push(...(await expandZip(f))); } else exp.push(f);
-    }
-    files = exp;
+  const res = { added: 0, dup: 0, skipped: [], bios: 0, packs: 0, archives: 0, full: false };
+  const remembered = {};
+  // 1) fila de trabalho: ficheiros soltos ou entradas de um zip (extraídas só quando chega a vez)
+  const queue = [];
+  const top = [...fileList];
+  for (let i = 0; i < top.length; i++) {
+    const f = top[i]; const path = f.webkitRelativePath || f.name;
+    if (extOf(f.name) !== 'zip' || ['mame', 'neogeo'].includes(forceSystem)) { queue.push({ file: f, path }); continue; }
+    onProgress?.({ done: 0, total: top.length, name: `${f.name} — ${'a ler o índice do pack…'}` });
+    let ents;
+    try { ents = await zipEntries(f); } catch { queue.push({ file: f, path }); continue; }
+    const roms = ents.filter((e) => !JUNK.test(e.name) && !base(e.name).startsWith('.') && !e.name.includes('__MACOSX'));
+    const isPack = roms.some((e) => CONSOLE_EXTS.has(extOf(e.name)) || extOf(e.name) === 'zip' || ARCHIVES.has(extOf(e.name)))
+      || (roms.length > 0 && roms.every((e) => extOf(e.name) === 'bin' && e.usize >= 2048));
+    if (!isPack) { queue.push({ file: f, path }); continue; } // romset de arcade: fica inteiro
+    res.packs++;
+    roms.forEach((e) => queue.push({ zip: f, ent: e, path: `${f.name.replace(/\.zip$/i, '')}/${e.name}` }));
   }
-  const res = { added: 0, dup: 0, skipped: [], bios: 0 };
-  const remembered = {}; // extensão -> sistema escolhido para "aplicar a todos"
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    onProgress?.({ done: i, total: files.length, name: file.name });
-    // ficheiros de BIOS conhecidos vão para o sítio certo
-    const biosFor = Object.values(SYSTEM).find((s) => s.bios && s.bios.file.toLowerCase() === file.name.toLowerCase());
+  // 2) processa a fila
+  for (let i = 0; i < queue.length; i++) {
+    const it = queue[i]; let file = it.file; const name = base(it.path); const ext = extOf(name);
+    if (i % 4 === 0) onProgress?.({ done: i, total: queue.length, name });
+    if (ARCHIVES.has(ext)) { res.archives++; continue; }
+    const hint = forceSystem || hintOf(it.path);
+    if (it.zip) {
+      if (!CONSOLE_EXTS.has(ext) && ext !== 'zip' && ext !== 'bin') { continue; } // ficheiros soltos de romsets dentro do pack
+      let u8 = null;
+      try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
+      if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
+      file = new File([u8], name, { type: 'application/octet-stream' });
+      // zip dentro do pack: jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
+      if (ext === 'zip' && !['mame', 'neogeo'].includes(hint)) {
+        try {
+          const inner = (await zipEntries(file)).filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
+          if (inner.length) { inner.forEach((e) => queue.splice(i + 1, 0, { zip: file, ent: e, path: `${it.path.replace(/[^/]+$/, '')}${base(e.name)}` })); continue; }
+        } catch { /* não é zip válido: segue como ficheiro */ }
+      }
+    }
+    // BIOS conhecidas vão para o sítio certo
+    const biosFor = Object.values(SYSTEM).find((x) => x.bios && x.bios.file.toLowerCase() === name.toLowerCase());
     if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; continue; }
-    const auto = systemsFor(file.name); // dentro de um sistema, só força quando a extensão serve esse sistema
+    const auto = systemsFor(name);
     let cands = forceSystem && (auto.some((x) => x.id === forceSystem) || !auto.length) ? [SYSTEM[forceSystem]] : auto;
-    if (!cands.length) { res.skipped.push(`${file.name} (${'formato não suportado'})`); continue; }
+    if (!cands.length) { if (!it.zip) res.skipped.push(`${name} (formato não suportado)`); continue; }
     let system = cands[0].id;
     if (cands.length > 1) {
-      const ext = file.name.split('.').pop().toLowerCase();
-      if (remembered[ext]) system = remembered[ext];
+      if (hint && cands.some((x) => x.id === hint)) system = hint;
+      else if (remembered[ext]) system = remembered[ext];
       else {
         const pick = chooseSystem ? await chooseSystem(file, cands) : { system: cands[0].id };
-        if (!pick || !pick.system) { res.skipped.push(`${file.name} (ignorado)`); continue; }
+        if (!pick || !pick.system) { res.skipped.push(`${name} (ignorado)`); continue; }
         system = pick.system; if (pick.all) remembered[ext] = system;
       }
     }
-    const id = romId(system, file);
-    const exists = await tx('meta', 'readonly', (m) => req(m.get(id)));
-    if (exists) { res.dup++; continue; }
-    const blob = file.slice(0, file.size, file.type || 'application/octet-stream');
-    await tx(['meta', 'files'], 'readwrite', (m, f) => {
-      m.put({ id, system, name: niceName(file.name), file: file.name, size: file.size, added: Date.now(), plays: 0, time: 0, last: 0 });
-      f.put(blob, id);
-    });
-    res.added++;
-    if (i % 8 === 7) await new Promise((r) => setTimeout(r, 0)); // não bloquear a interface em coleções grandes
+    try { await saveRom(system, name, it.zip ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
+      if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) { res.full = true; break; }
+      res.skipped.push(`${name} (${e.message || e})`);
+    }
+    if (i % 6 === 5) await tick(); // não bloquear a interface em packs grandes
   }
-  onProgress?.({ done: files.length, total: files.length, name: '' });
+  onProgress?.({ done: queue.length, total: queue.length, name: '' });
   changed();
   return res;
 }

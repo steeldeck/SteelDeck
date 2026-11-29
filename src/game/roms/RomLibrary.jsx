@@ -1,7 +1,7 @@
-// Biblioteca de sistemas e ROMs: grelha com contagens, pesquisa, IMPORT GAME (ficheiros, pasta, arrastar e largar),
-// escolha manual do sistema quando a extensão é ambígua (.zip MAME/Neo Geo, .bin Mega Drive) e BIOS por sistema.
+// Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
+// de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Upload, FolderOpen, Search, Play, Trash2, Cpu, ArrowLeft, AlertTriangle, HardDrive } from 'lucide-react';
+import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
 import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus } from './library';
 import { t } from '@/i18n';
@@ -14,14 +14,32 @@ const PAGE = 150;
 // pedido de importação vindo do menu ≡ (abre logo o seletor de ficheiros)
 export const IMPORT_EVT = 'steeldeck:rom-import';
 
+// capa gerada para cada ROM: cor do sistema, nome curto e inicial do jogo
+const SYS_HUE = { atari2600: 25, mame: 0, neogeo: 45, n64: 140, nes: 350, snes: 270, sms: 210, md: 220, pce: 30, gba: 260, zx: 190, html5: 100 };
+const SHORT = { atari2600: '2600', mame: 'MAME', neogeo: 'NEO·GEO', n64: 'N64', nes: 'NES', snes: 'SNES', sms: 'SMS', md: 'MEGA DRIVE', pce: 'PC ENGINE', gba: 'GBA', zx: 'ZX', html5: 'HTML5' };
+function RomCover({ rom }) {
+  const h = SYS_HUE[rom.system] ?? 40;
+  return (
+    <div className="shrink-0 rounded-sm overflow-hidden relative flex flex-col items-center justify-between py-2" style={{ width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)',
+      background: `linear-gradient(160deg, hsl(${h} 45% 22%), hsl(${h} 50% 8%))` }}>
+      <span className="text-[8px] font-bold tracking-widest px-1 text-center" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
+      <span className="text-3xl font-black" style={{ color: `hsl(${h} 90% 80%)`, textShadow: `0 0 12px hsl(${h} 90% 50%)` }}>{(rom.name.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase()}</span>
+      <span className="text-[7px] uppercase tracking-wider px-1 truncate max-w-full" style={{ color: `hsl(${h} 60% 70%)` }}>{rom.file.split('.').pop()}</span>
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)' }} />
+    </div>
+  );
+}
+const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString('pt-PT') : '');
+
 export default function RomLibrary({ onPlay }) {
   const [roms, setRoms] = useState([]);
   const [bios, setBiosSet] = useState(new Set());
   const [sys, setSys] = useState(null);
   const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(null); // { done, total, name }
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem('pb_rom_view') || 'shelf'; } catch { return 'shelf'; } });
+  const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState('');
-  const [ask, setAsk] = useState(null);   // { file, cands, resolve }
+  const [ask, setAsk] = useState(null);
   const [shown, setShown] = useState(PAGE);
   const [drag, setDrag] = useState(false);
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
@@ -33,13 +51,14 @@ export default function RomLibrary({ onPlay }) {
     window.addEventListener(IMPORT_EVT, open);
     return () => window.removeEventListener(IMPORT_EVT, open);
   }, []);
-  useEffect(() => setShown(PAGE), [sys, q]);
+  useEffect(() => setShown(PAGE), [sys, q, mode]);
+  const pickMode = (m) => { setMode(m); try { localStorage.setItem('pb_rom_view', m); } catch { /* sem armazenamento */ } };
 
   const counts = useMemo(() => { const c = {}; roms.forEach((r) => { c[r.system] = (c[r.system] || 0) + 1; }); return c; }, [roms]);
   const needle = q.trim().toLowerCase();
-  const list = useMemo(() => roms.filter((r) => (!sys || r.system === sys) && (!needle || r.name.toLowerCase().includes(needle)))
-    .sort((a, b) => (b.last || 0) - (a.last || 0) || a.name.localeCompare(b.name)), [roms, sys, needle]);
-  const systems = SYSTEMS.filter((s) => !needle || s.label.toLowerCase().includes(needle) || roms.some((r) => r.system === s.id && r.name.toLowerCase().includes(needle)));
+  const list = useMemo(() => roms.filter((r) => (!sys || r.system === sys) && (!needle || r.name.toLowerCase().includes(needle) || r.file.toLowerCase().includes(needle)))
+    .sort((a, b) => (mode === 'files' ? (b.added || 0) - (a.added || 0) : (b.last || 0) - (a.last || 0)) || a.name.localeCompare(b.name)), [roms, sys, needle, mode]);
+  const usedSystems = SYSTEMS.filter((x) => counts[x.id]).length;
 
   async function doImport(files, forceSystem) {
     if (!files?.length) return;
@@ -50,8 +69,10 @@ export default function RomLibrary({ onPlay }) {
         onProgress: (p) => setBusy(p),
         chooseSystem: (file, cands) => new Promise((resolve) => setAsk({ file, cands, resolve })),
       });
-      const parts = [r.added && t('{n} jogo(s) importado(s)', { n: r.added }), r.dup && t('{n} já existia(m)', { n: r.dup }), r.bios && t('{n} BIOS guardada(s)', { n: r.bios }),
-        r.skipped.length && `${t('{n} ignorado(s)', { n: r.skipped.length })}: ${r.skipped.slice(0, 3).join(', ')}${r.skipped.length > 3 ? '…' : ''}`].filter(Boolean);
+      const parts = [r.packs && t('{n} pack(s) aberto(s)', { n: r.packs }), r.added && t('{n} jogo(s) importado(s)', { n: r.added }), r.dup && t('{n} já existia(m)', { n: r.dup }), r.bios && t('{n} BIOS guardada(s)', { n: r.bios }),
+        r.archives && t('{n} ficheiro(s) .7z/.rar dentro do pack não abertos (só .zip)', { n: r.archives }),
+        r.skipped.length && `${t('{n} ignorado(s)', { n: r.skipped.length })}: ${r.skipped.slice(0, 3).join(', ')}${r.skipped.length > 3 ? '…' : ''}`,
+        r.full && t('Armazenamento do aparelho cheio: parei a importação.')].filter(Boolean);
       setMsg(parts.join(' · ') || t('Nada para importar.'));
     } catch (e) { setMsg(`${t('Erro ao importar')}: ${e.message || e}`); }
     setBusy(null);
@@ -59,96 +80,98 @@ export default function RomLibrary({ onPlay }) {
   const answer = (system, all) => { ask?.resolve(system ? { system, all } : null); setAsk(null); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); doImport(e.dataTransfer.files, sys || undefined); };
   const S = sys ? SYSTEM[sys] : null;
+  const del = (r) => { if (confirm(t('Apagar {n} da biblioteca?', { n: r.name }))) removeRom(r.id); };
 
   return (
-    <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
+    <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
+      style={drag ? { outline: '1px dashed rgb(var(--c))', outlineOffset: 4 } : undefined}>
       <input ref={fileRef} type="file" multiple className="sr-only" onChange={(e) => { doImport(e.target.files, sys || undefined); e.target.value = ''; }} />
       <input ref={dirRef} type="file" multiple webkitdirectory="" directory="" className="sr-only" onChange={(e) => { doImport(e.target.files, sys || undefined); e.target.value = ''; }} />
       <input ref={biosRef} type="file" className="sr-only" onChange={async (e) => { const f = e.target.files[0]; if (f && biosFor.current) { await setBios(biosFor.current, f); setMsg(t('BIOS de {s} guardada.', { s: SYSTEM[biosFor.current].label })); } e.target.value = ''; }} />
 
-      <div className="flex items-center gap-2 mb-2">
-        {S ? (
-          <button type="button" onClick={() => setSys(null)} className="flex items-center gap-1.5 text-xs uppercase tracking-wider font-bold flex-1 text-left"><ArrowLeft size={14} /> {t(S.label)} ({counts[sys] || 0})</button>
-        ) : (
-          <h3 className="flex-1 flex items-center gap-2 text-xs uppercase tracking-wider font-bold"><Cpu size={14} />{' '}{t('Sistemas')} ({SYSTEMS.length}) · {roms.length} {t('jogos')}</h3>
-        )}
-        <button type="button" onClick={() => dirRef.current?.click()} className="flex items-center gap-1.5 px-2 py-1.5 rounded-sm text-[10px] uppercase tracking-wider rd-card" style={btn}><FolderOpen size={13} /> {t('Pasta')}</button>
-      </div>
+      {/* cabeçalho como a Base de Conhecimento */}
+      <h3 className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold"><Cpu size={14} />{' '}{t('Biblioteca de jogos')}</h3>
+      <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'rgb(var(--c) / 0.6)' }}>{t('{n} jogos · {s} sistemas', { n: roms.length, s: usedSystems })}</p>
       <p className="text-[10px] mb-3" style={{ color: 'rgb(var(--c) / 0.55)' }}>
-        {t('As ROMs ficam só neste aparelho (IndexedDB). O sistema é detetado pela extensão; .zip e .bin perguntam qual é. O motor de emulação (EmulatorJS, núcleos libretro) descarrega-se da internet na primeira vez que abres cada sistema.')}
+        {t('ROMs, packs .zip (com dezenas ou milhares de jogos) e jogos .html teus. Os packs são abertos e cada jogo fica em separado, com o sistema detetado pela extensão e pelas pastas. Tudo fica neste aparelho; o motor de emulação descarrega-se na primeira vez de cada sistema.')}
       </p>
-
-      <div className="flex items-center gap-2 mb-3 px-2 py-1.5 rounded-sm" style={btn}>
-        <Search size={13} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Pesquisar jogo ou sistema…')} className="flex-1 bg-transparent outline-none text-xs" style={{ color: 'rgb(var(--c))' }} />
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center justify-center gap-2 py-2.5 rounded-sm text-[11px] uppercase tracking-wider font-bold rd-card" style={btn}><Upload size={14} /> {t('Ficheiros')}</button>
+        <button type="button" onClick={() => dirRef.current?.click()} className="flex items-center justify-center gap-2 py-2.5 rounded-sm text-[11px] uppercase tracking-wider font-bold rd-card" style={btn}><FolderOpen size={14} /> {t('Pasta')}</button>
       </div>
-
-      {/* IMPORT GAME */}
-      <button type="button" onClick={() => fileRef.current?.click()} className="w-full flex flex-col items-center gap-1 py-4 mb-3 rounded-md rd-card"
-        style={{ ...card, border: `1px ${drag ? 'solid' : 'dashed'} rgb(var(--c) / ${drag ? 1 : 0.5})`, boxShadow: drag ? '0 0 18px rgb(var(--c) / 0.4)' : card.boxShadow }}>
-        <span className="flex items-center gap-2 text-sm font-bold tracking-widest" style={{ color: 'rgb(var(--c))', textShadow: '0 0 8px rgb(var(--c) / 0.5)' }}><Upload size={18} /> IMPORT GAME</span>
-        <span className="text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.6)' }}>{S ? t('Adicionar a {s}', { s: S.label }) : t('Upload / Add ROM · arrasta ficheiros para aqui')}</span>
-      </button>
       {busy && (
         <div className="mb-3">
           <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgb(var(--c) / 0.15)' }}><div className="h-full" style={{ width: `${(busy.done / Math.max(1, busy.total)) * 100}%`, background: 'rgb(var(--c))' }} /></div>
-          <p className="text-[10px] mt-1" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('A importar {a} de {b}', { a: busy.done, b: busy.total })} {busy.name}</p>
+          <p className="text-[10px] mt-1 truncate" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('A importar {a} de {b}', { a: busy.done, b: busy.total })} · {busy.name}</p>
         </div>
       )}
       {msg && <p className="text-[11px] mb-3" style={{ color: '#ffaa00' }}>{msg}</p>}
 
-      {!S ? (
-        <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
-          {systems.map((s) => (
-            <li key={s.id}>
-              <button type="button" onClick={() => setSys(s.id)} className="w-full h-full p-3 rounded-sm text-center rd-card" style={card}>
-                <span className="block text-xs sm:text-sm font-bold uppercase tracking-wider" style={{ color: 'rgb(var(--c))' }}>{t(s.label)} ({counts[s.id] || 0})</span>
-                <span className="block text-[9px] mt-1 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.55)' }}>{s.exts.map((x) => `.${x}`).join(' ')}</span>
-                {s.bios && <span className="block text-[9px] mt-1" style={{ color: bios.has(s.id) ? 'rgb(var(--c) / 0.7)' : s.bios.required ? '#ff8a4a' : 'rgb(var(--c) / 0.5)' }}>{bios.has(s.id) ? `✓ BIOS ${s.bios.file}` : `${s.bios.required ? '⚠ ' : ''}BIOS ${s.bios.file}${s.bios.required ? '' : ` (${t('opcional')})`}`}</span>}
+      <div className="flex items-center gap-2 mb-3">
+        <div className="flex-1 flex items-center gap-2 px-2 py-2 rounded-sm" style={btn}>
+          <Search size={13} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Procurar jogo…')} className="flex-1 bg-transparent outline-none text-xs" style={{ color: 'rgb(var(--c))' }} />
+        </div>
+        {[['shelf', LayoutGrid, t('Estante')], ['files', List, t('Ficheiros')]].map(([m, Icon, l]) => (
+          <button key={m} type="button" onClick={() => pickMode(m)} aria-pressed={mode === m} title={l} className="flex items-center gap-1 px-2 py-2 rounded-sm text-[10px] uppercase tracking-wider"
+            style={{ ...btn, background: mode === m ? 'rgb(var(--c))' : btn.background, color: mode === m ? 'rgb(var(--cb))' : btn.color }}><Icon size={13} /><span className="hidden sm:inline">{l}</span></button>
+        ))}
+      </div>
+
+      {/* filtro por sistema */}
+      <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2" style={{ scrollbarWidth: 'thin' }}>
+        <button type="button" onClick={() => setSys(null)} className="shrink-0 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider" style={{ ...btn, background: !sys ? 'rgb(var(--c))' : btn.background, color: !sys ? 'rgb(var(--cb))' : btn.color }}>{t('Todos')} ({roms.length})</button>
+        {SYSTEMS.map((x) => (
+          <button key={x.id} type="button" onClick={() => setSys(sys === x.id ? null : x.id)} className="shrink-0 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider"
+            style={{ ...btn, opacity: counts[x.id] || sys === x.id ? 1 : 0.55, background: sys === x.id ? 'rgb(var(--c))' : btn.background, color: sys === x.id ? 'rgb(var(--cb))' : btn.color }}>{t(x.label)} ({counts[x.id] || 0})</button>
+        ))}
+      </div>
+      {S && (S.note || S.bios) && (
+        <div className="p-3 rounded-sm mb-3 text-[10px] uppercase tracking-wider" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033', color: '#ffaa00bb' }}>
+          <p className="flex gap-2"><AlertTriangle size={13} className="shrink-0" /> {[S.note && t(S.note), S.bios && t(S.bios.note)].filter(Boolean).join(' ')}</p>
+          {S.bios && (
+            <button type="button" onClick={() => { biosFor.current = S.id; biosRef.current?.click(); }} className="mt-2 flex items-center gap-1.5 px-2 py-1 rounded-sm" style={btn}>
+              <HardDrive size={12} /> {bios.has(S.id) ? `✓ ${t('Substituir BIOS')}` : t('Importar BIOS')} ({S.bios.file})
+            </button>
+          )}
+        </div>
+      )}
+
+      {list.length === 0 ? (
+        <p className="p-3 rounded-sm text-[11px] mb-4" style={{ ...card, color: 'rgb(var(--c) / 0.6)' }}>{needle ? t('Nenhum jogo com esse nome.') : t('Ainda não há jogos. Usa FICHEIROS ou PASTA, ou arrasta ROMs e packs .zip para aqui.')}</p>
+      ) : mode === 'shelf' ? (
+        <ul className="grid gap-2.5 sm:grid-cols-2 mb-4">
+          {list.slice(0, shown).map((r) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => onPlay(r)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={card}>
+                <RomCover rom={r} />
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className="self-start text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(SYSTEM[r.system]?.label || r.system)}</span>
+                  <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.name}</span>
+                  <span className="text-[10px] mt-0.5 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.6)' }}>{r.file.split('.').pop()} · {fmtSize(r.size)}</span>
+                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)' }}>{r.plays ? t('Jogado {n} vez(es) · última vez {d}', { n: r.plays, d: fmtDate(r.last) }) : t('Ainda não jogado. Toca para jogar.')}</span>
+                  <span className="mt-auto pt-2 flex items-center gap-1 text-[10px]" style={{ color: 'rgb(var(--c) / 0.55)' }}><Play size={11} /> {t('Importado {d}', { d: fmtDate(r.added) })} · offline</span>
+                </span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <>
-          {(S.note || S.bios) && (
-            <div className="p-3 rounded-sm mb-3 text-[10px] uppercase tracking-wider" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033', color: '#ffaa00bb' }}>
-              <p className="flex gap-2"><AlertTriangle size={13} className="shrink-0" /> {[S.note && t(S.note), S.bios && t(S.bios.note)].filter(Boolean).join(' ')}</p>
-              {S.bios && (
-                <button type="button" onClick={() => { biosFor.current = S.id; biosRef.current?.click(); }} className="mt-2 flex items-center gap-1.5 px-2 py-1 rounded-sm" style={btn}>
-                  <HardDrive size={12} /> {bios.has(S.id) ? t('Substituir BIOS') : t('Importar BIOS')} ({S.bios.file})
-                </button>
-              )}
-            </div>
-          )}
-          {list.length === 0 ? (
-            <p className="p-3 rounded-sm text-[11px] mb-4" style={{ ...card, color: 'rgb(var(--c) / 0.6)' }}>{needle ? t('Nenhum jogo com esse nome.') : t('Ainda não há jogos deste sistema. Usa IMPORT GAME ou arrasta os ficheiros para aqui.')}</p>
-          ) : (
-            <ul className="grid gap-1.5 mb-4">
-              {list.slice(0, shown).map((r) => (
-                <li key={r.id} className="flex items-center gap-2 p-2 rounded-sm" style={card}>
-                  <button type="button" onClick={() => onPlay(r)} className="flex-1 min-w-0 text-left">
-                    <span className="block text-xs font-bold truncate" style={{ color: 'rgb(var(--c))' }}>{r.name}</span>
-                    <span className="block text-[9px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.55)' }}>{r.file} · {fmtSize(r.size)}{r.plays ? ` · ${t('{n} sessões', { n: r.plays })}` : ''}</span>
-                  </button>
-                  <button type="button" onClick={() => onPlay(r)} aria-label={t('Jogar')} className="p-2 rounded-sm" style={btn}><Play size={14} /></button>
-                  <button type="button" onClick={() => { if (confirm(t('Apagar {n} da biblioteca?', { n: r.name }))) removeRom(r.id); }} aria-label={t('Apagar')} className="p-2 rounded-sm" style={btn}><Trash2 size={14} /></button>
-                </li>
-              ))}
-              {list.length > shown && <li><button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button></li>}
-            </ul>
-          )}
-        </>
-      )}
-      {!S && needle && list.length > 0 && (
         <ul className="grid gap-1.5 mb-4">
-          {list.slice(0, 30).map((r) => (
-            <li key={r.id}><button type="button" onClick={() => onPlay(r)} className="w-full flex items-center gap-2 p-2 rounded-sm text-left" style={card}>
-              <Play size={13} /><span className="flex-1 truncate text-xs">{r.name}</span><span className="text-[9px] uppercase" style={{ color: 'rgb(var(--c) / 0.55)' }}>{SYSTEM[r.system]?.label}</span>
-            </button></li>
+          {list.slice(0, shown).map((r) => (
+            <li key={r.id} className="flex items-center gap-2 p-2.5 rounded-sm" style={card}>
+              <FileArchive size={15} className="shrink-0" />
+              <button type="button" onClick={() => onPlay(r)} className="flex-1 min-w-0 text-left">
+                <span className="block text-xs font-bold truncate" style={{ color: 'rgb(var(--c))' }}>{r.name}</span>
+                <span className="block text-[9px] uppercase tracking-wider truncate" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t(SYSTEM[r.system]?.label || r.system)} · {r.file.split('.').pop()} · {fmtSize(r.size)} · {fmtDate(r.added)}{r.plays ? ` · ${t('{n} sessões', { n: r.plays })}` : ''}</span>
+              </button>
+              <button type="button" onClick={() => onPlay(r)} aria-label={t('Jogar')} className="p-1.5 rounded-sm" style={btn}><Play size={14} /></button>
+              <button type="button" onClick={() => del(r)} aria-label={t('Apagar')} className="p-1.5 rounded-sm" style={{ ...btn, color: '#ff6a4a', borderColor: '#ff6a4a66' }}><Trash2 size={14} /></button>
+            </li>
           ))}
         </ul>
       )}
+      {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}
 
       {ask && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3" style={{ background: '#000000b3' }} role="dialog" aria-modal="true">
@@ -157,7 +180,7 @@ export default function RomLibrary({ onPlay }) {
             <p className="text-[11px] mb-3 break-all" style={{ color: 'rgb(var(--c) / 0.75)' }}>{ask.file.name}</p>
             <div className="grid gap-2 mb-3">
               {ask.cands.map((c) => (
-                <button key={c.id} type="button" onClick={() => answer(c.id, document.getElementById('rom-all')?.checked)} className="p-2 rounded-sm text-left text-xs font-bold" style={btn}>{c.label}</button>
+                <button key={c.id} type="button" onClick={() => answer(c.id, document.getElementById('rom-all')?.checked)} className="p-2 rounded-sm text-left text-xs font-bold" style={btn}>{t(c.label)}</button>
               ))}
             </div>
             <label className="flex items-center gap-2 text-[10px] mb-3"><input id="rom-all" type="checkbox" defaultChecked /> {t('Usar para os outros ficheiros com esta extensão')}</label>
