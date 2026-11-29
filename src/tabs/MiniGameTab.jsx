@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Gamepad2, Swords, Shield, Zap, TrendingUp, Rocket, Worm, Heart, Crosshair, Trophy, Bug, Gauge, Joystick } from 'lucide-react';
+import { Gamepad2, Swords, Shield, Zap, TrendingUp, Rocket, Worm, Heart, Crosshair, Trophy, Bug, Gauge, Joystick, CircleDot, Target, Repeat } from 'lucide-react';
 import { mountEraWar, loadStats } from '../game/eraWar';
 import { createGame, step, train, DIFFICULTY } from '../game/eraWar/logic';
 import { render, themeColors, CANVAS } from '../game/eraWar/render';
@@ -10,6 +10,7 @@ import { mountSnake, createSnake } from '../game/lcd/snake';
 import { createScreen, demoInput, runLoop, loadBest, getSound, setSound } from '../game/lcd/engine';
 import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS } from '../game/gameRemote';
 import { useGameRemote } from '../game/useGameRemote';
+import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } from '../game/pinball';
 import { X } from 'lucide-react';
 import '../game/lcd/lcd.css';
 import { t } from '@/i18n';
@@ -18,6 +19,7 @@ const GAMES = [
   { id: 'erawar', name: t('Guerra das Eras'), sub: t('Defesa de base'), icon: Swords },
   { id: 'space', name: t('Patrulha Estelar'), sub: t('Nave · LCD'), icon: Rocket },
   { id: 'snake', name: t('Cobra'), sub: t('Cobrinha · LCD'), icon: Worm },
+  { id: 'pinball', name: t('Pinball do Bunker'), sub: t('Pinball · mesa'), icon: CircleDot },
 ];
 const LCD_INFO = {
   space: {
@@ -57,6 +59,23 @@ function LcdGame({ kind, onExit, autoStart }) {
     el.scrollIntoView({ block: 'start' });
     return stop;
   }, [kind, onExit]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
+}
+
+// Pinball: a mesa a jogar sozinha no cartão
+function PinballPreview() {
+  const ref = useRef(null);
+  useEffect(() => pinballPreview(ref.current), []);
+  return <canvas ref={ref} className="block mx-auto" style={{ width: 'min(100%, 240px)', aspectRatio: '1080 / 1934' }} aria-hidden="true" />;
+}
+function PinballGame({ onExit, autoStart }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    const stop = mountPinball(el, { onExit, autoStart });
+    el.scrollIntoView({ block: 'start' });
+    return stop;
+  }, [onExit]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
 }
 
@@ -123,6 +142,18 @@ const HELP = {
     [t('Bónus'), t('Um bicho aparece por pouco tempo e vale mais pontos.')],
     [t('Pausa / sair'), t('Botão A ou P · SAIR ou Esc.')],
   ],
+  pinball: [
+    [t('Objetivo'), t('Enche o anel interno do núcleo (9 luzes) para completar o bunker. Começas com 3 bolas e cada 1000 pontos dá uma bola extra.')],
+    [t('Anel externo'), t('Cada 1000 pontos acende uma bolinha azul. Com as 18 acesas, o anel interno ganha uma luz e a mesa passa ao MODO NOTURNO: só o néon fica ligado, a bola brilha e o anel volta a contar, agora a vermelho. Ao encher outra vez, volta o dia.')],
+    [t('Flippers'), t('Toca na metade esquerda/direita da mesa ou nos botões ◀ ▶. PC: ← / A / Shift esq. e → / D / Shift dir.')],
+    [t('Lançar'), t('Segura LANÇAR (ou ↓ / Espaço) para carregar a mola e solta para disparar. Com meia força a bola cai numa pista do topo: SKILL SHOT.')],
+    [t('Nudge e TILT'), t('Botões ⇠ ⇡ ⇢ ou Z, W, X abanam a mesa. Abanar demais dá TILT: perdes os flippers até a bola cair.')],
+    [t('Multiplicador'), t('Acende as 3 pistas do topo para subir o multiplicador até 5X. O bónus no fim da bola é multiplicado.')],
+    [t('Missões'), t('Segue a missão no topo: dá pontos, acende as cápsulas verdes e, a cada 4 missões, sobes de patente.')],
+    [t('Firewall e órbita'), t('3 alvos à direita rompem a Firewall; a rampa roxa à esquerda dá órbitas.')],
+    [t('Bola salva'), t('Nos primeiros 10 s depois do lançamento, a bola volta se cair (luz SAVE).')],
+    [t('Pausa / sair'), t('❚❚ ou P · SAIR ou Esc · R reinicia · CRT muda para a cor do tema.')],
+  ],
 };
 function GamePanel({ kind, game, onClose }) {
   const stats = loadStats();
@@ -147,6 +178,10 @@ function GamePanel({ kind, game, onClose }) {
                     <td className="py-1 text-right tabular-nums w-14" style={{ color: 'rgb(var(--c) / 0.6)' }}>{n ? `${Math.round((st.w / n) * 100)}%` : '—'}</td>
                   </tr>); })}
               </tbody></table>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded-sm" style={{ border: '1px solid rgb(var(--c) / 0.2)' }}>
+              <span className="uppercase tracking-wider font-bold" style={{ color: '#ffb000' }}>{t('Pinball do Bunker')}</span>
+              <span className="tabular-nums">{t('Recorde')}: <b>{loadBest(PINBALL_BEST).toLocaleString()}</b></span>
             </div>
             {['space', 'snake'].map((k) => (
               <div key={k} className="flex items-center justify-between p-2 rounded-sm" style={{ border: '1px solid rgb(var(--c) / 0.2)' }}>
@@ -221,6 +256,7 @@ export default function MiniGameTab() {
   const panelEl = remote.panel ? <GamePanel kind={remote.panel} game={game} onClose={closeGamePanel} /> : null;
 
   if (playing) return <div className="pt-3"><Game difficulty={playing} onExit={exit} />{panelEl}</div>;
+  if (lcdPlaying && game === 'pinball') return <div className="pt-3"><PinballGame onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   if (lcdPlaying && game !== 'erawar') return <div className="pt-3"><LcdGame kind={game} onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   const sndBtn = (k, label) => (
     <button type="button" aria-pressed={snd[k]} onClick={() => toggle(k)} className="px-2 py-1 rounded-sm text-[10px] tracking-wider"
@@ -240,7 +276,7 @@ export default function MiniGameTab() {
         {sndBtn('sfx', t('♬ EFEITOS'))}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 mb-3" role="tablist" aria-label={t('Escolher jogo')}>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3" role="tablist" aria-label={t('Escolher jogo')}>
         {GAMES.map((gm) => {
           const on = game === gm.id; const Icon = gm.icon;
           return (
@@ -254,7 +290,32 @@ export default function MiniGameTab() {
         })}
       </div>
 
-      {game !== 'erawar' && (
+      {game === 'pinball' && (
+        <section className="rounded-md overflow-hidden" style={box}>
+          <div className="relative py-3" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)', background: 'rgb(var(--cb) / 0.8)' }}>
+            <PinballPreview />
+          </div>
+          <div className="p-4">
+            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>{t('PINBALL DO BUNKER')}</h3>
+            <p className="text-[11px] uppercase tracking-wider mb-3" style={{ color: '#ffb000' }}>{t('Pinball clássico · mesa industrial pós-apocalíptica')}</p>
+            <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('Flippers rápidos, mola com carga, bumpers, slingshots, a rampa roxa e a Firewall. Cada 1000 pontos acende o anel do núcleo e dá uma bola extra; com o anel cheio a mesa entra em modo noturno, só com néon.')}</p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.8)' }}>
+              {[[Target, t('Missões progressivas e patentes, de Recruta a Lenda do Bunker.')], [Zap, t('Modo noturno com néon e bola extra a cada 1000 pontos.')], [Repeat, t('Nudge para salvar a bola, cuidado com o TILT.')], [Joystick, t('Toque, rato ou teclado. Modo CRT na cor do tema.')]].map(([Icon, txt]) => <li key={txt} className="flex gap-2"><Icon size={14} className="shrink-0" /> {txt}</li>)}
+            </ul>
+            <div className="flex items-center justify-between gap-2 p-3 mb-4 rounded-sm" style={{ background: 'rgb(var(--cb) / 0.8)', border: '2px solid rgb(var(--c) / 0.25)' }}>
+              <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)' }}><Trophy size={14} />{' '}{t('Recorde')}</span>
+              <span className="text-lg font-bold tabular-nums" style={{ color: '#ffb000' }}>{loadBest(PINBALL_BEST).toLocaleString()}</span>
+            </div>
+            <button type="button" onClick={() => { audio.ui.confirm(); setLcdPlaying(true); }} className="w-full py-3 rounded-sm text-sm font-bold tracking-widest"
+              style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))', boxShadow: '0 0 16px rgb(var(--c) / 0.4)' }}>
+              {t('▶ JOGAR')}
+            </button>
+            <p className="text-[10px] mt-2 text-center" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Telemóvel: toca nos lados da mesa para os flippers. PC: setas ou A/D e Espaço. Funciona sem internet.')}</p>
+          </div>
+        </section>
+      )}
+
+      {(game === 'space' || game === 'snake') && (
         <section className="rounded-md overflow-hidden" style={box}>
           <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)' }}>
             <LcdPreview kind={game} />

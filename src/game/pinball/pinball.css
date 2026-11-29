@@ -1,0 +1,22 @@
+/* Pinball do Bunker: HUD por cima, mesa ao centro e comando por baixo (flippers grandes nas pontas para os polegares). */
+.pbl { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px 12px; -webkit-user-select: none; user-select: none; outline: none;
+  font-family: 'Courier New', ui-monospace, monospace; color: rgb(var(--c, 0 255 65)); }
+.pbl *, .pbl *::before, .pbl *::after { box-sizing: border-box; }
+.pbl-hud { width: 100%; max-width: 520px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 10px; border: 2px solid rgb(var(--c, 0 255 65) / 0.35); border-radius: 6px;
+  background: rgb(var(--cd, 0 26 0) / 0.75); box-shadow: inset 0 0 0 1px #000; }
+.pbl-sc small { display: block; font-size: 9px; letter-spacing: .15em; opacity: .65; }
+.pbl-sc b { font-size: 22px; line-height: 1; letter-spacing: .06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgb(var(--c, 0 255 65) / 0.6); }
+.pbl-meta { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px; font-size: 10px; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.pbl-meta span:nth-child(2) b { color: #ffb000; font-size: 13px; }
+.pbl-msg { grid-column: 1 / -1; font-size: 10px; letter-spacing: .06em; color: rgb(var(--c, 0 255 65) / 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbl-msg span:first-child { color: #ffb000; font-weight: 700; }
+.pbl-stage { width: 100%; max-width: 520px; display: flex; justify-content: center; }
+.pbl-stage canvas { display: block; touch-action: none; border-radius: 6px; box-shadow: 0 0 0 2px #000, 0 0 18px rgb(var(--c, 0 255 65) / 0.15); cursor: pointer; }
+.pbl-pad { width: 100%; max-width: 520px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; touch-action: none; }
+.pbl .pbl-flip { width: 76px; height: 76px; font-size: 26px; }
+.pbl-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pbl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.pbl .lcd-pill { min-width: 0; padding: 6px 9px; font-size: 11px; }
+.pbl .pbl-launch { width: auto; height: 34px; border-radius: 999px; padding: 0 18px; font-size: 12px; letter-spacing: .14em; }
+.pbl .lcd-help { max-width: 520px; margin: 2px 0 0; font-size: 10px; line-height: 1.5; text-align: center; color: rgb(var(--c, 0 255 65) / 0.6); }
+@media (max-width: 380px) { .pbl .pbl-flip { width: 64px; height: 64px; } }

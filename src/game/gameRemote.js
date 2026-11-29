@@ -1,8 +1,8 @@
 // Comando remoto dos minijogos (Guerra das Eras, Patrulha Estelar, Cobra) para o menu ≡ da aba MINI JOGO.
 // O menu envia comandos; o jogo em curso executa-os e devolve o estado (em partida, pausado, ecrã inteiro).
 
-export const GAME_IDS = ['erawar', 'space', 'snake'];
-export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra' };
+export const GAME_IDS = ['erawar', 'space', 'snake', 'pinball'];
+export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'Pinball do Bunker' };
 
 let state = {
   game: 'erawar',   // jogo escolhido no seletor
