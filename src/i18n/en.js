@@ -1618,4 +1618,5 @@ export default {
   "Jogado {n} vez(es) · última vez {d}": "Played {n} time(s) · last {d}",
   "Ainda não jogado. Toca para jogar.": "Not played yet. Tap to play.",
   "Importado {d}": "Imported {d}",
+  "Gravação do jogo carregada": "Game save loaded",
 };

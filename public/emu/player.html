@@ -54,6 +54,16 @@
     window.EJS_onGameStart = () => {
       started = true; clearInterval(poll); up({ type: 'started' });
       if (m.state) setTimeout(() => { try { gm().loadState(new Uint8Array(m.state)); } catch (e) { up({ type: 'warn', text: 'state' }); } }, 400);
+      // gravação do cartucho (SRAM) guardada pela app: escreve-a no sítio do núcleo e reinicia para o jogo a ler
+      if (m.sram) setTimeout(() => {
+        try {
+          const g = gm(); const path = g.getSaveFilePath(); const FS = g.FS; let cp = '';
+          path.split('/').slice(0, -1).forEach((p) => { if (!p) return; cp += '/' + p; if (!FS.analyzePath(cp).exists) FS.mkdir(cp); });
+          if (FS.analyzePath(path).exists) FS.unlink(path);
+          FS.writeFile(path, new Uint8Array(m.sram)); g.loadSaveFiles(); g.restart();
+          up({ type: 'sramLoaded' });
+        } catch (e) { up({ type: 'warn', text: 'sram ' + (e && e.message) }); }
+      }, 300);
     };
     const s = document.createElement('script');
     s.src = base + 'loader.js';
@@ -77,6 +87,7 @@
       else if (m.type === 'resume') ctxs.forEach((c) => { if (c.state === 'suspended') c.resume().catch(() => {}); });
       else if (m.type === 'restart') { const g = gm(); if (g) g.restart(); }
       else if (m.type === 'volume') { const e = emu(); if (e && e.setVolume) e.setVolume(m.value); }
+      else if (m.type === 'getSram') { const g = gm(); let data = null; try { data = g ? g.getSaveFile(true) : null; } catch (e) { data = null; } up({ type: 'sram', data: data ? data.slice() : null }); }
       else if (m.type === 'saveState') { const g = gm(); up({ type: 'state', id: m.id, data: g ? g.getState() : null }); }
       else if (m.type === 'loadState') { const g = gm(); if (g && m.data) g.loadState(new Uint8Array(m.data)); up({ type: 'stateLoaded', ok: !!(g && m.data) }); }
       else if (m.type === 'key') { // teclado virtual (computadores como o ZX Spectrum)

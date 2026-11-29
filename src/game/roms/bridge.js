@@ -21,7 +21,7 @@ export class EmulatorBridge {
     this._msg = (ev) => {
       if (!this.frame || ev.source !== this.frame.contentWindow) return;
       const m = ev.data || {}; if (m.src !== 'steeldeck-emu') return;
-      if (m.type === 'state') { this.waiters.get('state')?.(m.data); this.waiters.delete('state'); return; }
+      if (m.type === 'state' || m.type === 'sram') { this.waiters.get(m.type)?.(m.data); this.waiters.delete(m.type); return; }
       this.onStatus(m);
     };
     window.addEventListener('message', this._msg);
@@ -37,13 +37,13 @@ export class EmulatorBridge {
   }
 
   /** Abre uma ROM: { system, name, blob, bios?: Blob, state?: ArrayBuffer } */
-  async load({ system, name, blob, bios, state }) {
+  async load({ system, name, blob, bios, state, sram }) {
     this.system = SYSTEM[system];
     if (system === 'html5') return this._loadHtml(blob);
     this.mode = 'emu';
     const f = this._frame({ src: `${BASE}emu/player.html` });
     await new Promise((res) => { const on = (ev) => { if (ev.source === f.contentWindow && ev.data?.type === 'ready') { window.removeEventListener('message', on); res(); } }; window.addEventListener('message', on); });
-    this._post({ type: 'load', core: this.system.core, name, rom: blob, bios, state, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
+    this._post({ type: 'load', core: this.system.core, name, rom: blob, bios, state, sram, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
   }
   async _loadHtml(blob) {
     this.mode = 'html';
@@ -85,6 +85,11 @@ export class EmulatorBridge {
   }
   get canSaveStates() { return this.mode === 'emu'; }
   saveState() { return new Promise((res) => { this.waiters.set('state', res); this._post({ type: 'saveState' }); setTimeout(() => { if (this.waiters.has('state')) { this.waiters.delete('state'); res(null); } }, 3000); }); }
+  /** gravação do cartucho (SRAM) atual, ou null */
+  getSram() {
+    if (this.mode !== 'emu') return Promise.resolve(null);
+    return new Promise((res) => { this.waiters.set('sram', res); this._post({ type: 'getSram' }); setTimeout(() => { if (this.waiters.has('sram')) { this.waiters.delete('sram'); res(null); } }, 1500); });
+  }
   loadState(data) { this._post({ type: 'loadState', data }); }
   destroy() { window.removeEventListener('message', this._msg); this.frame?.remove(); this.frame = null; }
 }
