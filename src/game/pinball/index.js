@@ -191,7 +191,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     g = {
       mode: 'play', paused: false, score: 0, ball: 1, extra: 0, mult: 1, bonus: 0, tilt: false, tiltLvl: 0,
       lanes: [false, false, false], targets: [false, false, false], missionsDone: 0, rank: 0,
-      balls: BALLS, alertT: 0, nextK: STEP, jarNext: 2000, jarIdx: 0, jarI: 0, jarT: 0, outer: 0, inner: 0, night: false, nightK: 0, won: false, show: null, nextShow: 1e9, trail: [], flickT: -1, nextFlick: 5, flickK: 5000,
+      balls: BALLS, alertT: 0, nextK: STEP, jarNext: 2000, jarIdx: 0, jarI: 0, jarT: 0, outer: 0, inner: 0, night: false, nightK: 0, won: false, show: null, nextShow: 1e9, trail: [], flickT: -1, nextFlick: 20, flickK: 5000,
       mission: 0, prog: 0, inLane: true, charge: 0, saveT: 0, launched: false,
       stuckT: 0, msg: '', msgT: 0, overT: 0, newBest: false, sensorsIn: {}, time: 0, slingCd: [0, 0], lastWallSnd: 0,
     };
@@ -214,7 +214,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     g.score += v; g.bonus += Math.max(1, Math.round(v / 10));
     if (x != null && v >= 10) pop(String(v), x, y);
     while (g.score >= g.nextK && g.mode === 'play') { g.nextK += STEP; ringStep(); }
-    while (g.score >= g.flickK) { g.flickK += 5000; g.flickT = 0; g.nextFlick = g.time + 5; }
+    while (g.score >= g.flickK) { g.flickK += 5000; g.flickT = 0; g.nextFlick = g.time + 20; }
     while (g.score >= g.jarNext) { g.jarNext += 2000; g.jarI = g.jarIdx++ % CAPSULES.length; g.jarT = 1.8; } // a cada 2000 pontos pisca um frasco
     if (!demo && g.score > best) { best = g.score; g.newBest = true; }
   }
@@ -480,9 +480,9 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     // dia/noite com transição suave + espetáculos de luz de vez em quando
     g.nightK += ((g.night ? 1 : 0) - g.nightK) * Math.min(1, dt * 2.5);
     if (g.show) { g.show.t += dt; if (g.show.t > 1.2) g.show = null; }
-    // a barra de luz falha (pisca) de 5 em 5 segundos ou a cada 5000 pontos
+    // a barra de luz falha (pisca) de 20 em 20 segundos ou a cada 5000 pontos
     if (g.flickT >= 0) { g.flickT += dt; if (g.flickT > FLICK_LEN) g.flickT = -1; }
-    if (g.time >= g.nextFlick && g.flickT < 0 && g.mode === 'play') { g.flickT = 0; g.nextFlick = g.time + 5; }
+    if (g.time >= g.nextFlick && g.flickT < 0 && g.mode === 'play') { g.flickT = 0; g.nextFlick = g.time + 20; }
     g.trail.push([ball.x, ball.y]); if (g.trail.length > 10) g.trail.shift();
 
     // mola
