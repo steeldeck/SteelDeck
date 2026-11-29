@@ -50,7 +50,11 @@
     ['', '-legacy', '-thread', '-thread-legacy'].forEach((v) => { paths[m.core + v + '-wasm.data'] = corePkg + m.core + v + '-wasm.data'; });
     paths[m.core + '.json'] = corePkg + 'reports/' + m.core + '.json';
     window.EJS_paths = paths;
-    if (m.bios) { biosUrl = URL.createObjectURL(m.bios); window.EJS_biosUrl = biosUrl; }
+    if (m.bios) {
+      // arcade (FBNeo): a BIOS tem de ficar como neogeo.zip, sem descomprimir, ao lado do jogo
+      if (m.core === 'fbneo') { window.EJS_biosUrl = new File([m.bios], 'neogeo.zip'); window.EJS_dontExtractBIOS = true; }
+      else { biosUrl = URL.createObjectURL(m.bios); window.EJS_biosUrl = biosUrl; }
+    }
     window.EJS_onGameStart = () => {
       started = true; clearInterval(poll); up({ type: 'started' });
       if (m.state) setTimeout(() => { try { gm().loadState(new Uint8Array(m.state)); } catch (e) { up({ type: 'warn', text: 'state' }); } }, 400);

@@ -112,7 +112,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
       if (!blob) throw new Error(tr('ficheiro da ROM em falta'));
       if (system.bios?.required && !bios) { status.classList.add('err'); stTxt.textContent = tr(system.bios.note); return; }
       stTxt.textContent = system.core ? tr('A descarregar o núcleo {c}…', { c: system.core }) : tr('A abrir o jogo…');
-      await bridge.load({ system: rom.system, name: rom.name, blob, bios: bios?.blob, sram: sram?.data });
+      await bridge.load({ system: rom.system, name: rom.name, file: rom.file, blob, bios: bios?.blob, sram: sram?.data });
       if (bridge.mode === 'emu' && bridge.frame) controls.attachWindow(bridge.frame.contentWindow);
       touchRom(rom.id, (r) => ({ plays: (r.plays || 0) + 1, last: Date.now() }));
     } catch (e) { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${e.message || e}`; }

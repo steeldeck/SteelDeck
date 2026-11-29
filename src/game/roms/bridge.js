@@ -37,13 +37,17 @@ export class EmulatorBridge {
   }
 
   /** Abre uma ROM: { system, name, blob, bios?: Blob, state?: ArrayBuffer } */
-  async load({ system, name, blob, bios, state, sram }) {
+  async load({ system, name, file, blob, bios, state, sram }) {
     this.system = SYSTEM[system];
     if (system === 'html5') return this._loadHtml(blob);
     this.mode = 'emu';
     const f = this._frame({ src: `${BASE}emu/player.html` });
     await new Promise((res) => { const on = (ev) => { if (ev.source === f.contentWindow && ev.data?.type === 'ready') { window.removeEventListener('message', on); res(); } }; window.addEventListener('message', on); });
-    this._post({ type: 'load', core: this.system.core, name, rom: blob, bios, state, sram, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
+    // nome do ficheiro dentro do emulador: com extensão (os núcleos escolhem o formato por ela) e, nos arcades,
+    // em minúsculas e igual ao romset (o FBNeo e o MAME identificam o jogo pelo nome do .zip)
+    let fname = (file || name || 'game').split('/').pop().replace(/[#<$+%>!`&*'|{}\\?"=@:^\r\n]/g, '').trim() || 'game';
+    if (['mame', 'neogeo'].includes(system)) fname = fname.toLowerCase();
+    this._post({ type: 'load', core: this.system.core, name: fname, rom: blob, bios, state, sram, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
   }
   async _loadHtml(blob) {
     this.mode = 'html';

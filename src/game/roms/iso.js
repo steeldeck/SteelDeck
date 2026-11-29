@@ -9,6 +9,16 @@ const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 
 const ucs2 = (b) => { let s = ''; for (let i = 0; i + 1 < b.length; i += 2) s += String.fromCharCode((b[i] << 8) | b[i + 1]); return s; };
 const latin = (b) => String.fromCharCode(...b);
 
+// nome longo Rock Ridge (entrada "NM" na área de sistema do registo), usado quando a imagem não tem Joliet
+function rockName(buf, a, end) {
+  let name = '';
+  while (a + 4 <= end) {
+    const l = buf[a + 2]; if (l < 4 || a + l > end) break;
+    if (buf[a] === 0x4e && buf[a + 1] === 0x4d) { const fl = buf[a + 4]; if (!(fl & 6)) name += new TextDecoder().decode(buf.subarray(a + 5, a + l)); }
+    a += l;
+  }
+  return name;
+}
 function parseDir(buf, joliet, prefix) {
   const out = []; let p = 0;
   while (p < buf.length) {
@@ -19,6 +29,7 @@ function parseDir(buf, joliet, prefix) {
     if (!(nl === 1 && (raw[0] === 0 || raw[0] === 1))) {
       let name = joliet ? ucs2(raw) : latin(raw);
       name = name.replace(/;\d+$/, '').replace(/\.$/, '');
+      if (!joliet) { const rr = rockName(buf, p + 33 + nl + (nl % 2 ? 0 : 1), p + len); if (rr) name = rr; }
       out.push({ path: prefix + name, lba, size, dir: !!(flags & 2) });
     }
     p += len;
