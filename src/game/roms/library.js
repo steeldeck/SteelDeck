@@ -174,7 +174,7 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
       else if (ent.method === 8) {
         const CH = 8 * 1024 * 1024; const end = start + ent.csize;
         async function* chunks() { for (let p = start; p < end; p += CH) yield new Uint8Array(await it.zip.slice(p, Math.min(end, p + CH)).arrayBuffer()); }
-        await isoWalkStream(chunks, ent.csize, { wanted: isoWanted, onFile, onProgress: (k) => onProgress?.({ done: Math.round(k * 1000), total: 1000, name: `${base(it.path)} — ${Math.round(k * 100)}%` }) });
+        await isoWalkStream(chunks, ent.csize, { wanted: isoWanted, onFile, onProgress: (k, pass) => onProgress?.({ done: Math.round(k * 1000), total: 1000, name: `${base(it.path)} — ${pass ? `${pass + 1}.ª passagem · ` : ''}${Math.round(k * 100)}%` }) });
       } else throw new Error('compressão da .iso não suportada (só deflate)');
     } else await isoWalkRandom(async (o, l) => new Uint8Array(await it.file.slice(o, o + l).arrayBuffer()), { wanted: isoWanted, onFile });
     return stop ? STOP : undefined;

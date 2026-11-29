@@ -54,32 +54,40 @@ export async function isoWalkRandom(read, { wanted, onFile }) {
 
 /**
  * ISO comprimida (deflate) dentro de um zip: descomprime em fluxo. chunks() é um gerador assíncrono de pedaços comprimidos.
- * As pastas ficam normalmente no início da imagem (antes dos dados); se alguma ficar para trás, faz outra passagem.
+ * Numa passagem lê tudo o que consegue pela ordem do disco. Se alguma pasta ou jogo estiver antes da pasta que o aponta
+ * (comum em imagens feitas por algumas ferramentas), lembra-se do que já descobriu e faz outra passagem para o apanhar.
  */
 export async function isoWalkStream(chunks, total, { wanted, onFile, onProgress }) {
-  const doneFiles = new Set();
-  for (let pass = 0; pass < 3; pass++) {
-    let pos = 0; let pending = []; const ready = []; let missed = false; let root = null;
-    const asked = new Set(); const descs = [];
+  let root = null;
+  const dirsKnown = new Map(); const dirsRead = new Set(); const filesKnown = new Map(); const doneFiles = new Set();
+  for (let pass = 0; pass < 12; pass++) {
+    let pos = 0; let pending = []; const ready = []; let missed = false; let progress = false; const descs = [];
     const want = (start, len, kind, meta) => {
-      if (len <= 0) return;
+      if (len <= 0) { if (kind === 'dir') dirsRead.add(meta.lba); return; }
       if (start < pos) { missed = true; return; }
       pending.push({ start, end: start + len, buf: new Uint8Array(len), got: 0, kind, meta });
     };
+    const wantDir = (lba) => { const d = dirsKnown.get(lba); want(lba * SECTOR, d.size, 'dir', { lba, prefix: d.prefix }); };
+    const wantFile = (lba) => { const f = filesKnown.get(lba); want(lba * SECTOR, f.size, 'file', { lba, path: f.path }); };
     const handle = (r) => {
       if (r.kind === 'desc') { // descritores um setor de cada vez, até ao terminador (as pastas podem vir logo a seguir)
         descs.push(r.buf);
         if (r.buf[0] !== 255 && descs.length < 16) { want(r.end, SECTOR, 'desc'); return; }
         root = pickRoot(descs); if (!root) throw new Error('imagem .iso não é ISO 9660 (talvez UDF)');
-        want(root.lba * SECTOR, root.size, 'dir', { prefix: '', joliet: root.joliet });
+        progress = true; dirsKnown.set(root.lba, { size: root.size, prefix: '' }); wantDir(root.lba);
       } else if (r.kind === 'dir') {
-        for (const e of parseDir(r.buf, r.meta.joliet, r.meta.prefix)) {
-          if (e.dir) { if (!asked.has(`d${e.lba}`)) { asked.add(`d${e.lba}`); want(e.lba * SECTOR, e.size, 'dir', { prefix: `${e.path}/`, joliet: r.meta.joliet }); } }
-          else if (wanted(e.path, e.size) && !doneFiles.has(e.lba) && !asked.has(`f${e.lba}`)) { asked.add(`f${e.lba}`); want(e.lba * SECTOR, e.size, 'file', { path: e.path, lba: e.lba }); }
+        dirsRead.add(r.meta.lba); progress = true;
+        for (const e of parseDir(r.buf, root.joliet, r.meta.prefix)) {
+          if (e.dir) { if (!dirsKnown.has(e.lba)) { dirsKnown.set(e.lba, { size: e.size, prefix: `${e.path}/` }); wantDir(e.lba); } }
+          else if (wanted(e.path, e.size) && !filesKnown.has(e.lba)) { filesKnown.set(e.lba, { path: e.path, size: e.size }); wantFile(e.lba); }
         }
-      } else { doneFiles.add(r.meta.lba); ready.push({ path: r.meta.path, size: r.buf.length, data: r.buf }); }
+      } else { doneFiles.add(r.meta.lba); progress = true; ready.push({ path: r.meta.path, size: r.buf.length, data: r.buf }); }
     };
-    want(16 * SECTOR, SECTOR, 'desc');
+    if (!root) want(16 * SECTOR, SECTOR, 'desc');
+    else {
+      for (const lba of dirsKnown.keys()) if (!dirsRead.has(lba)) wantDir(lba);
+      for (const lba of filesKnown.keys()) if (!doneFiles.has(lba)) wantFile(lba);
+    }
     // os dados são entregues até cada fronteira de setor, para que um pedido novo (próximo setor) nunca fique para trás
     const feed = (chunk) => {
       const cs = pos; const ce = pos + chunk.length;
@@ -99,11 +107,12 @@ export async function isoWalkStream(chunks, total, { wanted, onFile, onProgress 
     for await (const c of chunks()) {
       read += c.length; inf.push(c, false);
       while (ready.length) await onFile(ready.shift());
-      onProgress?.(Math.min(0.99, read / total));
-      if (root && !pending.length) break; // já tem tudo o que pediu
+      onProgress?.(Math.min(0.99, read / total), pass);
+      if (root && !pending.length) break; // já tem tudo o que conseguia nesta passagem
     }
     while (ready.length) await onFile(ready.shift());
     if (!missed) return;
+    if (!progress) break;
   }
-  throw new Error('pastas da .iso fora de ordem');
+  if (!doneFiles.size) throw new Error('não foi possível ler as pastas da .iso');
 }
