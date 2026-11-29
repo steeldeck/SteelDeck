@@ -1,6 +1,7 @@
 // Biblioteca de ROMs no próprio aparelho (IndexedDB). Os metadados são leves (nome, sistema, tamanho, estatísticas)
 // e ficam num armazém separado dos ficheiros, para listar milhares de ROMs sem carregar os dados.
-import { zipEntries, zipRead } from './zipstream';
+import { zipEntries, zipRead, zipDataRange } from './zipstream';
+import { isoWalkRandom, isoWalkStream } from './iso';
 import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 
 const DB = 'steeldeck_roms';
@@ -116,7 +117,7 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     let ents;
     try { ents = await zipEntries(f); } catch { if (f.size > BIG) { res.skipped.push(`${f.name} (não consegui ler o índice do pack)`); } else queue.push({ file: f, path }); continue; }
     const roms = ents.filter((e) => !JUNK.test(e.name) && !base(e.name).startsWith('.') && !e.name.includes('__MACOSX'));
-    const isPack = roms.some((e) => CONSOLE_EXTS.has(extOf(e.name)) || extOf(e.name) === 'zip' || ARCHIVES.has(extOf(e.name)))
+    const isPack = roms.some((e) => CONSOLE_EXTS.has(extOf(e.name)) || ['zip', 'iso'].includes(extOf(e.name)) || ARCHIVES.has(extOf(e.name)))
       || (roms.length > 0 && roms.every((e) => extOf(e.name) === 'bin' && e.usize >= 2048));
     if (!isPack) {
       // sem jogos de sistemas conhecidos: grande demais para ser um romset de arcade -> não é guardado como um jogo só
@@ -126,47 +127,76 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     res.packs++;
     roms.forEach((e) => queue.push({ zip: f, ent: e, path: e.name }));
   }
-  // 2) processa a fila
-  for (let i = 0; i < queue.length; i++) {
-    const it = queue[i]; let file = it.file; const name = base(it.path); const ext = extOf(name);
-    if (i % 4 === 0) onProgress?.({ done: i, total: queue.length, name });
-    if (ARCHIVES.has(ext)) { res.archives++; continue; }
-    const hint = forceSystem || hintOf(it.path);
-    if (it.zip) {
-      if (!CONSOLE_EXTS.has(ext) && ext !== 'zip' && ext !== 'bin') { continue; } // ficheiros soltos de romsets dentro do pack
-      let u8 = null;
-      try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
-      if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
-      file = new File([u8], name, { type: 'application/octet-stream' });
-      // zip dentro do pack: jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
-      if (ext === 'zip' && !['mame', 'neogeo'].includes(hint)) {
-        try {
-          const inner = (await zipEntries(file)).filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
-          if (inner.length) { inner.forEach((e) => queue.splice(i + 1, 0, { zip: file, ent: e, path: `${it.path.replace(/[^/]+$/, '')}${base(e.name)}` })); continue; }
-        } catch { /* não é zip válido: segue como ficheiro */ }
-      }
+  // 2) guarda um ficheiro já extraído (ou solto): BIOS, zip embrulhado, deteção do sistema e gravação
+  const STOP = Symbol('stop');
+  async function handle(file, path, fromPack) {
+    const name = base(path); const ext = extOf(name); const hint = forceSystem || hintOf(path);
+    if (ARCHIVES.has(ext)) { res.archives++; return; }
+    if (fromPack && ext === 'zip' && !['mame', 'neogeo'].includes(hint)) { // jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
+      try {
+        const inner = (await zipEntries(file)).filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
+        if (inner.length) {
+          for (const e of inner) { const u8 = await zipRead(file, e); if (u8 && (await handle(new File([u8], base(e.name)), `${path.replace(/[^/]+$/, '')}${base(e.name)}`, false)) === STOP) return STOP; }
+          return;
+        }
+      } catch { /* não é zip válido: segue como ficheiro */ }
     }
-    // BIOS conhecidas vão para o sítio certo
     const biosFor = Object.values(SYSTEM).find((x) => x.bios && x.bios.file.toLowerCase() === name.toLowerCase());
-    if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; continue; }
+    if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; return; }
     const auto = systemsFor(name);
-    let cands = forceSystem && (auto.some((x) => x.id === forceSystem) || !auto.length) ? [SYSTEM[forceSystem]] : auto;
-    if (!cands.length) { if (!it.zip) res.skipped.push(`${name} (formato não suportado)`); continue; }
+    const cands = forceSystem && (auto.some((x) => x.id === forceSystem) || !auto.length) ? [SYSTEM[forceSystem]] : auto;
+    if (!cands.length) { if (!fromPack) res.skipped.push(`${name} (formato não suportado)`); return; }
     let system = cands[0].id;
     if (cands.length > 1) {
       if (hint && cands.some((x) => x.id === hint)) system = hint;
       else if (remembered[ext]) system = remembered[ext];
       else {
         const pick = chooseSystem ? await chooseSystem(file, cands) : { system: cands[0].id };
-        if (!pick || !pick.system) { res.skipped.push(`${name} (ignorado)`); continue; }
+        if (!pick || !pick.system) { res.skipped.push(`${name} (ignorado)`); return; }
         system = pick.system; if (pick.all) remembered[ext] = system;
       }
     }
-    try { await saveRom(system, name, it.zip ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
-      if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) { res.full = true; break; }
+    try { await saveRom(system, name, fromPack ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
+      if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) { res.full = true; return STOP; }
       res.skipped.push(`${name} (${e.message || e})`);
     }
-    if (i % 6 === 5) await tick(); // não bloquear a interface em packs grandes
+    if ((res.added + res.dup) % 6 === 5) await tick(); // não bloquear a interface em packs grandes
+  }
+  // imagem .iso (solta ou dentro de um zip): percorre as pastas e trata cada jogo assim que é lido
+  const isoWanted = (p, size) => { const x = extOf(p); return !JUNK.test(p) && size < 512 * 1024 * 1024 && (CONSOLE_EXTS.has(x) || x === 'zip' || x === 'bin'); };
+  async function handleIso(it) {
+    let n = 0; let stop = false;
+    const onFile = async (f) => { if (stop) return; n++; if (n % 5 === 0) onProgress?.({ done: n, total: n + 1, name: `${base(it.path)} › ${base(f.path)}` }); if ((await handle(new File([f.data], base(f.path)), f.path, true)) === STOP) stop = true; };
+    res.packs++;
+    if (it.zip) {
+      const { start, ent } = await zipDataRange(it.zip, it.ent);
+      if (ent.method === 0) await isoWalkRandom(async (o, l) => new Uint8Array(await it.zip.slice(start + o, start + o + l).arrayBuffer()), { wanted: isoWanted, onFile });
+      else if (ent.method === 8) {
+        const CH = 8 * 1024 * 1024; const end = start + ent.csize;
+        async function* chunks() { for (let p = start; p < end; p += CH) yield new Uint8Array(await it.zip.slice(p, Math.min(end, p + CH)).arrayBuffer()); }
+        await isoWalkStream(chunks, ent.csize, { wanted: isoWanted, onFile, onProgress: (k) => onProgress?.({ done: Math.round(k * 1000), total: 1000, name: `${base(it.path)} — ${Math.round(k * 100)}%` }) });
+      } else throw new Error('compressão da .iso não suportada (só deflate)');
+    } else await isoWalkRandom(async (o, l) => new Uint8Array(await it.file.slice(o, o + l).arrayBuffer()), { wanted: isoWanted, onFile });
+    return stop ? STOP : undefined;
+  }
+  // 3) processa a fila
+  for (let i = 0; i < queue.length; i++) {
+    const it = queue[i]; const name = base(it.path); const ext = extOf(name);
+    if (i % 4 === 0) onProgress?.({ done: i, total: queue.length, name });
+    if (ext === 'iso') {
+      try { if ((await handleIso(it)) === STOP) break; } catch (e) { res.skipped.push(`${name} (${e.message || e})`); }
+      continue;
+    }
+    let file = it.file;
+    if (it.zip) {
+      if (!CONSOLE_EXTS.has(ext) && ext !== 'zip' && ext !== 'bin' && !ARCHIVES.has(ext)) continue; // ficheiros soltos de romsets dentro do pack
+      if (ARCHIVES.has(ext)) { res.archives++; continue; }
+      let u8 = null;
+      try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
+      if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
+      file = new File([u8], name, { type: 'application/octet-stream' });
+    }
+    if ((await handle(file, it.path, !!it.zip)) === STOP) break;
   }
   onProgress?.({ done: queue.length, total: queue.length, name: '' });
   changed();

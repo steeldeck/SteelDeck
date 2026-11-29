@@ -60,3 +60,10 @@ export async function zipRead(file, ent) {
   if (ent.method === 8) return inflateSync(data, { out: ent.usize ? new Uint8Array(ent.usize) : undefined });
   return null;
 }
+
+/** Onde começam os dados (comprimidos) de uma entrada dentro do zip. */
+export async function zipDataRange(file, ent) {
+  const h = await read(file, ent.off, 30);
+  if (u32(h, 0) !== 0x04034b50) throw new Error('entrada do zip inválida');
+  return { start: ent.off + 30 + u16(h, 26) + u16(h, 28), ent };
+}
