@@ -3,6 +3,7 @@
 // pistas, órbita, alvos, multiplicador, missões progressivas e o modo SURTO DO BUNKER.
 // Desenho em 2 camadas: a arte da mesa (mesa.webp, na resolução original) + camada dinâmica por frame
 // (luzes da arte a acender/apagar, flippers, mola, bola, partículas). Unidades = píxeis da imagem (1080 x 1934).
+import { createMusic } from './music';
 import { MESA_URL, W, H, LANE_X, BALL_R, RAIL, WALLS, SLINGS, BUMPERS, REACTORS, TARGETS, CORE, FLIPPERS, SENSORS, PLUNGER, PATHS, ENTRIES, STUDS, OUTER_RING, INNER_RING, CAPSULES, MULT_LAMPS, ARROWS, INSERTS, FIREWALL_PANEL, NIGHT_LIGHTS, SCREENS } from './table';
 import { getSound, setSound, loadBest, saveBest } from '../lcd/engine';
 import { onGameCommand, reportGame } from '../gameRemote';
@@ -15,7 +16,8 @@ const CRT_KEY = 'pb_pinball_crt';
 const G = 2700;            // gravidade (px/s²) ao longo da mesa
 const DT = 1 / 600;        // passo de física
 const VMAX = 6200;
-const TS = 0.68;           // escala de tempo da física: bola mais lenta e "flutuante", como no pinball clássico de PC
+const TS = 0.68;
+const FLICK_LEN = 0.85; // duração de cada falha da barra de luz (s)           // escala de tempo da física: bola mais lenta e "flutuante", como no pinball clássico de PC
 const WALL_E = 0.45;       // ressalto das calhas
 const FLIP_E = 0.28;
 const BALLS = 3;           // bolas no início (+1 por cada 1000 pontos)
@@ -81,6 +83,17 @@ const SND = {
   save: () => [784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.08, { vol: 0.04, delay: i * 0.08 })),
   over: () => [784, 659, 523, 392, 262].forEach((f, i) => tone(f, 0.22, { vol: 0.05, delay: i * 0.2, type: 'triangle' })),
   extra: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.14, { vol: 0.05, delay: i * 0.1, type: 'triangle' })),
+  // caricas a cair numa caixa de metal (combo do multiplicador)
+  caps: (n = 9) => { for (let i = 0; i < n; i++) { const d = i * 0.055 + Math.random() * 0.03; const f = 2400 + Math.random() * 2600; tone(f, 0.07, { vol: 0.03, type: 'triangle', delay: d, to: f * 0.92 }); tone(f * 1.51, 0.05, { vol: 0.012, type: 'sine', delay: d }); noise(0.03, { vol: 0.03, freq: 5200, q: 2, delay: d }); } },
+  // tema curto e misterioso (jazz noir) quando a bola entra no circuito rosa — composição original
+  stranger: () => {
+    [[45, 0, 0.5], [46, 0.45, 0.5], [52, 0.9, 1.3]].forEach(([n, d, len]) => { const f = 440 * 2 ** ((n - 69) / 12); tone(f, len, { vol: 0.06, type: 'sawtooth', delay: d }); tone(f * 2, len * 0.8, { vol: 0.025, type: 'square', delay: d }); });
+    noise(1.6, { vol: 0.035, freq: 7000, q: 0.6, delay: 0.85 }); // prato em crescendo
+    tone(110, 1.8, { vol: 0.05, type: 'triangle', delay: 0.9, to: 98 });
+  },
+  // rampa: subida com sopro, como nas mesas de PC dos anos 90
+  ramp: () => { noise(0.45, { vol: 0.06, freq: 900, q: 1.2 }); [392, 523, 659, 784].forEach((f, i) => tone(f, 0.08, { vol: 0.035, delay: 0.05 + i * 0.06, type: 'square' })); },
+  kick: () => { tone(160, 0.12, { vol: 0.07, to: 60 }); noise(0.08, { vol: 0.07, freq: 300, q: 0.6 }); },
 };
 const MUTE = new Proxy({}, { get: () => () => {} });
 
@@ -178,7 +191,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     g = {
       mode: 'play', paused: false, score: 0, ball: 1, extra: 0, mult: 1, bonus: 0, tilt: false, tiltLvl: 0,
       lanes: [false, false, false], targets: [false, false, false], missionsDone: 0, rank: 0,
-      balls: BALLS, alertT: 0, nextK: STEP, jarNext: 2000, jarIdx: 0, jarI: 0, jarT: 0, outer: 0, inner: 0, night: false, nightK: 0, won: false, show: null, nextShow: 6, trail: [],
+      balls: BALLS, alertT: 0, nextK: STEP, jarNext: 2000, jarIdx: 0, jarI: 0, jarT: 0, outer: 0, inner: 0, night: false, nightK: 0, won: false, show: null, nextShow: 1e9, trail: [], flickT: -1, nextFlick: 5, flickK: 5000,
       mission: 0, prog: 0, inLane: true, charge: 0, saveT: 0, launched: false,
       stuckT: 0, msg: '', msgT: 0, overT: 0, newBest: false, sensorsIn: {}, time: 0, slingCd: [0, 0], lastWallSnd: 0,
     };
@@ -201,6 +214,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     g.score += v; g.bonus += Math.max(1, Math.round(v / 10));
     if (x != null && v >= 10) pop(String(v), x, y);
     while (g.score >= g.nextK && g.mode === 'play') { g.nextK += STEP; ringStep(); }
+    while (g.score >= g.flickK) { g.flickK += 5000; g.flickT = 0; g.nextFlick = g.time + 5; }
     while (g.score >= g.jarNext) { g.jarNext += 2000; g.jarI = g.jarIdx++ % CAPSULES.length; g.jarT = 1.8; } // a cada 2000 pontos pisca um frasco
     if (!demo && g.score > best) { best = g.score; g.newBest = true; }
   }
@@ -315,7 +329,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
       g.lanes[i] = true;
       if (g.lanes.every(Boolean)) {
         g.lanes = [false, false, false]; add(100);
-        if (g.mult < 5) { g.mult += 1; say(tr('MULTIPLICADOR {m}X', { m: g.mult }), 2); S.mult(); } else say(tr('PISTAS COMPLETAS!'), 1.6);
+        if (g.mult < 5) { g.mult += 1; say(tr('MULTIPLICADOR {m}X', { m: g.mult }), 2); S.mult(); S.caps(6 + g.mult * 2); onEvent('duck'); } else say(tr('PISTAS COMPLETAS!'), 1.6);
         progress('lanes');
       }
     } else if (id === 'core') {
@@ -362,7 +376,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     const P0 = PATHS[kind].pts; const off = Math.hypot(ball.x - P0[0][0], ball.y - P0[0][1]);
     const path = off > 2 && off < 120 ? [[ball.x, ball.y], ...P0] : P0; const o = path === P0 ? 0 : off;
     g.ramp = { kind, path, L: o ? [0, ...PL[kind].map((v) => v + o)] : PL[kind], off: o, d: 0, v: Math.min(2400, Math.max(1100, speed || 0)), wait, hit: {} };
-    if (kind === 'yellow' || kind === 'red') S.mult(); else if (kind !== 'purple' && kind !== 'white2') S.flip();
+    if (kind === 'yellow' || kind === 'red') S.ramp(); else if (kind === 'pink') { S.stranger(); onEvent('duck'); } else if (kind === 'white2') S.kick(); else if (kind !== 'purple') S.flip();
   }
   // altura (saltos por cima dos frascos) e visibilidade (túneis) da bola no caminho
   function pathLook() {
@@ -466,7 +480,9 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     // dia/noite com transição suave + espetáculos de luz de vez em quando
     g.nightK += ((g.night ? 1 : 0) - g.nightK) * Math.min(1, dt * 2.5);
     if (g.show) { g.show.t += dt; if (g.show.t > 1.2) g.show = null; }
-    else if (g.time > g.nextShow) { lightShow(['flash', 'sweep', 'strobe'][Math.floor(Math.random() * 3)]); g.nextShow = g.time + 9 + Math.random() * 9; }
+    // a barra de luz falha (pisca) de 5 em 5 segundos ou a cada 5000 pontos
+    if (g.flickT >= 0) { g.flickT += dt; if (g.flickT > FLICK_LEN) g.flickT = -1; }
+    if (g.time >= g.nextFlick && g.flickT < 0 && g.mode === 'play') { g.flickT = 0; g.nextFlick = g.time + 5; }
     g.trail.push([ball.x, ball.y]); if (g.trail.length > 10) g.trail.shift();
 
     // mola
@@ -602,6 +618,27 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     if (g.nightK > 0.01 && T.lights) lighter(() => { glow(f.px, f.py, 75, '#ffa63a', 0.6 * g.nightK); glow(ex, ey, 48, '#5dff8a', 0.75 * g.nightK); }); // noite: base laranja, ponta verde
   }
 
+  // nível da barra de luz (1 acesa, 0 apagada): durante a falha alterna de forma irregular, como uma lâmpada a morrer
+  const FLICK = [[0.04, 0.11], [0.18, 0.22], [0.3, 0.46], [0.52, 0.56], [0.63, 0.7], [0.78, 0.8]];
+  function tubeLevel() {
+    if (!g || g.flickT < 0) return 1;
+    const tt = g.flickT; return FLICK.some(([a, b]) => tt >= a && tt < b) ? 0.08 : 0.85 + 0.15 * Math.random();
+  }
+  // a barra de luz no topo da máquina: é ela que ilumina a mesa de dia
+  function drawTube(level, nk) {
+    const on = level * (1 - nk); const x = 322; const y = 74; const w = 444; const h = 34;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 9) : ctx.rect(x, y, w, h);
+    if (on > 0.05) {
+      const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgba(255,252,238,${0.75 * on})`); gr.addColorStop(0.5, `rgba(255,255,255,${0.95 * on})`); gr.addColorStop(1, `rgba(255,236,200,${0.7 * on})`);
+      ctx.fillStyle = gr; ctx.shadowColor = 'rgba(255,240,205,0.95)'; ctx.shadowBlur = 40 * on; ctx.fill(); ctx.shadowBlur = 0;
+      lighter(() => { // luz que cai sobre a mesa
+        ctx.save(); ctx.translate(544, 92); ctx.scale(1, 0.32); const gl = ctx.createRadialGradient(0, 0, 10, 0, 0, 520);
+        gl.addColorStop(0, `rgba(255,240,210,${0.45 * on})`); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(-520, -520, 1040, 1040); ctx.restore();
+      });
+    } else { ctx.fillStyle = 'rgba(40,40,44,0.85)'; ctx.fill(); }
+    ctx.restore();
+  }
   function draw() {
     if (!g) newGame();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -614,11 +651,16 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     const chase = (j, n) => (Math.floor(g.time * 8) + j) % n === 0;
     // iluminação: de dia luz quente + cantos escuros; de noite a mesa escurece e só o néon fica ligado
     const lit = T.lights;
-    if (lit && nk < 0.99) { ctx.globalAlpha = 1 - nk; ctx.drawImage(vign, 0, 0); lighter(() => ctx.drawImage(giWarm, 0, 0)); ctx.globalAlpha = 1; }
+    const tube = tubeLevel();
+    if (lit && nk < 0.99) {
+      ctx.globalAlpha = 1 - nk; ctx.drawImage(vign, 0, 0); ctx.globalAlpha = (1 - nk) * tube; lighter(() => ctx.drawImage(giWarm, 0, 0)); ctx.globalAlpha = 1;
+      if (tube < 0.5) { ctx.fillStyle = `rgba(0,0,0,${0.45 * (1 - nk)})`; ctx.fillRect(-20, -20, W + 40, H + 40); } // a lâmpada falha: a mesa escurece
+    }
+    if (lit) drawTube(tube, nk);
     if (nk > 0.01) { // noite: sala às escuras; só os elementos marcados emitem luz
       ctx.fillStyle = `rgba(1,2,6,${(lit ? 0.94 : 0.62) * nk})`; ctx.fillRect(-20, -20, W + 40, H + 40);
       if (nightDim) { ctx.globalAlpha = 0.42 * nk; lighter(() => ctx.drawImage(nightDim, 0, 0)); ctx.globalAlpha = 1; }
-      if (lit && nightLit) { ctx.globalAlpha = nk; lighter(() => ctx.drawImage(nightLit, 0, 0)); ctx.globalAlpha = 1; nightGlow(nk); }
+      if (lit && nightLit) { const k = nk * (tube < 0.5 ? 0.45 : 1); ctx.globalAlpha = k; lighter(() => ctx.drawImage(nightLit, 0, 0)); ctx.globalAlpha = 1; nightGlow(k); }
     }
     // noite: os slings ficam sempre acesos (contorno laranja + boneco verde retroiluminado)
     if (nk > 0.01 && lit && layer) SLINGS.forEach((sl) => {
@@ -887,6 +929,7 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
       <div class="pbl-row">
         <button type="button" class="lcd-pill" data-a="pause">❚❚</button>
         <button type="button" class="lcd-pill" data-a="sound"></button>
+        <button type="button" class="lcd-pill" data-a="music">♫</button>
         <button type="button" class="lcd-pill" data-a="crt">CRT</button>
         <button type="button" class="lcd-pill" data-a="fs" aria-label="${tr('Ecrã inteiro')}">⛶</button>
         ${TEST_MODE ? '<button type="button" class="lcd-pill" data-a="test">TESTE</button>' : ''}
@@ -901,7 +944,14 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
   const canvas = el.querySelector('canvas');
   const stage = el.querySelector('.pbl-stage');
   const $ = (k) => el.querySelector(`[data-r="${k}"]`);
-  const game = createPinball(canvas, { onEvent: (e) => { if (e === 'over') report(); } });
+  // música (liga/desliga própria, guardada; desliga também com o som)
+  const music = createMusic(() => audio());
+  let musicOn = true; try { musicOn = localStorage.getItem('pb_pinball_music') !== '0'; } catch { /* sem armazenamento */ }
+  let duckT = 0;
+  const game = createPinball(canvas, { onEvent: (e) => {
+    if (e === 'over') report();
+    else if (e === 'duck') { music.duck(true); clearTimeout(duckT); duckT = setTimeout(() => music.duck(false), 2200); }
+  } });
   const I = game.input;
   root.__pinball = game; // usado pelos testes automáticos
   audio();
@@ -939,10 +989,18 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
   const setTxt = (k, v) => { if (last[k] !== v) { last[k] = v; $(k).textContent = v; } };
   const sndBtn = el.querySelector('[data-a="sound"]');
   const crtBtn = el.querySelector('[data-a="crt"]');
-  const syncBtns = () => { sndBtn.textContent = getSound() ? '🔊' : '🔇'; crtBtn.classList.toggle('down', game.crt); };
+  const musBtn = el.querySelector('[data-a="music"]');
+  const syncBtns = () => { sndBtn.textContent = getSound() ? '🔊' : '🔇'; crtBtn.classList.toggle('down', game.crt); musBtn.classList.toggle('down', musicOn && getSound()); };
   syncBtns();
+  // a música toca durante a partida (não em pausa, no fim ou com o som desligado) e muda de tema com o modo noturno
+  function syncMusic() {
+    const s = game.state; const want = musicOn && getSound() && s && s.mode === 'play' && !s.paused && !document.hidden;
+    if (want && !music.playing) music.start(); else if (!want && music.playing) music.stop();
+    if (s) music.setNight(!!s.night);
+  }
   function hud() {
     const s = game.state; if (!s) return;
+    syncMusic();
     setTxt('score', s.score.toLocaleString());
     setTxt('ball', String(s.balls));
     setTxt('mult', `${s.mult}X ${s.night ? '☾' : '☀'}`);
@@ -985,6 +1043,7 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'pause') togglePause(); else if (a === 'sound') toggleSound();
     else if (a === 'crt') { game.setCrt(!game.crt); syncBtns(); } else if (a === 'exit') onExit();
+    else if (a === 'music') { musicOn = !musicOn; try { localStorage.setItem('pb_pinball_music', musicOn ? '1' : '0'); } catch { /* sem armazenamento */ } audio(); syncBtns(); }
     else if (a === 'fs') toggleFs();
     else if (a === 'test') { const p = el.querySelector('.pbl-test'); p.hidden = !p.hidden; e.target.closest('[data-a]').classList.toggle('down', !p.hidden); }
   });
@@ -1048,7 +1107,7 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
   el.focus({ preventScroll: true });
   report();
   return () => {
-    cancelAnimationFrame(raf); clearInterval(repT); ro.disconnect(); mo.disconnect(); offCmd();
+    cancelAnimationFrame(raf); clearInterval(repT); ro.disconnect(); mo.disconnect(); offCmd(); music.stop(); clearTimeout(duckT);
     window.removeEventListener('resize', fit); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur);
     document.removeEventListener('visibilitychange', onVis);
     reportGame({ lcdMode: null, paused: false });

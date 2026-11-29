@@ -194,7 +194,7 @@ const HELP = {
     [t('Missões'), t('Segue a missão no topo: dá pontos, acende as cápsulas verdes e, a cada 4 missões, sobes de patente.')],
     [t('Firewall e rampas'), t('3 alvos à direita rompem a Firewall. Rampa rosa: desce pelos reatores até ao buraco e volta pela pista interior. Rampa do relâmpago: leva a bola ao topo. Boca ao lado do painel: abrigo do mascote. Cuidado com a órbita da esquerda: acaba no outlane.')],
     [t('Bola salva'), t('Nos primeiros 10 s depois do lançamento, a bola volta se cair (luz SAVE).')],
-    [t('Pausa / sair'), t('❚❚ ou P · SAIR ou Esc · R reinicia · CRT muda para a cor do tema.')],
+    [t('Pausa / sair'), t('❚❚ ou P · SAIR ou Esc · R reinicia · ♫ liga/desliga a música · CRT muda para a cor do tema.')],
   ],
 };
 function GamePanel({ kind, game, onClose }) {

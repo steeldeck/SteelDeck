@@ -1619,4 +1619,5 @@ export default {
   "Ainda não jogado. Toca para jogar.": "Not played yet. Tap to play.",
   "Importado {d}": "Imported {d}",
   "Gravação do jogo carregada": "Game save loaded",
+  "❚❚ ou P · SAIR ou Esc · R reinicia · ♫ liga/desliga a música · CRT muda para a cor do tema.": "❚❚ or P · EXIT or Esc · R restarts · ♫ toggles the music · CRT switches to the theme color.",
 };
