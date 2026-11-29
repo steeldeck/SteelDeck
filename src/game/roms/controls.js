@@ -52,12 +52,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     const def = system.buttons.includes(id);
     return (def || (cfg.shown[system.id] || []).includes(id)) && !(cfg.hidden[system.id] || []).includes(id);
   };
-  const capOf = (id) => {
-    const n = system.names?.[id];
-    if (id === 'A') return n && n !== 'A' ? n : 'DISPARO';
-    if (id === 'B') return n && n !== 'B' ? n : 'LASER';
-    return n && n !== id ? n : '';
-  };
+  const capOf = () => ''; // botões só com a letra/símbolo, como nos comandos de consola (sem nomes por baixo)
 
   // ---------- elementos ----------
   const els = {};
@@ -66,7 +61,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     ['stick', ...PAD_BTNS, ...SYS_BTNS].forEach((id) => {
       const e = document.createElement('div'); e.dataset.id = id;
       if (id === 'stick') { e.className = 'emc emc-stick'; e.innerHTML = '<div class="emc-ring"><div class="emc-thumb"></div></div>'; }
-      else if (['A', 'B', 'X', 'Y'].includes(id)) { e.className = `emc emc-round emc-${id}`; e.innerHTML = `<button type="button" tabindex="-1">${id}</button><small>${capOf(id)}</small>`; }
+      else if (['A', 'B', 'X', 'Y'].includes(id)) { e.className = `emc emc-round emc-${id}`; e.innerHTML = `<button type="button" tabindex="-1">${id}</button>`; }
       else { e.className = `emc emc-pill${SYS_BTNS.includes(id) ? ' emc-sys' : ''}`; const cap = capOf(id); e.innerHTML = `<button type="button" tabindex="-1">${tr(LABEL[id] || id)}${cap ? ` <i>${cap}</i>` : ''}</button>`; }
       layer.appendChild(e); els[id] = e;
     });
@@ -91,7 +86,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   }
   function renderLegend() {
     const k = keys(); const c = (id) => codeLabel(k[id]?.[0]);
-    legend.textContent = `PC: ${c('up')}${c('left')}${c('down')}${c('right')}/${tr('setas movem')} · ${c('A')} ${capOf('A').toLowerCase()} · ${c('B')} ${capOf('B').toLowerCase()} · ${c('START')} start · ${c('pause')} ${tr('pausa')} · ${c('exit')} ${tr('sai')} · ${c('sound')} ${tr('som')}`;
+    legend.textContent = `PC: ${c('up')}${c('left')}${c('down')}${c('right')}/${tr('setas movem')} · ${c('A')} A · ${c('B')} B · ${c('X')} X · ${c('Y')} Y · ${c('START')} start · ${c('pause')} ${tr('pausa')} · ${c('exit')} ${tr('sai')} · ${c('sound')} ${tr('som')}`;
   }
 
   // ---------- jogar: toques ----------

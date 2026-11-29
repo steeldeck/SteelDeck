@@ -1,6 +1,7 @@
 // Biblioteca de ROMs no próprio aparelho (IndexedDB). Os metadados são leves (nome, sistema, tamanho, estatísticas)
 // e ficam num armazém separado dos ficheiros, para listar milhares de ROMs sem carregar os dados.
-import { SYSTEM, systemsFor } from './systems';
+import { unzipSync } from 'fflate';
+import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 
 const DB = 'steeldeck_roms';
 const VER = 1;
@@ -64,8 +65,49 @@ const niceName = (name) => name.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' 
  * devolve o id escolhido, ou null para saltar. A mesma escolha pode ser aplicada aos restantes ficheiros com essa extensão.
  * onProgress({ done, total, name }) dá o progresso; o ciclo cede a vez à interface entre ficheiros.
  */
+// ---------- packs .zip ----------
+// Um .zip pode ser (a) um pack com vários jogos de consola, (b) um jogo de consola embrulhado num .zip, ou
+// (c) um romset de arcade (MAME/Neo Geo: ficheiros de chips sem extensão de consola), que tem de ficar inteiro.
+// (a) e (b) são abertos e cada jogo vira uma entrada da biblioteca; (c) fica como está.
+const CONSOLE_EXTS = new Set(SYSTEMS.flatMap((x) => x.exts).filter((e) => !['zip', 'bin', 'html', 'htm'].includes(e)));
+const JUNK = /\.(txt|nfo|diz|jpe?g|png|gif|pdf|url|htm|html|xml|dat|md|ini|cfg|sfv|md5|sha1)$/i;
+const base = (n) => n.split('/').pop();
+async function expandZip(file, depth = 0) {
+  if (depth > 2 || file.size > 1024 * 1024 * 1024) return [file];
+  let data;
+  try { data = new Uint8Array(await file.arrayBuffer()); } catch { return [file]; }
+  const entries = [];
+  try { unzipSync(data, { filter: (f) => { if (!f.name.endsWith('/')) entries.push(f); return false; } }); } catch { return [file]; } // só lista
+  const roms = entries.filter((f) => !JUNK.test(f.name) && !base(f.name).startsWith('.'));
+  const consoleRoms = roms.filter((f) => CONSOLE_EXTS.has(extOf(f.name)));
+  const innerZips = roms.filter((f) => extOf(f.name) === 'zip');
+  // pack de jogos .bin (Mega Drive/Atari): todos os ficheiros úteis são .bin grandes
+  const binPack = roms.length > 0 && roms.every((f) => extOf(f.name) === 'bin' && f.originalSize >= 2048);
+  const take = consoleRoms.length ? [...consoleRoms, ...innerZips] : innerZips.length && innerZips.length === roms.length ? innerZips : binPack ? roms : null;
+  if (!take) return [file]; // romset de arcade: fica inteiro
+  const out = [];
+  for (const f of take) {
+    let u8;
+    try { u8 = unzipSync(data, { filter: (x) => x.name === f.name })[f.name]; } catch { continue; }
+    if (!u8) continue;
+    const inner = new File([u8], base(f.name), { type: 'application/octet-stream' });
+    if (extOf(inner.name) === 'zip') out.push(...(await expandZip(inner, depth + 1))); else out.push(inner);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return out.length ? out : [file];
+}
+
 export async function importFiles(fileList, { chooseSystem, onProgress, forceSystem } = {}) {
-  const files = [...fileList];
+  let files = [...fileList];
+  // abre os .zip primeiro (packs de jogos são separados em entradas individuais)
+  if (!forceSystem || !['mame', 'neogeo'].includes(forceSystem)) {
+    const exp = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (extOf(f.name) === 'zip') { onProgress?.({ done: i, total: files.length, name: `${f.name} (a abrir o pack…)` }); exp.push(...(await expandZip(f))); } else exp.push(f);
+    }
+    files = exp;
+  }
   const res = { added: 0, dup: 0, skipped: [], bios: 0 };
   const remembered = {}; // extensão -> sistema escolhido para "aplicar a todos"
   for (let i = 0; i < files.length; i++) {
@@ -74,7 +116,8 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     // ficheiros de BIOS conhecidos vão para o sítio certo
     const biosFor = Object.values(SYSTEM).find((s) => s.bios && s.bios.file.toLowerCase() === file.name.toLowerCase());
     if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; continue; }
-    let cands = forceSystem ? [SYSTEM[forceSystem]] : systemsFor(file.name);
+    const auto = systemsFor(file.name); // dentro de um sistema, só força quando a extensão serve esse sistema
+    let cands = forceSystem && (auto.some((x) => x.id === forceSystem) || !auto.length) ? [SYSTEM[forceSystem]] : auto;
     if (!cands.length) { res.skipped.push(`${file.name} (${'formato não suportado'})`); continue; }
     let system = cands[0].id;
     if (cands.length > 1) {
