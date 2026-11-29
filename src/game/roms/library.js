@@ -52,6 +52,13 @@ export async function removeRom(id) {
   });
   changed();
 }
+// apaga todos os jogos, com as gravações e estados (as BIOS ficam). Devolve quantos jogos foram apagados.
+export async function clearLibrary() {
+  let n = 0;
+  await tx(['meta', 'files', 'states'], 'readwrite', async (m, f, s) => { n = await req(m.count()); m.clear(); f.clear(); s.clear(); });
+  changed();
+  return n;
+}
 export async function touchRom(id, patch) {
   await tx('meta', 'readwrite', async (m) => { const r = await req(m.get(id)); if (r) m.put({ ...r, ...patch(r) }); });
 }
@@ -75,7 +82,7 @@ const HINTS = [
   [/(^|[^a-z])(7800|a78)([^a-z]|$)/i, 'a7800'], [/(^|[^a-z])(lynx)([^a-z]|$)/i, 'lynx'], [/(^|[^a-z])(wonder ?swan|wsc?)([^a-z]|$)/i, 'ws'], [/(^|[^a-z])(virtual ?boy|vb)([^a-z]|$)/i, 'vb'],
   [/(^|[^a-z])(genesis|mega ?drive|megadrive|md|smd)([^a-z]|$)/i, 'md'], [/(^|[^a-z])(sms|master ?system)([^a-z]|$)/i, 'sms'],
   [/(^|[^a-z])(atari|2600|a26)([^a-z]|$)/i, 'atari2600'], [/(^|[^a-z])(pce|pc ?engine|turbo ?grafx|tg16)([^a-z]|$)/i, 'pce'],
-  [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'],
+  [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'], [/(^|[^a-z])(psx|ps1|psone|playstation)([^a-z]|$)/i, 'psx'],
 ];
 // a pasta mais funda decide (o nome do pack, como "[NES-SNES-NEOGEO…]", não conta)
 const hintOf = (path) => {
@@ -191,10 +198,14 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     if (it.zip) {
       if (!CONSOLE_EXTS.has(ext) && ext !== 'zip' && ext !== 'bin' && !ARCHIVES.has(ext)) continue; // ficheiros soltos de romsets dentro do pack
       if (ARCHIVES.has(ext)) { res.archives++; continue; }
-      let u8 = null;
-      try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
-      if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
-      file = new File([u8], name, { type: 'application/octet-stream' });
+      if (it.ent.method === 0) { // guardado sem compressão (comum em jogos grandes): usa a fatia do zip, sem o ler para a memória
+        try { const { start } = await zipDataRange(it.zip, it.ent); file = new File([it.zip.slice(start, start + it.ent.csize)], name, { type: 'application/octet-stream' }); } catch { res.skipped.push(`${name} (entrada inválida)`); continue; }
+      } else {
+        let u8 = null;
+        try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
+        if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
+        file = new File([u8], name, { type: 'application/octet-stream' });
+      }
     }
     if ((await handle(file, it.path, !!it.zip)) === STOP) break;
   }

@@ -14,9 +14,9 @@ import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } 
 import { MESA_URL } from '../game/pinball/table';
 import RomLibrary, { IMPORT_EVT } from '../game/roms/RomLibrary';
 import { mountRomPlayer } from '../game/roms/player';
-import { listRoms } from '../game/roms/library';
+import { listRoms, clearLibrary } from '../game/roms/library';
 import { SYSTEM as ROM_SYSTEM } from '../game/roms/systems';
-import { X } from 'lucide-react';
+import { X, AlertTriangle } from 'lucide-react';
 import '../game/lcd/lcd.css';
 import { t } from '@/i18n';
 
@@ -197,6 +197,33 @@ const HELP = {
     [t('Pausa / sair'), t('❚❚ ou P · SAIR ou Esc · R reinicia · ♫ liga/desliga a música · CRT muda para a cor do tema.')],
   ],
 };
+// ELIMINAR BIBLIOTECA (jogos ROM): confirmação explícita SIM / NÃO
+function ResetRomsDialog({ onClose }) {
+  const [total, setTotal] = useState(null); const [busy, setBusy] = useState(false); const [done, setDone] = useState(null);
+  useEffect(() => { listRoms().then((r) => setTotal(r.length)).catch(() => setTotal(0)); }, []);
+  const red = { color: '#ef4444', border: '1px solid #ef4444aa' };
+  const chip = { color: 'rgb(var(--c))', border: '1px solid rgb(var(--c) / 0.4)' };
+  const confirm = async () => { setBusy(true); const n = await clearLibrary().catch(() => -1); setBusy(false); setDone(n); };
+  return (
+    <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4" style={{ background: '#000000b3' }} role="alertdialog" aria-modal="true" aria-labelledby="reset-roms-title" onClick={() => !busy && onClose()}>
+      <div className="w-full max-w-sm p-4 rounded-sm" style={{ background: 'rgb(var(--cd))', border: '1px solid #ef4444aa', boxShadow: '0 0 20px #ef444455' }} onClick={(e) => e.stopPropagation()}>
+        <p id="reset-roms-title" className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold mb-2" style={{ color: '#ef4444' }}><AlertTriangle size={15} /> {t('Eliminar biblioteca')}</p>
+        {done != null ? (<>
+          <p className="text-[12px] mb-4" style={{ color: 'rgb(var(--c))' }}>{done < 0 ? t('Não foi possível eliminar a biblioteca.') : t('✔ Biblioteca eliminada: {n} jogo(s) apagado(s).', { n: done })}</p>
+          <div className="flex justify-end"><button type="button" onClick={onClose} autoFocus className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider" style={chip}>{t('Fechar')}</button></div>
+        </>) : (<>
+          <p className="text-[12px] mb-2" style={{ color: 'rgb(var(--c))' }}>{t('Tens a certeza? Esta operação não se pode desfazer.')}</p>
+          <p className="text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Vão ser apagados {n} jogo(s) deste aparelho, com as gravações e os estados guardados. As BIOS ficam.', { n: total ?? '…' })}</p>
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={onClose} disabled={busy} autoFocus className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider" style={chip}>{t('Não')}</button>
+            <button type="button" onClick={confirm} disabled={busy || !total} className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider font-bold disabled:opacity-40" style={{ background: '#ef444422', ...red }}>{busy ? t('A eliminar…') : t('Sim, eliminar')}</button>
+          </div>
+        </>)}
+      </div>
+    </div>
+  );
+}
+
 function GamePanel({ kind, game, onClose }) {
   const stats = loadStats();
   const [roms, setRoms] = useState([]);
@@ -317,7 +344,7 @@ export default function MiniGameTab() {
     }
   };
   useEffect(() => onGameCommand((cmd) => cmdRef.current(cmd)), []);
-  const panelEl = remote.panel ? <GamePanel kind={remote.panel} game={romPlaying ? 'rom' : game} onClose={closeGamePanel} /> : null;
+  const panelEl = remote.panel === 'resetRoms' ? <ResetRomsDialog onClose={closeGamePanel} /> : remote.panel ? <GamePanel kind={remote.panel} game={romPlaying ? 'rom' : game} onClose={closeGamePanel} /> : null;
 
   if (romPlaying) return <div className="pt-3"><RomGame rom={romPlaying} onExit={exitRom} />{panelEl}</div>;
 

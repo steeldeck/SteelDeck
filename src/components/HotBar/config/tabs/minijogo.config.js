@@ -1,5 +1,5 @@
 // MINI JOGO — partida, som e ecrã (estado em src/game/gameRemote.js + useGameRemote)
-import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle, SlidersHorizontal, Upload, Save, FolderDown } from 'lucide-react';
+import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle, SlidersHorizontal, Upload, Save, FolderDown, Trash2 } from 'lucide-react';
 import { onTogglePause, onRestart, onSwitchGame, onToggleSound, onFullscreen, onEditControls, onImportGames, onSaveState, onLoadState, openGamePanel, bumpSound, GAME_LABEL } from '@/game/gameRemote';
 import { useGameRemote } from '@/game/useGameRemote';
 import { getPrefs as getGamePrefs } from '@/game/eraWar/audio';
@@ -39,5 +39,7 @@ export default {
     { id: 'import', label: 'Importar jogos', icon: Upload, badge: () => 'ROM', run: () => onImportGames() },
     { id: 'stats', label: 'Recordes', icon: Trophy, run: () => openGamePanel('stats') },
     { id: 'help', label: 'Ajuda / Controlos', icon: HelpCircle, run: () => openGamePanel('help') },
+    // apaga todos os jogos ROM do aparelho (pede confirmação SIM / NÃO); não durante um jogo ROM
+    { id: 'resetroms', label: 'Eliminar biblioteca', icon: Trash2, tone: 'danger', disabledWhen: (g) => g.rom, run: () => openGamePanel('resetRoms') },
   ],
 };

@@ -56,6 +56,10 @@ export const SYSTEMS = [
     map: RETRO, names: { A: 'A', B: 'B', L: 'L', R: 'R', START: 'START', SELECT: 'SELECT' } },
   { id: 's32x', label: 'Sega 32X', exts: ['32x'], core: 'picodrive', buttons: ['A', 'B', 'Y', 'START'],
     map: RETRO, names: { A: 'C', B: 'B', Y: 'A', START: 'START' } },
+  { id: 'psx', label: 'PlayStation', exts: ['pbp', 'chd'], core: 'pcsx_rearmed', buttons: ['A', 'B', 'X', 'Y', 'L', 'R', 'L2', 'R2', 'START', 'SELECT'],
+    map: RETRO, names: { A: 'A', B: 'B', X: 'X', Y: 'Y', L: 'L1', R: 'R1', L2: 'L2', R2: 'R2', START: 'START', SELECT: 'SELECT' },
+    bios: { file: 'scph5501.bin', required: false, note: 'BIOS opcional (scph5501.bin): sem ela usa a BIOS livre do núcleo; com ela há mais jogos compatíveis.' },
+    note: 'Jogos em .pbp (EBOOT) ou .chd. Ficheiros grandes: precisa de espaço no aparelho.' },
   // jogos feitos por ti: um ficheiro .html autónomo corre num iframe isolado e recebe os controlos como teclas
   { id: 'html5', label: 'Jogos próprios (HTML5)', exts: ['html', 'htm'], core: null, buttons: ['A', 'B', 'X', 'Y', 'START', 'SELECT'],
     map: RETRO, names: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'START', SELECT: 'SELECT' },

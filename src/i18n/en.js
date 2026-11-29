@@ -861,6 +861,8 @@ export default {
   "Importar ficheiro": "Import file",
   "Ordenar": "Sort",
   "Eliminar biblioteca": "Delete library",
+  "✔ Biblioteca eliminada: {n} jogo(s) apagado(s).": "✔ Library deleted: {n} game(s) removed.",
+  "Vão ser apagados {n} jogo(s) deste aparelho, com as gravações e os estados guardados. As BIOS ficam.": "{n} game(s) will be deleted from this device, along with their saves and save states. BIOS files are kept.",
   "Ferramentas da base de conhecimento": "Knowledge base tools",
   "Nova nota": "New note",
   "Título": "Title",
