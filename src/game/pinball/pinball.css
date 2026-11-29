@@ -1,4 +1,4 @@
-/* Pinball do Bunker: HUD por cima, mesa ao centro e comando por baixo (flippers grandes nas pontas para os polegares). */
+/* FlipperScrap: HUD por cima, mesa ao centro e comando por baixo (flippers grandes nas pontas para os polegares). */
 .pbl { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px 12px; -webkit-user-select: none; user-select: none; outline: none;
   font-family: 'Courier New', ui-monospace, monospace; color: rgb(var(--c, 0 255 65)); }
 .pbl *, .pbl *::before, .pbl *::after { box-sizing: border-box; }
@@ -10,7 +10,10 @@
 .pbl-meta span:nth-child(2) b { color: #ffb000; font-size: 13px; }
 .pbl-msg { grid-column: 1 / -1; font-size: 10px; letter-spacing: .06em; color: rgb(var(--c, 0 255 65) / 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pbl-msg span:first-child { color: #ffb000; font-weight: 700; }
-.pbl-stage { width: 100%; max-width: 520px; display: flex; justify-content: center; }
+.pbl-stage { position: relative; width: 100%; max-width: 520px; display: flex; justify-content: center; }
+.pbl-test { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; border-radius: 8px; background: rgba(0,0,0,.72); border: 1px solid rgb(var(--c, 0 255 65) / 0.5); }
+.pbl-test[hidden] { display: none; }
+.pbl .pbl-test .lcd-pill { padding: 5px 7px; font-size: 10px; }
 .pbl-stage canvas { display: block; touch-action: none; border-radius: 6px; box-shadow: 0 0 0 2px #000, 0 0 18px rgb(var(--c, 0 255 65) / 0.15); cursor: pointer; }
 .pbl-pad { width: 100%; max-width: 520px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; touch-action: none; }
 .pbl .pbl-flip { width: 76px; height: 76px; font-size: 26px; }
@@ -20,3 +23,8 @@
 .pbl .pbl-launch { width: auto; height: 34px; border-radius: 999px; padding: 0 18px; font-size: 12px; letter-spacing: .14em; }
 .pbl .lcd-help { max-width: 520px; margin: 2px 0 0; font-size: 10px; line-height: 1.5; text-align: center; color: rgb(var(--c, 0 255 65) / 0.6); }
 @media (max-width: 380px) { .pbl .pbl-flip { width: 64px; height: 64px; } }
+
+/* ecrã inteiro (API de ecrã inteiro ou camada fixa no iPhone) */
+.pbl.is-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100dvh; background: #000; padding: 6px 8px; justify-content: flex-start; overflow: hidden; }
+.pbl.is-fs .lcd-help { display: none; }
+.pbl:fullscreen { background: #000; }

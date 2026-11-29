@@ -1,0 +1,124 @@
+// Ecrã de jogo das ROMs: janela do emulador + controlos virtuais + estados + ecrã inteiro + ligação ao menu ≡.
+import { EmulatorBridge } from './bridge';
+import { createControls } from './controls';
+import { SYSTEM } from './systems';
+import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad } from './library';
+import { onGameCommand, reportGame } from '../gameRemote';
+import { t as tr } from '@/i18n';
+import './roms.css';
+
+export function mountRomPlayer(root, { rom, onExit = () => {} }) {
+  const system = SYSTEM[rom.system];
+  root.innerHTML = `
+<div class="emp" tabindex="-1">
+  <div class="emp-screen"><div class="emp-host"></div>
+    <div class="emp-status"><b>${rom.name}</b><span>${tr('A preparar…')}</span></div>
+  </div>
+  <div class="emp-toast" hidden></div>
+</div>`;
+  const el = root.querySelector('.emp'); const host = el.querySelector('.emp-host');
+  const status = el.querySelector('.emp-status'); const stTxt = status.querySelector('span');
+  const toastEl = el.querySelector('.emp-toast');
+  let toastT = 0;
+  const toast = (msg) => { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };
+  let paused = false; let muted = false; let started = false; const t0 = Date.now();
+
+  const bridge = new EmulatorBridge(host, {
+    onStatus: (m) => {
+      if (m.type === 'progress') stTxt.textContent = m.text;
+      else if (m.type === 'error') { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${m.text}`; }
+      else if (m.type === 'started') { started = true; status.hidden = true; report(); }
+      else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));
+    },
+  });
+  const report = () => reportGame({ game: 'rom', inMatch: true, paused, lcdMode: started ? 'play' : 'title', fullscreen: isFs() });
+
+  // ---------- ações ----------
+  const togglePause = () => { paused = !paused; bridge.pause(paused); el.classList.toggle('emp-paused', paused); toast(paused ? tr('PAUSA') : tr('A JOGAR')); report(); };
+  const toggleSound = () => { muted = !muted; bridge.setMuted(muted); toast(muted ? tr('SOM OFF') : tr('SOM ON')); };
+  const doSave = async () => {
+    if (!bridge.canSaveStates) { toast(tr('Este jogo não suporta estados')); return; }
+    const data = await bridge.saveState(); if (!data) { toast(tr('Não foi possível guardar')); return; }
+    await dbSave(rom.id, 1, data); toast(tr('Estado guardado'));
+  };
+  const doLoad = async () => {
+    if (!bridge.canSaveStates) { toast(tr('Este jogo não suporta estados')); return; }
+    const st = await dbLoad(rom.id, 1); if (!st) { toast(tr('Sem estado guardado')); return; }
+    bridge.loadState(st.data);
+  };
+  const isFs = () => document.fullscreenElement === el || el.classList.contains('emp-fsx');
+  async function toggleFs() {
+    try {
+      if (isFs()) { if (document.fullscreenElement) await document.exitFullscreen?.(); el.classList.remove('emp-fsx'); }
+      else if (el.requestFullscreen) { await el.requestFullscreen(); await screen.orientation?.lock?.('landscape').catch(() => {}); }
+      else el.classList.add('emp-fsx');
+    } catch { el.classList.toggle('emp-fsx'); }
+    syncFs();
+  }
+  const syncFs = () => { el.classList.toggle('emp-fs', isFs()); fit(); report(); };
+  document.addEventListener('fullscreenchange', syncFs);
+  let closed = false;
+  const exit = () => { if (closed) return; closed = true; cleanup(); onExit(); };
+
+  const controls = createControls(el, {
+    system,
+    onPad: (id, on) => bridge.press(id, on),
+    onAxis: (x, y) => bridge.axis(x, y),
+    onKey: (info, down) => bridge.key(info, down),
+    onSys: (id) => {
+      if (id === 'exit') exit(); else if (id === 'pause') togglePause(); else if (id === 'sound') toggleSound();
+      else if (id === 'save') doSave(); else if (id === 'load') doLoad(); else if (id === 'kbd') controls.toggleKeyboard();
+      else if (id === 'cfg') controls.setEditing(!controls.editing); else if (id === 'fs') toggleFs();
+    },
+  });
+
+  // tamanho: ocupa o espaço visível entre o topo e a barra inferior da app
+  function fit() {
+    if (isFs()) { el.style.height = ''; return; }
+    const top = el.getBoundingClientRect().top; let bottom = window.innerHeight;
+    document.querySelectorAll('nav, footer, [class*="fixed"]').forEach((n) => { // barra fixa no fundo do ecrã (separadores da app)
+      if (getComputedStyle(n).position !== 'fixed' || n.closest('.emp')) return;
+      const r = n.getBoundingClientRect();
+      if (r.bottom >= window.innerHeight - 2 && r.height < 160 && r.width > window.innerWidth * 0.6) bottom = Math.min(bottom, r.top);
+    });
+    el.style.height = `${Math.max(320, bottom - Math.max(0, top) - 8)}px`;
+  }
+  window.addEventListener('resize', fit); setTimeout(fit, 0);
+
+  // menu ≡ da aba
+  const offCmd = onGameCommand((cmd) => {
+    if (cmd === 'pause') togglePause(); else if (cmd === 'restart') { bridge.restart(); toast(tr('Reiniciado')); }
+    else if (cmd === 'sound') toggleSound(); else if (cmd === 'fullscreen') toggleFs();
+    else if (cmd === 'controls') controls.setEditing(true);
+    else if (cmd === 'save') doSave(); else if (cmd === 'load') doLoad();
+  });
+  const onHide = () => { if (document.hidden && !paused) togglePause(); };
+  document.addEventListener('visibilitychange', onHide);
+
+  // arranque
+  (async () => {
+    try {
+      const [blob, bios] = await Promise.all([getRomFile(rom.id), system.bios ? getBios(system.id) : null]);
+      if (!blob) throw new Error(tr('ficheiro da ROM em falta'));
+      if (system.bios?.required && !bios) { status.classList.add('err'); stTxt.textContent = tr(system.bios.note); return; }
+      stTxt.textContent = system.core ? tr('A descarregar o núcleo {c}…', { c: system.core }) : tr('A abrir o jogo…');
+      await bridge.load({ system: rom.system, name: rom.name, blob, bios: bios?.blob });
+      touchRom(rom.id, (r) => ({ plays: (r.plays || 0) + 1, last: Date.now() }));
+    } catch (e) { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${e.message || e}`; }
+  })();
+  el.focus({ preventScroll: true });
+  // o som do emulador só pode arrancar depois de um toque/tecla do utilizador
+  const wake = () => bridge.resumeAudio(); el.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+  report();
+
+  function cleanup() {
+    touchRom(rom.id, (r) => ({ time: (r.time || 0) + Math.round((Date.now() - t0) / 1000) }));
+    offCmd(); controls.destroy(); bridge.destroy();
+    document.removeEventListener('fullscreenchange', syncFs); document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('resize', fit); window.removeEventListener('keydown', wake);
+    if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
+    reportGame({ inMatch: false, paused: false, lcdMode: null });
+    root.innerHTML = '';
+  }
+  return () => { if (!closed) { closed = true; cleanup(); } };
+}

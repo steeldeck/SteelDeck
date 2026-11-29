@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Gamepad2, Swords, Shield, Zap, TrendingUp, Rocket, Worm, Heart, Crosshair, Trophy, Bug, Gauge, Joystick, CircleDot, Target, Repeat } from 'lucide-react';
+import { Gamepad2, Swords, Shield, Zap, TrendingUp, Rocket, Worm, Heart, Crosshair, Trophy, Bug, Gauge, Joystick, CircleDot, Target, Repeat, Play, Cpu } from 'lucide-react';
 import { mountEraWar, loadStats } from '../game/eraWar';
 import { createGame, step, train, DIFFICULTY } from '../game/eraWar/logic';
 import { render, themeColors, CANVAS } from '../game/eraWar/render';
@@ -11,6 +11,11 @@ import { createScreen, demoInput, runLoop, loadBest, getSound, setSound } from '
 import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS } from '../game/gameRemote';
 import { useGameRemote } from '../game/useGameRemote';
 import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } from '../game/pinball';
+import { MESA_URL } from '../game/pinball/table';
+import RomLibrary, { IMPORT_EVT } from '../game/roms/RomLibrary';
+import { mountRomPlayer } from '../game/roms/player';
+import { listRoms } from '../game/roms/library';
+import { SYSTEM as ROM_SYSTEM } from '../game/roms/systems';
 import { X } from 'lucide-react';
 import '../game/lcd/lcd.css';
 import { t } from '@/i18n';
@@ -19,8 +24,29 @@ const GAMES = [
   { id: 'erawar', name: t('Guerra das Eras'), sub: t('Defesa de base'), icon: Swords },
   { id: 'space', name: t('Patrulha Estelar'), sub: t('Nave · LCD'), icon: Rocket },
   { id: 'snake', name: t('Cobra'), sub: t('Cobrinha · LCD'), icon: Worm },
-  { id: 'pinball', name: t('Pinball do Bunker'), sub: t('Pinball · mesa'), icon: CircleDot },
+  { id: 'pinball', name: 'FlipperScrap', sub: t('Pinball · mesa'), icon: CircleDot },
 ];
+// cartões da lista de jogos (layout da estante do Manual)
+const CARD = {
+  erawar: { badge: t('Estratégia'), meta: t('Defesa de base · 5 eras'), text: t('Destrói o abrigo inimigo antes que ele destrua o teu. Treina tropas, ganha caricas e XP e evolui dos Primitivos à Armadura Futurista.'), foot: t('3 dificuldades · vitórias e derrotas') },
+  space: { badge: t('Retro LCD'), meta: t('Shooter · rolagem lateral'), text: t('Pilota a nave, abate as vagas de inimigos, desvia-te das montanhas e enfrenta o chefe no fim de cada nível.'), foot: t('3 vidas · laser especial') },
+  snake: { badge: t('Retro LCD'), meta: t('Clássico · 9 velocidades'), text: t('Come os pontos para crescer sem bater nas paredes nem no teu corpo. Apanha o bicho de bónus antes que fuja.'), foot: t('Bicho de bónus · 9 níveis') },
+  pinball: { badge: t('Novo'), meta: t('Pinball · mesa'), text: t('Mesa pós-apocalíptica com rampas, túneis, o abrigo do mascote e modo noturno. Enche o núcleo para completar o bunker.'), foot: t('Missões · modo noturno · ecrã inteiro') },
+};
+const bestOf = (id) => (id === 'pinball' ? loadBest(PINBALL_BEST).toLocaleString() : id === 'erawar' ? null : String(loadBest(LCD_INFO[id].best)).padStart(LCD_INFO[id].digits, '0'));
+// capa do cartão: a mesa do pinball, um ecrã LCD para os retro e um emblema para a Guerra das Eras
+function GameCover({ id, icon: Icon }) {
+  const frame = { width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)' };
+  if (id === 'pinball') return <div className="shrink-0 rounded-sm overflow-hidden" style={frame}><img src={MESA_URL} alt="" className="w-full h-full object-cover" style={{ objectPosition: '50% 30%' }} /></div>;
+  const lcd = id === 'space' || id === 'snake';
+  return (
+    <div className="shrink-0 rounded-sm overflow-hidden flex flex-col items-center justify-center gap-2 relative" style={{ ...frame, background: lcd ? 'linear-gradient(180deg, #9fc4a3, #6f9a76)' : 'radial-gradient(circle at 50% 35%, rgb(var(--c) / 0.35), rgb(var(--cb)) 75%)' }}>
+      <Icon size={34} style={{ color: lcd ? '#1d2b1f' : 'rgb(var(--c))', filter: lcd ? 'none' : 'drop-shadow(0 0 6px rgb(var(--c) / 0.7))' }} />
+      <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: lcd ? '#1d2b1f' : '#ffb000' }}>{lcd ? 'LCD' : '8-BIT'}</span>
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.08) 0 1px, transparent 1px 3px)' }} />
+    </div>
+  );
+}
 const LCD_INFO = {
   space: {
     title: t('PATRULHA ESTELAR'), tag: t('Retro LCD · shooter de rolagem lateral'), best: 'pb_lcd_space_best', digits: 5,
@@ -76,6 +102,13 @@ function PinballGame({ onExit, autoStart }) {
     el.scrollIntoView({ block: 'start' });
     return stop;
   }, [onExit]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
+}
+
+// ecrã de jogo de uma ROM (biblioteca)
+function RomGame({ rom, onExit }) {
+  const ref = useRef(null);
+  useEffect(() => { const el = ref.current; const stop = mountRomPlayer(el, { rom, onExit }); el.scrollIntoView({ block: 'start' }); return stop; }, [rom]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
 }
 
@@ -142,28 +175,39 @@ const HELP = {
     [t('Bónus'), t('Um bicho aparece por pouco tempo e vale mais pontos.')],
     [t('Pausa / sair'), t('Botão A ou P · SAIR ou Esc.')],
   ],
+  rom: [
+    [t('Controlos'), t('Analógico à esquerda, SAIR / PAUSA / SOM ao centro e os botões de ação à direita. START, SELECT, L e R aparecem nos sistemas que os usam.')],
+    [t('Teclado'), t('Setas/WASD movem · espaço = A · X = B · C = X · V = Y · Q/E = L/R · Enter = START · Shift dir. = SELECT · P pausa · M som · K grava · L carrega · F ecrã inteiro · Esc sai.')],
+    [t('Comando'), t('Liga um comando por USB/Bluetooth e carrega num botão: é detetado sozinho (Gamepad API).')],
+    [t('Ajustar controlos'), t('Menu ≡ › Ajustar controlos: arrasta os botões, muda tamanho, opacidade e disposição, mostra/esconde botões e remapeia teclas e botões do comando. Fica guardado; podes exportar/importar em JSON.')],
+    [t('Estados'), t('Menu ≡ › Gravar estado / Carregar estado guarda o progresso neste aparelho (nos sistemas emulados).')],
+    [t('BIOS'), t('Neo Geo precisa de neogeo.zip. A BIOS do GBA (gba_bios.bin) é opcional. Importa-as no botão BIOS do sistema.')],
+    [t('Jogos próprios'), t('Importa um ficheiro .html autónomo: corre isolado e recebe os controlos como teclas (setas, Z, X, A, S, Enter, Shift) e como mensagens steeldeck-input.')],
+  ],
   pinball: [
-    [t('Objetivo'), t('Enche o anel interno do núcleo (9 luzes) para completar o bunker. Começas com 3 bolas e cada 1000 pontos dá uma bola extra.')],
+    [t('Objetivo'), t('Enche o anel interno do núcleo (9 luzes) para completar o bunker. Começas com 3 bolas; ganhas uma bola extra a cada 4 bolinhas azuis do anel externo e sempre que a bola entra no abrigo do mascote.')],
     [t('Anel externo'), t('Cada 1000 pontos acende uma bolinha azul. Com as 18 acesas, o anel interno ganha uma luz e a mesa passa ao MODO NOTURNO: só o néon fica ligado, a bola brilha e o anel volta a contar, agora a vermelho. Ao encher outra vez, volta o dia.')],
     [t('Flippers'), t('Toca na metade esquerda/direita da mesa ou nos botões ◀ ▶. PC: ← / A / Shift esq. e → / D / Shift dir.')],
-    [t('Lançar'), t('Segura LANÇAR (ou ↓ / Espaço) para carregar a mola e solta para disparar. Com meia força a bola cai numa pista do topo: SKILL SHOT.')],
+    [t('Lançar'), t('Segura LANÇAR (ou ↓ / Espaço) para carregar a mola e solta para disparar. A bola dá a volta à mesa, salta por cima dos frascos e sai pela garrafa rosa. Com meia força: SKILL SHOT.')],
     [t('Nudge e TILT'), t('Botões ⇠ ⇡ ⇢ ou Z, W, X abanam a mesa. Abanar demais dá TILT: perdes os flippers até a bola cair.')],
     [t('Multiplicador'), t('Acende as 3 pistas do topo para subir o multiplicador até 5X. O bónus no fim da bola é multiplicado.')],
     [t('Missões'), t('Segue a missão no topo: dá pontos, acende as cápsulas verdes e, a cada 4 missões, sobes de patente.')],
-    [t('Firewall e órbita'), t('3 alvos à direita rompem a Firewall; a rampa roxa à esquerda dá órbitas.')],
+    [t('Firewall e rampas'), t('3 alvos à direita rompem a Firewall. Rampa rosa: desce pelos reatores até ao buraco e volta pela pista interior. Rampa do relâmpago: leva a bola ao topo. Boca ao lado do painel: abrigo do mascote. Cuidado com a órbita da esquerda: acaba no outlane.')],
     [t('Bola salva'), t('Nos primeiros 10 s depois do lançamento, a bola volta se cair (luz SAVE).')],
     [t('Pausa / sair'), t('❚❚ ou P · SAIR ou Esc · R reinicia · CRT muda para a cor do tema.')],
   ],
 };
 function GamePanel({ kind, game, onClose }) {
   const stats = loadStats();
+  const [roms, setRoms] = useState([]);
+  useEffect(() => { if (kind === 'stats') listRoms().then((r) => setRoms(r.filter((x) => x.plays).sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 8))).catch(() => {}); }, [kind]);
   const box = { background: 'rgb(var(--cd))', border: '1px solid rgb(var(--c) / 0.6)', boxShadow: '0 0 18px rgb(var(--c) / 0.35)' };
   return (
     <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3" style={{ background: '#000000b3' }} role="dialog" aria-modal="true" onClick={onClose}>
       <div className="w-full max-w-md max-h-[85vh] overflow-y-auto p-4 rounded-sm" style={box} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 mb-3">
           {kind === 'stats' ? <Trophy size={15} /> : <Gamepad2 size={15} />}
-          <h3 className="flex-1 text-xs uppercase tracking-wider font-bold">{kind === 'stats' ? t('Recordes e estatísticas') : `${t('Ajuda')} — ${GAMES.find((g) => g.id === game)?.name}`}</h3>
+          <h3 className="flex-1 text-xs uppercase tracking-wider font-bold">{kind === 'stats' ? t('Recordes e estatísticas') : `${t('Ajuda')} — ${game === 'rom' ? t('Jogos ROM') : GAMES.find((g) => g.id === game)?.name}`}</h3>
           <button type="button" onClick={onClose} aria-label={t('Fechar')} className="p-1 rounded-sm" style={{ border: '1px solid rgb(var(--c) / 0.3)' }}><X size={14} /></button>
         </div>
         {kind === 'stats' ? (
@@ -180,7 +224,7 @@ function GamePanel({ kind, game, onClose }) {
               </tbody></table>
             </div>
             <div className="flex items-center justify-between p-2 rounded-sm" style={{ border: '1px solid rgb(var(--c) / 0.2)' }}>
-              <span className="uppercase tracking-wider font-bold" style={{ color: '#ffb000' }}>{t('Pinball do Bunker')}</span>
+              <span className="uppercase tracking-wider font-bold" style={{ color: '#ffb000' }}>FlipperScrap</span>
               <span className="tabular-nums">{t('Recorde')}: <b>{loadBest(PINBALL_BEST).toLocaleString()}</b></span>
             </div>
             {['space', 'snake'].map((k) => (
@@ -189,6 +233,17 @@ function GamePanel({ kind, game, onClose }) {
                 <span className="tabular-nums">{t('Recorde')}: <b>{String(loadBest(LCD_INFO[k].best)).padStart(LCD_INFO[k].digits, '0')}</b></span>
               </div>
             ))}
+            {roms.length > 0 && (
+              <div>
+                <p className="uppercase tracking-wider font-bold mb-1.5" style={{ color: '#ffb000' }}>{t('Jogos ROM mais jogados')}</p>
+                {roms.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 py-1" style={{ borderTop: '1px solid rgb(var(--c) / 0.15)' }}>
+                    <span className="truncate">{r.name} <span style={{ color: 'rgb(var(--c) / 0.5)' }}>· {ROM_SYSTEM[r.system]?.label}</span></span>
+                    <span className="tabular-nums shrink-0">{t('{n} sessões', { n: r.plays })} · {Math.round((r.time || 0) / 60)} min</span>
+                  </div>
+                ))}
+              </div>
+            )}
             <p className="text-[10px]" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Os jogos LCD guardam só o melhor resultado; a Guerra das Eras conta vitórias e derrotas por dificuldade. Tudo fica neste aparelho.')}</p>
           </div>
         ) : (
@@ -207,6 +262,10 @@ export default function MiniGameTab() {
   const [playing, setPlaying] = useState(null);
   const [game, setGame] = useState(() => { try { return localStorage.getItem('pb_minijogo_game') || 'erawar'; } catch { return 'erawar'; } });
   const [lcdPlaying, setLcdPlaying] = useState(false);
+  const [view, setView] = useState(() => { try { return localStorage.getItem('pb_jogo_view') || 'home'; } catch { return 'home'; } });
+  const [romPlaying, setRomPlaying] = useState(null);
+  const exitRom = React.useCallback(() => setRomPlaying(null), []);
+  const pickView = (v) => { setView(v); try { localStorage.setItem('pb_jogo_view', v); } catch { /* sem armazenamento */ } };
   const exitLcd = React.useCallback(() => setLcdPlaying(false), []);
   const pickGame = (id) => {
     audio.ui.select(); setGame(id); setLcdPlaying(false);
@@ -228,14 +287,19 @@ export default function MiniGameTab() {
 
   // ---------- Menu ≡ da aba MINI JOGO (src/game/gameRemote.js) ----------
   const remote = useGameRemote();
-  const inMatch = !!playing || (lcdPlaying && game !== 'erawar');
-  useEffect(() => { reportGame({ game, inMatch, ...(inMatch ? {} : { paused: false }) }); }, [game, inMatch]);
+  const inMatch = !!playing || (lcdPlaying && game !== 'erawar') || !!romPlaying;
+  useEffect(() => { if (!romPlaying) reportGame({ game, inMatch, ...(inMatch ? {} : { paused: false }) }); }, [game, inMatch, romPlaying]);
   useEffect(() => () => reportGame({ inMatch: false, paused: false }), []);
   useEffect(() => { setSnd(audio.getPrefs()); }, [remote.tick]); // som mudado pelo menu: atualiza MÚSICA / EFEITOS
   const cmdRef = useRef(null);
   cmdRef.current = (cmd) => {
+    if (cmd === 'import') { // ⬆ importar jogos: abre logo o seletor de ficheiros da biblioteca
+      if (romPlaying) { setRomPlaying(null); pickView('roms'); return; }
+      setPlaying(null); setLcdPlaying(false); pickView('roms'); window.dispatchEvent(new Event(IMPORT_EVT)); return;
+    }
+    if (romPlaying) { if (cmd === 'switch') { setRomPlaying(null); pickView('roms'); } return; } // o resto é tratado pelo ecrã da ROM
     if (cmd === 'switch') { // próximo jogo, de volta ao seletor
-      setPlaying(null); setLcdPlaying(false);
+      setPlaying(null); setLcdPlaying(false); pickView('home');
       pickGame(GAME_IDS[(GAME_IDS.indexOf(game) + 1) % GAME_IDS.length]);
     } else if (cmd === 'restart' && !inMatch) { // no seletor: começa já com a dificuldade escolhida
       audio.ui.confirm();
@@ -253,7 +317,9 @@ export default function MiniGameTab() {
     }
   };
   useEffect(() => onGameCommand((cmd) => cmdRef.current(cmd)), []);
-  const panelEl = remote.panel ? <GamePanel kind={remote.panel} game={game} onClose={closeGamePanel} /> : null;
+  const panelEl = remote.panel ? <GamePanel kind={remote.panel} game={romPlaying ? 'rom' : game} onClose={closeGamePanel} /> : null;
+
+  if (romPlaying) return <div className="pt-3"><RomGame rom={romPlaying} onExit={exitRom} />{panelEl}</div>;
 
   if (playing) return <div className="pt-3"><Game difficulty={playing} onExit={exit} />{panelEl}</div>;
   if (lcdPlaying && game === 'pinball') return <div className="pt-3"><PinballGame onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
@@ -270,25 +336,61 @@ export default function MiniGameTab() {
     <div className="p-4 max-w-3xl mx-auto" onPointerDown={startMenuMusic}>
       {panelEl}
       <div className="flex items-center gap-2 mb-4">
-        <Gamepad2 size={16} />
-        <h2 className="text-sm uppercase tracking-wider font-bold flex-1">{t('Mini Jogo')}</h2>
+        <Gamepad2 size={16} style={{ color: 'rgb(var(--c))' }} />
+        <h2 className="text-sm uppercase tracking-wider font-bold flex-1" style={{ color: 'rgb(var(--c))' }}>{t('Sala de Jogos Tática')}</h2>
         {sndBtn('music', t('♫ MÚSICA'))}
         {sndBtn('sfx', t('♬ EFEITOS'))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3" role="tablist" aria-label={t('Escolher jogo')}>
+      <div className="p-3 rounded-sm mb-4" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033' }}>
+        <p className="text-[10px] uppercase tracking-wider" style={{ color: '#ffaa0099' }}>{view === 'roms'
+          ? t('⚠️ Usa só ROMs e BIOS que tens o direito de usar (jogos teus, homebrew ou cópias dos teus cartuchos). Nada é enviado para fora do aparelho.')
+          : t('⚠️ Jogos offline — funcionam sem rede. Os recordes ficam só neste aparelho. Faz pausas em missão real.')}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 mb-4" role="tablist" aria-label={t('Secção de jogos')}>
+        {[['home', t('Jogos da casa'), Joystick], ['roms', t('Biblioteca ROM'), Cpu]].map(([v, l, Icon]) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { audio.ui.select(); pickView(v); }}
+            className="flex items-center justify-center gap-2 py-2 rounded-sm text-[11px] uppercase tracking-wider font-bold"
+            style={{ background: view === v ? 'rgb(var(--c))' : 'rgb(var(--cb) / 0.6)', color: view === v ? 'rgb(var(--cb))' : 'rgb(var(--c))', border: '1px solid rgb(var(--c) / 0.5)' }}>
+            <Icon size={14} /> {l}
+          </button>
+        ))}
+      </div>
+
+      <div hidden={view !== 'roms'}><RomLibrary onPlay={(r) => { audio.stopMusic(); setRomPlaying(r); }} /></div>
+      <div hidden={view !== 'home'}>
+
+      <div className="flex items-center gap-2 mb-2">
+        <h3 className="flex-1 flex items-center gap-2 text-xs uppercase tracking-wider font-bold"><Joystick size={14} />{' '}{t('Jogos')} ({GAMES.length})</h3>
+        <button type="button" onClick={() => { audio.ui.confirm(); if (game === 'erawar') setPlaying(diff); else setLcdPlaying(true); }}
+          className="flex items-center gap-1.5 px-2 py-1.5 rounded-sm text-[10px] uppercase tracking-wider rd-card"
+          style={{ background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' }}>
+          <Play size={13} /> {t('Jogar {g}', { g: GAMES.find((g) => g.id === game)?.name })}
+        </button>
+      </div>
+      <p className="text-[10px] mb-3" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Toca num jogo para o escolher e ver os detalhes por baixo da lista. O botão à direita começa logo a partida do jogo escolhido.')}</p>
+
+      <ul className="grid gap-2.5 sm:grid-cols-2 mb-4" role="tablist" aria-label={t('Escolher jogo')}>
         {GAMES.map((gm) => {
-          const on = game === gm.id; const Icon = gm.icon;
+          const on = game === gm.id; const c = CARD[gm.id]; const best = bestOf(gm.id);
           return (
-            <button key={gm.id} type="button" role="tab" aria-selected={on} onClick={() => pickGame(gm.id)}
-              className="p-2 rounded-sm text-left min-w-0"
-              style={{ background: on ? 'rgb(var(--c) / 0.15)' : 'rgb(var(--cb) / 0.8)', border: `2px solid rgb(var(--c) / ${on ? 0.9 : 0.25})`, color: 'rgb(var(--c))' }}>
-              <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold leading-tight"><Icon size={14} className="shrink-0" /><span>{gm.name}</span></span>
-              <span className="block text-[9px] sm:text-[10px] mt-1 leading-tight" style={{ color: 'rgb(var(--c) / 0.65)' }}>{gm.sub}</span>
-            </button>
+            <li key={gm.id}>
+              <button type="button" role="tab" aria-selected={on} onClick={() => pickGame(gm.id)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card"
+                style={{ background: on ? 'linear-gradient(180deg, rgb(var(--c) / 0.14), rgb(var(--cb) / 0.85))' : 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: `1px solid rgb(var(--c) / ${on ? 0.9 : 0.3})`, boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' }}>
+                <GameCover id={gm.id} icon={gm.icon} />
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className="self-start text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: on ? '#ffb000' : 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{on ? t('◆ Escolhido') : c.badge}</span>
+                  <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))' }}>{gm.name}</span>
+                  <span className="text-[10px] mt-0.5 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.6)' }}>{c.meta}{best != null ? ` · ${t('Recorde')} ${best}` : ''}</span>
+                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.text}</span>
+                  <span className="mt-auto pt-2 text-[10px]" style={{ color: 'rgb(var(--c) / 0.55)' }}>{c.foot} · {t('offline')}</span>
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {game === 'pinball' && (
         <section className="rounded-md overflow-hidden" style={box}>
@@ -296,11 +398,11 @@ export default function MiniGameTab() {
             <PinballPreview />
           </div>
           <div className="p-4">
-            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>{t('PINBALL DO BUNKER')}</h3>
+            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>FLIPPERSCRAP</h3>
             <p className="text-[11px] uppercase tracking-wider mb-3" style={{ color: '#ffb000' }}>{t('Pinball clássico · mesa industrial pós-apocalíptica')}</p>
-            <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('Flippers rápidos, mola com carga, bumpers, slingshots, a rampa roxa e a Firewall. Cada 1000 pontos acende o anel do núcleo e dá uma bola extra; com o anel cheio a mesa entra em modo noturno, só com néon.')}</p>
+            <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('Flippers rápidos, mola com carga, bumpers, slingshots, rampas, túneis e o abrigo do mascote. Cada 1000 pontos acende o anel do núcleo; a cada 4 bolinhas ganhas uma bola extra. Com o anel cheio a mesa entra em modo noturno.')}</p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.8)' }}>
-              {[[Target, t('Missões progressivas e patentes, de Recruta a Lenda do Bunker.')], [Zap, t('Modo noturno com néon e bola extra a cada 1000 pontos.')], [Repeat, t('Nudge para salvar a bola, cuidado com o TILT.')], [Joystick, t('Toque, rato ou teclado. Modo CRT na cor do tema.')]].map(([Icon, txt]) => <li key={txt} className="flex gap-2"><Icon size={14} className="shrink-0" /> {txt}</li>)}
+              {[[Target, t('Missões progressivas e patentes, de Recruta a Lenda do Bunker.')], [Zap, t('Modo noturno com iluminação própria e bola extra a cada 4 bolinhas azuis.')], [Repeat, t('Nudge para salvar a bola, cuidado com o TILT.')], [Joystick, t('Toque, rato ou teclado. Modo CRT na cor do tema.')]].map(([Icon, txt]) => <li key={txt} className="flex gap-2"><Icon size={14} className="shrink-0" /> {txt}</li>)}
             </ul>
             <div className="flex items-center justify-between gap-2 p-3 mb-4 rounded-sm" style={{ background: 'rgb(var(--cb) / 0.8)', border: '2px solid rgb(var(--c) / 0.25)' }}>
               <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)' }}><Trophy size={14} />{' '}{t('Recorde')}</span>
@@ -384,6 +486,7 @@ export default function MiniGameTab() {
         </div>
       </section>
       )}
+      </div>
     </div>
   );
 }

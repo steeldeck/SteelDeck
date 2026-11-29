@@ -1,6 +1,6 @@
 // Liga um jogo LCD (Patrulha Estelar / Cobra) ao menu ≡ da aba MINI JOGO (src/game/gameRemote.js).
 // Pausa e som entram como teclas virtuais ('ok' e 'mute'), exatamente como os botões do ecrã do jogo.
-import { onGameCommand, reportGame, toggleFullscreen } from '../gameRemote';
+import { onGameCommand, reportGame } from '../gameRemote';
 
 export function attachLcdRemote(shell, game) {
   const extra = [];
@@ -11,7 +11,7 @@ export function attachLcdRemote(shell, game) {
     if (cmd === 'pause' && st.mode === 'play') extra.push('ok');
     else if (cmd === 'restart') game.restart();
     else if (cmd === 'sound') extra.push('mute');
-    else if (cmd === 'fullscreen') toggleFullscreen();
+    else if (cmd === 'fullscreen') shell.toggleFs();
   });
   // estado para o menu (pausado / em jogo)
   const timer = setInterval(() => { const st = game.status; reportGame({ paused: st.mode === 'play' && st.paused, lcdMode: st.mode }); }, 250);

@@ -127,7 +127,7 @@ export function mountShell(root, { title, help, a, b, mids = [], stick = 'free' 
       <div class="lcd-side lcd-left">
         <div class="lcd-stick" role="application" aria-label="${tr('Analógico: arrasta para mover')}"><div class="lcd-ring"><div class="lcd-thumb"></div></div></div>
       </div>
-      <div class="lcd-mid">${mids.map((m) => `<button type="button" class="lcd-pill" data-k="${m.k}"><span></span>${m.label}</button>`).join('')}</div>
+      <div class="lcd-mid">${mids.map((m) => `<button type="button" class="lcd-pill" data-k="${m.k}"><span></span>${m.label}</button>`).join('')}<button type="button" class="lcd-pill" data-fs aria-label="${tr('Ecrã inteiro')}">⛶ ${tr('ECRÃ')}</button></div>
       <div class="lcd-side lcd-right">
         <div class="lcd-ab">
           <span class="lcd-abw"><button type="button" class="lcd-btn lcd-b" data-k="${b.k}" aria-label="B: ${b.label}">B</button><small>${b.label}</small></span>
@@ -211,11 +211,29 @@ export function mountShell(root, { title, help, a, b, mids = [], stick = 'free' 
   });
   glass.addEventListener('pointerup', () => { if (sw && !sw.used && performance.now() - sw.t < 300) presses.push('tap'); sw = null; });
 
+  // ecrã inteiro (como no PC: ecrã em cima, comando em baixo; no telemóvel fica na horizontal). Sem suporte: camada fixa
+  const fsBtn = el.querySelector('[data-fs]');
+  const isFs = () => document.fullscreenElement === el || el.classList.contains('lcd-fsx');
+  const syncFs = () => { el.classList.toggle('is-fs', isFs()); fsBtn?.classList.toggle('down', isFs()); };
+  async function toggleFs() {
+    unlockAudio();
+    try {
+      if (isFs()) { if (document.fullscreenElement) await document.exitFullscreen?.(); el.classList.remove('lcd-fsx'); }
+      else if (el.requestFullscreen) { await el.requestFullscreen(); await screen.orientation?.lock?.('landscape').catch(() => {}); }
+      else el.classList.add('lcd-fsx');
+    } catch { el.classList.toggle('lcd-fsx'); }
+    syncFs();
+  }
+  fsBtn?.addEventListener('click', (e) => { e.preventDefault(); toggleFs(); });
+  document.addEventListener('fullscreenchange', syncFs);
+
   return {
-    el, canvas, keys, axis,
+    el, canvas, keys, axis, toggleFs,
     take() { return presses.splice(0); },
     onSwipe(f) { swipeFns.push(f); },
     destroy() {
+      document.removeEventListener('fullscreenchange', syncFs);
+      if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       root.innerHTML = '';

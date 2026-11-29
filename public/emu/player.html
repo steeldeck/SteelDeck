@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SteelDeck · emulador</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #game { width: 100%; height: 100%; }
+  /* a interface própria do EmulatorJS fica escondida: os controlos, o menu e os estados são da app */
+  .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_context_menu { display: none !important; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<script>
+// Ponte do emulador (lado do iframe). Recebe ordens da app por postMessage e responde com o estado.
+// O EmulatorJS (GPL-3.0) e os núcleos libretro são carregados do CDN público do npm só quando se abre uma ROM.
+(function () {
+  const up = (msg) => parent.postMessage({ src: 'steeldeck-emu', ...msg }, '*');
+  let romUrl = null; let biosUrl = null; let started = false; let poll = 0;
+  const emu = () => window.EJS_emulator;
+  // regista os contextos de áudio criados pelo núcleo para os poder retomar depois de um toque na app
+  const ctxs = []; const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { const W = function (...a) { const c = new AC(...a); ctxs.push(c); return c; }; W.prototype = AC.prototype; window.AudioContext = W; window.webkitAudioContext = W; }
+  const gm = () => emu() && emu().gameManager;
+
+  function load(m) {
+    const base = m.cdn + '/emulatorjs@' + m.version + '/data/';
+    const corePkg = m.cdn + '/core-' + m.core + '@' + m.version + '/';
+    romUrl = URL.createObjectURL(m.rom);
+    window.EJS_player = '#game';
+    window.EJS_core = m.core;
+    window.EJS_gameUrl = romUrl;
+    window.EJS_gameName = m.name;
+    window.EJS_pathtodata = base;
+    window.EJS_DEBUG_XX = true; // o pacote npm traz os ficheiros fonte (sem versões .min)
+    window.EJS_startOnLoaded = true;
+    window.EJS_language = 'en-US'; window.EJS_disableAutoLang = false;
+    window.EJS_color = '#f5b82e'; window.EJS_backgroundColor = '#000000';
+    window.EJS_volume = m.volume;
+    window.EJS_noAutoFocus = true;
+    window.EJS_defaultOptions = { 'virtual-gamepad': 'disabled' };
+    window.EJS_Buttons = { playPause: false, restart: false, mute: false, settings: false, fullscreen: false, saveState: false, loadState: false,
+      screenRecord: false, gamepad: false, cheat: false, volume: false, saveSavFiles: false, loadSavFiles: false, quickSave: false, quickLoad: false,
+      screenshot: false, cacheManager: false, exitEmulation: false, netplay: false, diskButton: false, contextMenu: false };
+    // núcleo e relatório do núcleo vêm do pacote @emulatorjs/core-<núcleo>
+    const paths = {};
+    ['', '-legacy', '-thread', '-thread-legacy'].forEach((v) => { paths[m.core + v + '-wasm.data'] = corePkg + m.core + v + '-wasm.data'; });
+    paths[m.core + '.json'] = corePkg + 'reports/' + m.core + '.json';
+    window.EJS_paths = paths;
+    if (m.bios) { biosUrl = URL.createObjectURL(m.bios); window.EJS_biosUrl = biosUrl; }
+    window.EJS_onGameStart = () => {
+      started = true; clearInterval(poll); up({ type: 'started' });
+      if (m.state) setTimeout(() => { try { gm().loadState(new Uint8Array(m.state)); } catch (e) { up({ type: 'warn', text: 'state' }); } }, 400);
+    };
+    const s = document.createElement('script');
+    s.src = base + 'loader.js';
+    s.onerror = () => up({ type: 'error', text: 'Não foi possível carregar o motor de emulação (sem internet ou CDN bloqueado).' });
+    document.body.appendChild(s);
+    // mensagens de progresso/erro escritas pelo EmulatorJS no seu ecrã de arranque
+    poll = setInterval(() => {
+      const e = emu(); if (!e || started) return;
+      const txt = (e.textElem && e.textElem.innerText) || '';
+      if (txt) up({ type: /error|failed|outdated|not found|missing/i.test(txt) ? 'error' : 'progress', text: txt });
+    }, 300);
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== parent) return;
+    const m = ev.data || {}; if (m.dst !== 'steeldeck-emu') return;
+    try {
+      if (m.type === 'load') load(m);
+      else if (m.type === 'input') { const g = gm(); if (g) g.simulateInput(0, m.index, m.value); }
+      else if (m.type === 'pause') { const e = emu(); if (e) { if (m.on) e.pause && e.pause(); else e.play && e.play(); if (!e.pause && gm()) gm().toggleMainLoop(m.on ? 0 : 1); } }
+      else if (m.type === 'resume') ctxs.forEach((c) => { if (c.state === 'suspended') c.resume().catch(() => {}); });
+      else if (m.type === 'restart') { const g = gm(); if (g) g.restart(); }
+      else if (m.type === 'volume') { const e = emu(); if (e && e.setVolume) e.setVolume(m.value); }
+      else if (m.type === 'saveState') { const g = gm(); up({ type: 'state', id: m.id, data: g ? g.getState() : null }); }
+      else if (m.type === 'loadState') { const g = gm(); if (g && m.data) g.loadState(new Uint8Array(m.data)); up({ type: 'stateLoaded', ok: !!(g && m.data) }); }
+      else if (m.type === 'key') { // teclado virtual (computadores como o ZX Spectrum)
+        const evt = new KeyboardEvent(m.down ? 'keydown' : 'keyup', { key: m.key, code: m.code, keyCode: m.keyCode, which: m.keyCode, bubbles: true, cancelable: true });
+        const c = document.querySelector('#game canvas'); (c || document).dispatchEvent(evt); if (c) document.dispatchEvent(new KeyboardEvent(evt.type, evt));
+      }
+    } catch (e) { up({ type: 'error', text: String(e && e.message || e) }); }
+  });
+  window.addEventListener('error', (e) => { if (!started) up({ type: 'error', text: e.message || 'erro do emulador' }); });
+  up({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

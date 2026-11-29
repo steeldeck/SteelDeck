@@ -1,6 +1,6 @@
 // MINI JOGO — partida, som e ecrã (estado em src/game/gameRemote.js + useGameRemote)
-import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle } from 'lucide-react';
-import { onTogglePause, onRestart, onSwitchGame, onToggleSound, onFullscreen, openGamePanel, bumpSound, GAME_LABEL } from '@/game/gameRemote';
+import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle, SlidersHorizontal, Upload, Save, FolderDown } from 'lucide-react';
+import { onTogglePause, onRestart, onSwitchGame, onToggleSound, onFullscreen, onEditControls, onImportGames, onSaveState, onLoadState, openGamePanel, bumpSound, GAME_LABEL } from '@/game/gameRemote';
 import { useGameRemote } from '@/game/useGameRemote';
 import { getPrefs as getGamePrefs } from '@/game/eraWar/audio';
 import { getSound as getLcdSound } from '@/game/lcd/engine';
@@ -10,14 +10,16 @@ import { t } from '@/i18n';
 function useGameContext() {
   const g = useGameRemote();
   let sound;
-  if (g.game === 'erawar') { const p = getGamePrefs(); sound = p.music && p.sfx ? ['SOM ON', true] : p.music ? ['SÓ MÚSICA', true] : p.sfx ? ['SÓ EFEITOS', true] : ['SOM OFF', false]; }
+  if (g.game === 'rom') sound = ['SOM', true];
+  else if (g.game === 'erawar') { const p = getGamePrefs(); sound = p.music && p.sfx ? ['SOM ON', true] : p.music ? ['SÓ MÚSICA', true] : p.sfx ? ['SÓ EFEITOS', true] : ['SOM OFF', false]; }
   else sound = getLcdSound() ? ['SOM ON', true] : ['SOM OFF', false];
-  const lcdIdle = g.game !== 'erawar' && g.lcdMode && g.lcdMode !== 'play';
-  return { ...g, sound, lcdIdle };
+  const lcdIdle = g.game !== 'erawar' && g.game !== 'rom' && g.lcdMode && g.lcdMode !== 'play';
+  const rom = g.game === 'rom' && g.inMatch;
+  return { ...g, sound, lcdIdle, rom };
 }
 
 export default {
-  tab: { id: 'minijogo', path: '/minijogo', label: 'Mini Jogo', icon: Gamepad2 },
+  tab: { id: 'minijogo', path: '/minijogo', label: 'Jogo', icon: Gamepad2 },
   ariaLabel: 'Ferramentas do jogo',
   minWidth: 220,
   useContext: useGameContext,
@@ -31,6 +33,10 @@ export default {
       isActive: (g) => g.sound[1], badge: (g) => t(g.sound[0]), run: (_g, api) => { onToggleSound(); api.later(bumpSound, 120); } },
     { id: 'fullscreen', label: 'Ecrã inteiro', icon: Maximize, toggle: true, shortcut: 'f', isActive: (g) => g.fullscreen,
       badge: (g) => (g.fullscreen ? 'ON' : 'OFF'), run: () => onFullscreen() },
+    { id: 'controls', label: 'Ajustar controlos', icon: SlidersHorizontal, disabledWhen: (g) => !g.rom, badge: (g) => (g.rom ? t('EDITAR') : t('SÓ ROMS')), run: () => onEditControls() },
+    { id: 'savestate', label: 'Gravar estado', icon: Save, disabledWhen: (g) => !g.rom, run: () => onSaveState() },
+    { id: 'loadstate', label: 'Carregar estado', icon: FolderDown, disabledWhen: (g) => !g.rom, run: () => onLoadState() },
+    { id: 'import', label: 'Importar jogos', icon: Upload, badge: () => 'ROM', run: () => onImportGames() },
     { id: 'stats', label: 'Recordes', icon: Trophy, run: () => openGamePanel('stats') },
     { id: 'help', label: 'Ajuda / Controlos', icon: HelpCircle, run: () => openGamePanel('help') },
   ],

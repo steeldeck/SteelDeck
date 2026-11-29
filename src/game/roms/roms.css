@@ -1,0 +1,63 @@
+/* Ecrã de jogo das ROMs: fundo escuro com linhas de varrimento, molduras finas iluminadas nas cores do tema (âmbar por omissão) */
+.emp { --ec: var(--c, 245 184 46); position: relative; width: 100%; min-height: 320px; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; touch-action: none;
+  background: #080602; font-family: 'Courier New', ui-monospace, monospace; border: 1px solid rgb(var(--ec) / 0.35); border-radius: 6px; }
+.emp::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.18) 0 1px, transparent 1px 3px); }
+.emp-screen { position: absolute; z-index: 0; border: 2px solid rgb(var(--ec) / 0.55); border-radius: 6px; background: #000; overflow: hidden;
+  box-shadow: inset 0 0 0 2px #000, 0 0 18px rgb(var(--ec) / 0.18); }
+.emp[data-layout='arcade'] .emp-screen { border: 0; border-radius: 0; }
+.emp-host { position: absolute; inset: 0; }
+.emp-status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; z-index: 2;
+  color: rgb(var(--ec)); font-size: 12px; letter-spacing: .08em; background: radial-gradient(circle, rgb(var(--ec) / 0.08), #000 70%); }
+.emp-status b { font-size: 14px; text-transform: uppercase; }
+.emp-status.err span { color: #ff6a4a; max-width: 520px; }
+.emp-toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; padding: 6px 12px; border-radius: 4px; font-size: 11px; letter-spacing: .12em;
+  color: rgb(var(--ec)); background: rgb(0 0 0 / 0.75); border: 1px solid rgb(var(--ec) / 0.6); box-shadow: 0 0 12px rgb(var(--ec) / 0.3); }
+.emp.emp-paused .emp-screen { filter: brightness(.55); }
+
+/* controlos */
+.emc-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.emc { position: absolute; transform: translate(-50%, -50%) scale(var(--s, 1)); pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.emc button { font-family: inherit; font-weight: 700; cursor: pointer; color: rgb(var(--ec)); -webkit-tap-highlight-color: transparent; }
+.emc-round button { width: 58px; height: 58px; border-radius: 50%; font-size: 20px; background: rgb(var(--ec) / 0.14); border: 2px solid rgb(var(--ec) / 0.6); box-shadow: 0 0 12px rgb(var(--ec) / 0.25); }
+.emc-A button { background: rgb(var(--ec) / 0.28); }
+.emc small { font-size: 9px; font-weight: 700; letter-spacing: .1em; color: rgb(var(--ec) / 0.75); white-space: nowrap; text-shadow: 0 0 6px rgb(0 0 0); }
+.emc-pill button { min-width: 64px; padding: 6px 10px; border-radius: 999px; font-size: 10px; letter-spacing: .12em; white-space: nowrap; background: rgb(var(--ec) / 0.08); border: 1.5px solid rgb(var(--ec) / 0.45); }
+.emc-pill i { font-style: normal; opacity: .7; }
+.emc-sys button { min-width: 0; }
+.emc-down button, .emc-down .emc-thumb { background: rgb(var(--ec) / 0.6) !important; color: #000; }
+.emc-stick { width: 128px; height: 128px; }
+.emc-ring { width: 116px; height: 116px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgb(var(--ec) / 0.07); border: 2px solid rgb(var(--ec) / 0.4); }
+.emc-thumb { width: 54px; height: 54px; border-radius: 50%; pointer-events: none; background: rgb(var(--ec) / 0.55); box-shadow: 0 0 14px rgb(var(--ec) / 0.45); transition: transform .06s; }
+.emc-legend { position: absolute; left: 0; right: 0; bottom: 2px; z-index: 2; margin: 0; text-align: center; font-size: 9px; letter-spacing: .06em; color: rgb(var(--ec) / 0.6); pointer-events: none; }
+.emp[data-layout='arcade'] .emc-legend, .emp.emp-fs .emc-legend { display: none; }
+@media (hover: none) and (pointer: coarse) { .emc-legend { display: none; } }
+
+/* modo editar */
+.emc-editing .emc { outline: 1px dashed rgb(var(--ec) / 0.6); outline-offset: 4px; cursor: move; }
+.emc-editing .emc * { pointer-events: none; }
+.emc-editing .emc-off { opacity: .25 !important; }
+.emc-editing .emc-sel { outline: 2px solid rgb(var(--ec)); box-shadow: 0 0 18px rgb(var(--ec) / 0.6); }
+.emp-edit .emp-screen { filter: brightness(.45); }
+.emp-edit::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background-image: linear-gradient(rgb(var(--ec) / 0.08) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--ec) / 0.08) 1px, transparent 1px); background-size: 2.5% 2.5%; }
+.emc-panel { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 7; max-height: 58%; overflow-y: auto; padding: 8px; border-radius: 6px; font-size: 10px;
+  background: rgb(8 6 2 / 0.92); border: 1px solid rgb(var(--ec) / 0.6); color: rgb(var(--ec)); box-shadow: 0 0 20px rgb(var(--ec) / 0.25); }
+.emc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.emc-row b { letter-spacing: .12em; }
+.emc-hint { opacity: .65; }
+.emc-panel button { font-family: inherit; font-size: 10px; letter-spacing: .08em; padding: 4px 8px; border-radius: 3px; cursor: pointer; color: rgb(var(--ec)); background: transparent; border: 1px solid rgb(var(--ec) / 0.4); }
+.emc-panel button.on { background: rgb(var(--ec) / 0.25); border-color: rgb(var(--ec)); }
+.emc-panel label { display: flex; align-items: center; gap: 4px; }
+.emc-panel input[type='range'] { width: 110px; accent-color: rgb(var(--ec)); }
+.emc-selbox { padding: 6px; border: 1px solid rgb(var(--ec) / 0.3); border-radius: 4px; }
+.emc-chips button { padding: 3px 6px; }
+
+/* teclado virtual */
+.emc-kbd { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 6px;
+  background: rgb(8 6 2 / 0.92); border: 1px solid rgb(var(--ec) / 0.6); }
+.emc-kbd div { display: flex; gap: 3px; justify-content: center; }
+.emc-kbd button { min-width: 26px; padding: 7px 4px; font-family: inherit; font-size: 10px; font-weight: 700; border-radius: 3px; color: rgb(var(--ec)); background: rgb(var(--ec) / 0.08); border: 1px solid rgb(var(--ec) / 0.4); touch-action: none; }
+.emc-kbd button.down { background: rgb(var(--ec) / 0.5); color: #000; }
+
+/* ecrã inteiro (API ou camada fixa quando o browser não deixa) */
+.emp.emp-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100dvh !important; border: 0; border-radius: 0; }

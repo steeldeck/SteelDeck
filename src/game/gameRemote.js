@@ -2,7 +2,7 @@
 // O menu envia comandos; o jogo em curso executa-os e devolve o estado (em partida, pausado, ecrã inteiro).
 
 export const GAME_IDS = ['erawar', 'space', 'snake', 'pinball'];
-export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'Pinball do Bunker' };
+export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'FlipperScrap', rom: 'ROM' };
 
 let state = {
   game: 'erawar',   // jogo escolhido no seletor
@@ -27,6 +27,10 @@ export const onRestart = () => send('restart');       // ↻ recomeça já (ou c
 export const onSwitchGame = () => send('switch');     // 🎮 próximo jogo, de volta ao seletor
 export const onToggleSound = () => send('sound');     // 🔊 / 🔇 (sincronizado com MÚSICA / EFEITOS)
 export const onFullscreen = () => send('fullscreen'); // ⛶ ecrã inteiro + horizontal
+export const onEditControls = () => send('controls'); // ⚙ modo ajuste de controlos (ecrã das ROMs)
+export const onSaveState = () => send('save');        // 💾 gravar estado (ROMs)
+export const onLoadState = () => send('load');        // ⏏ carregar estado (ROMs)
+export const onImportGames = () => send('import');    // ⬆ abre o seletor de ficheiros (transferências/documentos)
 export const openGamePanel = (panel) => set({ panel });
 export const closeGamePanel = () => set({ panel: null });
 export const bumpSound = () => set({ tick: state.tick + 1 });

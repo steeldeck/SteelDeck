@@ -70,3 +70,19 @@
   .lcd-console { min-height: calc(100dvh - 270px); }
   .lcd-pad { margin-top: auto; }
 }
+
+/* ecrã inteiro: igual ao PC — ecrã grande em cima, analógico à esquerda, SAIR/PAUSA/SOM ao centro, A e B à direita */
+.lcd.is-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100dvh; padding: 8px 12px; justify-content: center; overflow: hidden; background: rgb(var(--cb, 0 10 0)); }
+.lcd.is-fs .lcd-console { max-width: none; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; }
+.lcd.is-fs .lcd-screen { width: min(100%, calc((100dvh - 150px) * 1.75)); padding: 6px; }
+.lcd.is-fs .lcd-pad { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; max-width: none; margin-top: 0; padding: 0 4px; }
+.lcd.is-fs .lcd-side, .lcd.is-fs .lcd-mid, .lcd.is-fs .lcd-screen { grid-area: auto; }
+.lcd.is-fs .lcd-side { min-height: 0; }
+.lcd.is-fs .lcd-left { justify-content: flex-start; padding-left: 4%; } .lcd.is-fs .lcd-right { justify-content: flex-end; padding-right: 4%; }
+.lcd.is-fs .lcd-mid { display: grid; grid-template-columns: auto auto; gap: 6px; }
+.lcd.is-fs .lcd-stick { width: 118px; height: 118px; } .lcd.is-fs .lcd-ring { width: 104px; height: 104px; }
+.lcd.is-fs .lcd-help { display: none; }
+@media (orientation: portrait) {
+  .lcd.is-fs .lcd-screen { width: 100%; }
+  .lcd.is-fs .lcd-console { justify-content: space-between; padding: 10vh 0 4vh; }
+}
