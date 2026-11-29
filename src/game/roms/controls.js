@@ -220,6 +220,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   };
   const onKeyUp = (ev) => { const id = cmap[ev.code]; if (id && (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id))) { ev.preventDefault(); fire(id, false); } };
   window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp);
+  const extraWins = []; // janelas do emulador (iframe): as teclas premidas lá dentro também contam
 
   // ---------- comando físico (Gamepad API) ----------
   let raf = 0; const padPrev = {};
@@ -257,8 +258,9 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   return {
     setEditing, get editing() { return editing; },
     toggleKeyboard() { kbd.hidden = !kbd.hidden; },
+    attachWindow(w) { try { w.addEventListener('keydown', onKeyDown); w.addEventListener('keyup', onKeyUp); extraWins.push(w); } catch { /* outra origem */ } },
     releaseAll() { [...pressed].forEach((id) => fire(id, false)); },
     legendText: () => legend.textContent,
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); extraWins.forEach((w) => { try { w.removeEventListener('keydown', onKeyDown); w.removeEventListener('keyup', onKeyUp); } catch { /* fechada */ } }); },
   };
 }

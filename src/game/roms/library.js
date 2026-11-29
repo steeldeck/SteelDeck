@@ -67,15 +67,25 @@ const ARCHIVES = new Set(['7z', 'rar', 'gz', 'tar']);
 const base = (n) => n.split('/').pop();
 // sistema sugerido pelo caminho (pastas típicas dos packs)
 const HINTS = [
-  [/(^|[^a-z])(neo ?geo|ngeo)([^a-z]|$)/i, 'neogeo'], [/(^|[^a-z])(mame|arcade|fba|fbneo|cps[123]?)([^a-z]|$)/i, 'mame'],
+  [/neo ?geo ?pocket|(^|[^a-z])ngpc?([^a-z]|$)/i, 'ngp'], [/(^|[^a-z])(neo ?geo|ngeo)([^a-z]|$)/i, 'neogeo'], [/(^|[^a-z])(mame|arcade|fba|fbneo|cps[123]?)([^a-z]|$)/i, 'mame'],
   [/(^|[^a-z])(snes|super ?nintendo|super ?famicom|sfc)([^a-z]|$)/i, 'snes'], [/(^|[^a-z])(nes|famicom|fc)([^a-z]|$)/i, 'nes'],
   [/(^|[^a-z])(n64|nintendo ?64)([^a-z]|$)/i, 'n64'], [/(^|[^a-z])(gba|game ?boy ?advance)([^a-z]|$)/i, 'gba'],
+  [/(^|[^a-z])(gbc?|game ?boy( ?colou?r)?|gameboy)([^a-z]|$)/i, 'gb'], [/(^|[^a-z])(game ?gear|gg)([^a-z]|$)/i, 'gg'], [/(^|[^a-z])(32x)([^a-z]|$)/i, 's32x'],
+  [/(^|[^a-z])(7800|a78)([^a-z]|$)/i, 'a7800'], [/(^|[^a-z])(lynx)([^a-z]|$)/i, 'lynx'], [/(^|[^a-z])(wonder ?swan|wsc?)([^a-z]|$)/i, 'ws'], [/(^|[^a-z])(virtual ?boy|vb)([^a-z]|$)/i, 'vb'],
   [/(^|[^a-z])(genesis|mega ?drive|megadrive|md|smd)([^a-z]|$)/i, 'md'], [/(^|[^a-z])(sms|master ?system)([^a-z]|$)/i, 'sms'],
   [/(^|[^a-z])(atari|2600|a26)([^a-z]|$)/i, 'atari2600'], [/(^|[^a-z])(pce|pc ?engine|turbo ?grafx|tg16)([^a-z]|$)/i, 'pce'],
   [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'],
 ];
-const hintOf = (path) => { const dir = path.split('/').slice(0, -1).join('/'); for (const [re, id] of HINTS) if (re.test(dir)) return id; return null; };
+// a pasta mais funda decide (o nome do pack, como "[NES-SNES-NEOGEO…]", não conta)
+const hintOf = (path) => {
+  for (const seg of path.split('/').slice(0, -1).reverse()) {
+    const ids = new Set(HINTS.filter(([re]) => re.test(seg)).map(([, id]) => id));
+    if (ids.size === 1) return [...ids][0]; // uma pasta com vários sistemas no nome não decide
+  }
+  return null;
+};
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const BIG = 400 * 1024 * 1024; // nenhum romset de arcade suportado chega a isto: um .zip maior é sempre um pack
 
 async function saveRom(system, name, blob, res) {
   const id = `${system}|${name}|${blob.size}`;
@@ -104,13 +114,17 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     if (extOf(f.name) !== 'zip' || ['mame', 'neogeo'].includes(forceSystem)) { queue.push({ file: f, path }); continue; }
     onProgress?.({ done: 0, total: top.length, name: `${f.name} — ${'a ler o índice do pack…'}` });
     let ents;
-    try { ents = await zipEntries(f); } catch { queue.push({ file: f, path }); continue; }
+    try { ents = await zipEntries(f); } catch { if (f.size > BIG) { res.skipped.push(`${f.name} (não consegui ler o índice do pack)`); } else queue.push({ file: f, path }); continue; }
     const roms = ents.filter((e) => !JUNK.test(e.name) && !base(e.name).startsWith('.') && !e.name.includes('__MACOSX'));
     const isPack = roms.some((e) => CONSOLE_EXTS.has(extOf(e.name)) || extOf(e.name) === 'zip' || ARCHIVES.has(extOf(e.name)))
       || (roms.length > 0 && roms.every((e) => extOf(e.name) === 'bin' && e.usize >= 2048));
-    if (!isPack) { queue.push({ file: f, path }); continue; } // romset de arcade: fica inteiro
+    if (!isPack) {
+      // sem jogos de sistemas conhecidos: grande demais para ser um romset de arcade -> não é guardado como um jogo só
+      if (f.size > BIG) { res.skipped.push(`${f.name} (pack sem jogos de sistemas suportados: ${[...new Set(roms.map((e) => extOf(e.name)).filter(Boolean))].slice(0, 6).map((x) => `.${x}`).join(' ')})`); continue; }
+      queue.push({ file: f, path }); continue; // romset de arcade: fica inteiro
+    }
     res.packs++;
-    roms.forEach((e) => queue.push({ zip: f, ent: e, path: `${f.name.replace(/\.zip$/i, '')}/${e.name}` }));
+    roms.forEach((e) => queue.push({ zip: f, ent: e, path: e.name }));
   }
   // 2) processa a fila
   for (let i = 0; i < queue.length; i++) {

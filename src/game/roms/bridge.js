@@ -32,7 +32,7 @@ export class EmulatorBridge {
     const f = document.createElement('iframe');
     Object.assign(f, attrs); f.title = 'jogo'; f.tabIndex = -1;
     f.setAttribute('allow', 'autoplay; gamepad; fullscreen');
-    f.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000;pointer-events:none';
+    f.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000';
     this.host.appendChild(f); this.frame = f; return f;
   }
 

@@ -41,6 +41,7 @@
     window.EJS_volume = m.volume;
     window.EJS_noAutoFocus = true;
     window.EJS_defaultOptions = { 'virtual-gamepad': 'disabled' };
+    window.EJS_defaultControls = { 0: {}, 1: {}, 2: {}, 3: {} }; // teclado e comando são tratados pela app (com remapeamento), não pelo EmulatorJS
     window.EJS_Buttons = { playPause: false, restart: false, mute: false, settings: false, fullscreen: false, saveState: false, loadState: false,
       screenRecord: false, gamepad: false, cheat: false, volume: false, saveSavFiles: false, loadSavFiles: false, quickSave: false, quickLoad: false,
       screenshot: false, cacheManager: false, exitEmulation: false, netplay: false, diskButton: false, contextMenu: false };
