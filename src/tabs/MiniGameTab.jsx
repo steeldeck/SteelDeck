@@ -324,6 +324,7 @@ export default function MiniGameTab() {
       if (romPlaying) { setRomPlaying(null); pickView('roms'); return; }
       setPlaying(null); setLcdPlaying(false); pickView('roms'); window.dispatchEvent(new Event(IMPORT_EVT)); return;
     }
+    if (cmd === 'sort') { if (!inMatch) pickView('roms'); return; } // ≡ › Ordenar: mostra a biblioteca ROM com o painel
     if (romPlaying) { if (cmd === 'switch') { setRomPlaying(null); pickView('roms'); } return; } // o resto é tratado pelo ecrã da ROM
     if (cmd === 'switch') { // próximo jogo, de volta ao seletor
       setPlaying(null); setLcdPlaying(false); pickView('home');

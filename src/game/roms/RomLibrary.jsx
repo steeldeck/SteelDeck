@@ -1,10 +1,12 @@
 // Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
 // de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List } from 'lucide-react';
+import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
 import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus } from './library';
 import { t } from '@/i18n';
+import { useGameRemote } from '../useGameRemote';
+import { ROM_SORTS, setRomSort, closeRomSort } from '../gameRemote';
 
 const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' };
 const card = { background: 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: '1px solid rgb(var(--c) / 0.3)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' };
@@ -15,8 +17,8 @@ const PAGE = 150;
 export const IMPORT_EVT = 'steeldeck:rom-import';
 
 // capa gerada para cada ROM: cor do sistema, nome curto e inicial do jogo
-const SYS_HUE = { atari2600: 25, mame: 0, neogeo: 45, n64: 140, nes: 350, snes: 270, sms: 210, md: 220, pce: 30, gba: 260, zx: 190, html5: 100 };
-const SHORT = { atari2600: '2600', mame: 'MAME', neogeo: 'NEO·GEO', n64: 'N64', nes: 'NES', snes: 'SNES', sms: 'SMS', md: 'MEGA DRIVE', pce: 'PC ENGINE', gba: 'GBA', zx: 'ZX', html5: 'HTML5' };
+const SYS_HUE = { atari2600: 25, mame: 0, neogeo: 45, n64: 140, nes: 350, snes: 270, sms: 210, md: 220, pce: 30, gba: 260, zx: 190, html5: 100, gb: 95, gg: 200, a7800: 15, lynx: 55, ngp: 320, ws: 175, vb: 355, s32x: 235, psx: 205 };
+const SHORT = { atari2600: '2600', mame: 'MAME', neogeo: 'NEO·GEO', n64: 'N64', nes: 'NES', snes: 'SNES', sms: 'SMS', md: 'MEGA DRIVE', pce: 'PC ENGINE', gba: 'GBA', zx: 'ZX', html5: 'HTML5', gb: 'GAME BOY', gg: 'GAME GEAR', a7800: '7800', lynx: 'LYNX', ngp: 'NGPC', ws: 'WONDERSWAN', vb: 'VIRTUAL BOY', s32x: '32X', psx: 'PLAYSTATION' };
 function RomCover({ rom }) {
   const h = SYS_HUE[rom.system] ?? 40;
   return (
@@ -27,6 +29,28 @@ function RomCover({ rom }) {
       <span className="text-[7px] uppercase tracking-wider px-1 truncate max-w-full" style={{ color: `hsl(${h} 60% 70%)` }}>{rom.file.split('.').pop()}</span>
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)' }} />
     </div>
+  );
+}
+const SYS_ORDER = Object.fromEntries([...SYSTEMS].sort((a, b) => a.label.localeCompare(b.label, 'pt')).map((x, i) => [x.id, i]));
+const byName = (a, b) => a.name.localeCompare(b.name, 'pt', { numeric: true, sensitivity: 'base' });
+const chip = (on) => ({ background: on ? 'rgb(var(--c) / 0.16)' : 'rgb(var(--cb) / 0.6)', border: `1px solid ${on ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.25)'}`, color: on ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.8)', boxShadow: on ? '0 0 8px rgb(var(--c) / 0.35)' : 'none' });
+// painel ORDENAR (aberto pelo menu ≡), igual ao da aba Ficheiros IA
+function SortPanel({ sort }) {
+  return (
+    <section id="rom-sort-panel" className="p-3 rounded-md mb-3 scroll-mt-16" style={{ background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 0 14px rgb(var(--c) / 0.12)' }} aria-label={t('Ordenar')}>
+      <div className="flex items-center gap-2 mb-3">
+        <ArrowDownUp size={14} />
+        <h3 className="flex-1 text-xs uppercase tracking-wider font-bold">{t('Ordenar')}</h3>
+        <button type="button" onClick={closeRomSort} aria-label={t('Fechar')} className="p-1 rounded-sm" style={chip(false)}><X size={13} /></button>
+      </div>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {ROM_SORTS.map((x) => (
+          <button key={x.id} type="button" onClick={() => setRomSort(x.id)} aria-pressed={sort === x.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-[11px] text-left" style={chip(sort === x.id)}>
+            <span className="w-3 shrink-0">{sort === x.id && <Check size={11} />}</span>{t(x.label)}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString('pt-PT') : '');
@@ -42,6 +66,7 @@ export default function RomLibrary({ onPlay }) {
   const [ask, setAsk] = useState(null);
   const [shown, setShown] = useState(PAGE);
   const [drag, setDrag] = useState(false);
+  const { romSort: sort, sortPanel } = useGameRemote();
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
 
   const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); };
@@ -51,13 +76,21 @@ export default function RomLibrary({ onPlay }) {
     window.addEventListener(IMPORT_EVT, open);
     return () => window.removeEventListener(IMPORT_EVT, open);
   }, []);
-  useEffect(() => setShown(PAGE), [sys, q, mode]);
+  useEffect(() => setShown(PAGE), [sys, q, mode, sort]);
   const pickMode = (m) => { setMode(m); try { localStorage.setItem('pb_rom_view', m); } catch { /* sem armazenamento */ } };
 
   const counts = useMemo(() => { const c = {}; roms.forEach((r) => { c[r.system] = (c[r.system] || 0) + 1; }); return c; }, [roms]);
   const needle = q.trim().toLowerCase();
   const list = useMemo(() => roms.filter((r) => (!sys || r.system === sys) && (!needle || r.name.toLowerCase().includes(needle) || r.file.toLowerCase().includes(needle)))
-    .sort((a, b) => (mode === 'files' ? (b.added || 0) - (a.added || 0) : (b.last || 0) - (a.last || 0)) || a.name.localeCompare(b.name)), [roms, sys, needle, mode]);
+    .sort(sort === 'az' ? byName : sort === 'za' ? (a, b) => byName(b, a)
+      : sort === 'system' ? (a, b) => ((SYS_ORDER[a.system] ?? 99) - (SYS_ORDER[b.system] ?? 99)) || byName(a, b)
+        : (a, b) => (mode === 'files' ? (b.added || 0) - (a.added || 0) : (b.last || 0) - (a.last || 0)) || byName(a, b)), [roms, sys, needle, mode, sort]);
+  // ordem por consola: um título antes do primeiro jogo de cada sistema
+  const groupHead = (r, i, arr) => (sort === 'system' && !sys && (i === 0 || arr[i - 1].system !== r.system) ? (
+    <li key={`h-${r.system}`} className="col-span-full flex items-center gap-2 pt-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgb(var(--c) / 0.85)' }}>
+      <Cpu size={12} /> {t(SYSTEM[r.system]?.label || r.system)} <span style={{ color: 'rgb(var(--c) / 0.5)' }}>({counts[r.system] || 0})</span>
+      <span className="flex-1 h-px" style={{ background: 'rgb(var(--c) / 0.25)' }} />
+    </li>) : null);
   const usedSystems = SYSTEMS.filter((x) => counts[x.id]).length;
 
   async function doImport(files, forceSystem) {
@@ -107,6 +140,7 @@ export default function RomLibrary({ onPlay }) {
       )}
       {msg && <p className="text-[11px] mb-3" style={{ color: '#ffaa00' }}>{msg}</p>}
 
+      {sortPanel && <SortPanel sort={sort} />}
       <div className="flex items-center gap-2 mb-3">
         <div className="flex-1 flex items-center gap-2 px-2 py-2 rounded-sm" style={btn}>
           <Search size={13} />
@@ -141,7 +175,7 @@ export default function RomLibrary({ onPlay }) {
         <p className="p-3 rounded-sm text-[11px] mb-4" style={{ ...card, color: 'rgb(var(--c) / 0.6)' }}>{needle ? t('Nenhum jogo com esse nome.') : t('Ainda não há jogos. Usa FICHEIROS ou PASTA, ou arrasta ROMs e packs .zip para aqui.')}</p>
       ) : mode === 'shelf' ? (
         <ul className="grid gap-2.5 sm:grid-cols-2 mb-4">
-          {list.slice(0, shown).map((r) => (
+          {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
             <li key={r.id}>
               <button type="button" onClick={() => onPlay(r)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={card}>
                 <RomCover rom={r} />
@@ -154,11 +188,11 @@ export default function RomLibrary({ onPlay }) {
                 </span>
               </button>
             </li>
-          ))}
+          )])}
         </ul>
       ) : (
         <ul className="grid gap-1.5 mb-4">
-          {list.slice(0, shown).map((r) => (
+          {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
             <li key={r.id} className="flex items-center gap-2 p-2.5 rounded-sm" style={card}>
               <FileArchive size={15} className="shrink-0" />
               <button type="button" onClick={() => onPlay(r)} className="flex-1 min-w-0 text-left">
@@ -168,7 +202,7 @@ export default function RomLibrary({ onPlay }) {
               <button type="button" onClick={() => onPlay(r)} aria-label={t('Jogar')} className="p-1.5 rounded-sm" style={btn}><Play size={14} /></button>
               <button type="button" onClick={() => del(r)} aria-label={t('Apagar')} className="p-1.5 rounded-sm" style={{ ...btn, color: '#ff6a4a', borderColor: '#ff6a4a66' }}><Trash2 size={14} /></button>
             </li>
-          ))}
+          )])}
         </ul>
       )}
       {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}

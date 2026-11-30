@@ -1,6 +1,6 @@
 // MINI JOGO — partida, som e ecrã (estado em src/game/gameRemote.js + useGameRemote)
-import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle, SlidersHorizontal, Upload, Save, FolderDown, Trash2 } from 'lucide-react';
-import { onTogglePause, onRestart, onSwitchGame, onToggleSound, onFullscreen, onEditControls, onImportGames, onSaveState, onLoadState, openGamePanel, bumpSound, GAME_LABEL } from '@/game/gameRemote';
+import { Gamepad2, Play, Pause, RotateCw, Volume2, VolumeX, Maximize, Trophy, HelpCircle, SlidersHorizontal, Upload, Save, FolderDown, Trash2, ArrowDownUp } from 'lucide-react';
+import { onTogglePause, onRestart, onSwitchGame, onToggleSound, onFullscreen, onEditControls, onImportGames, onSaveState, onLoadState, openGamePanel, bumpSound, GAME_LABEL, toggleRomSort, ROM_SORTS } from '@/game/gameRemote';
 import { useGameRemote } from '@/game/useGameRemote';
 import { getPrefs as getGamePrefs } from '@/game/eraWar/audio';
 import { getSound as getLcdSound } from '@/game/lcd/engine';
@@ -37,6 +37,9 @@ export default {
     { id: 'savestate', label: 'Gravar estado', icon: Save, disabledWhen: (g) => !g.rom, run: () => onSaveState() },
     { id: 'loadstate', label: 'Carregar estado', icon: FolderDown, disabledWhen: (g) => !g.rom, run: () => onLoadState() },
     { id: 'import', label: 'Importar jogos', icon: Upload, badge: () => 'ROM', run: () => onImportGames() },
+    // ordem da biblioteca ROM: A–Z, Z–A ou por consola (abre o painel no topo da biblioteca)
+    { id: 'sort', label: 'Ordenar', icon: ArrowDownUp, toggle: true, isActive: (g) => g.sortPanel, dot: (g) => g.romSort !== 'recent', disabledWhen: (g) => g.inMatch,
+      badge: (g) => t(ROM_SORTS.find((x) => x.id === g.romSort)?.short || ''), run: (g, api) => { toggleRomSort(); if (!g.sortPanel) api.scrollTo('rom-sort-panel'); } },
     { id: 'stats', label: 'Recordes', icon: Trophy, run: () => openGamePanel('stats') },
     { id: 'help', label: 'Ajuda / Controlos', icon: HelpCircle, run: () => openGamePanel('help') },
     // apaga todos os jogos ROM do aparelho (pede confirmação SIM / NÃO); não durante um jogo ROM

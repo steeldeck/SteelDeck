@@ -4,6 +4,14 @@
 export const GAME_IDS = ['erawar', 'space', 'snake', 'pinball'];
 export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'FlipperScrap', rom: 'ROM' };
 
+// ordem da biblioteca ROM (menu ≡ › Ordenar)
+export const ROM_SORTS = [
+  { id: 'recent', label: 'Mais recentes (jogados / importados)', short: 'RECENTES' },
+  { id: 'az', label: 'Ordem alfabética: A–Z', short: 'A–Z' },
+  { id: 'za', label: 'Ordem alfabética: Z–A', short: 'Z–A' },
+  { id: 'system', label: 'Tipo de consola', short: 'CONSOLA' },
+];
+
 let state = {
   game: 'erawar',   // jogo escolhido no seletor
   inMatch: false,   // há uma partida aberta (jogo montado)
@@ -12,6 +20,8 @@ let state = {
   fullscreen: false,
   panel: null,      // null | 'stats' | 'help'
   tick: 0,          // muda quando o som é alterado pelo menu (o seletor relê as preferências)
+  romSort: (() => { try { const v = localStorage.getItem('sd_rom_sort'); return ROM_SORTS.some((x) => x.id === v) ? v : 'recent'; } catch { return 'recent'; } })(),
+  sortPanel: false, // painel ORDENAR da biblioteca ROM aberto
 };
 const listeners = new Set();
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
@@ -32,6 +42,9 @@ export const onSaveState = () => send('save');        // 💾 gravar estado (ROM
 export const onLoadState = () => send('load');        // ⏏ carregar estado (ROMs)
 export const onImportGames = () => send('import');    // ⬆ abre o seletor de ficheiros (transferências/documentos)
 export const openGamePanel = (panel) => set({ panel });
+export const setRomSort = (id) => { try { localStorage.setItem('sd_rom_sort', id); } catch { /* sem armazenamento */ } set({ romSort: id }); };
+export const toggleRomSort = () => { const open = !state.sortPanel; set({ sortPanel: open }); if (open) send('sort'); }; // abre a biblioteca ROM, se preciso
+export const closeRomSort = () => set({ sortPanel: false });
 export const closeGamePanel = () => set({ panel: null });
 export const bumpSound = () => set({ tick: state.tick + 1 });
 
