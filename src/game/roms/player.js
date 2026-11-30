@@ -2,7 +2,7 @@
 import { EmulatorBridge } from './bridge';
 import { createControls } from './controls';
 import { SYSTEM } from './systems';
-import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad } from './library';
+import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad, setRomShot } from './library';
 // a gravação do cartucho fica no armazém de estados, na posição 'sram'
 import { onGameCommand, reportGame } from '../gameRemote';
 import { t as tr } from '@/i18n';
@@ -22,7 +22,9 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   const toastEl = el.querySelector('.emp-toast');
   let toastT = 0;
   const toast = (msg) => { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };
-  let paused = false; let muted = false; let started = false; const t0 = Date.now(); let sramT = 0; let lastSram = '';
+  let paused = false; let muted = false; let started = false; const t0 = Date.now(); let sramT = 0; let lastSram = ''; const shotT = [];
+  // imagem real do ecrã para a pré-visualização da biblioteca (aos 10 s e aos 40 s de jogo)
+  const grabShot = async () => { if (!started || paused || closed) return; const d = await bridge.screenshot(); if (d && d.length > 200) setRomShot(rom.id, new Blob([d], { type: 'image/png' })).catch(() => {}); };
   // guarda a gravação do cartucho (só quando mudou)
   async function storeSram() {
     if (!started) return;
@@ -36,7 +38,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
     onStatus: (m) => {
       if (m.type === 'progress') stTxt.textContent = m.text;
       else if (m.type === 'error') { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${m.text}`; }
-      else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); }
+      else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); shotT.push(setTimeout(grabShot, 10000), setTimeout(grabShot, 40000)); }
       else if (m.type === 'sramLoaded') toast(tr('Gravação do jogo carregada'));
       else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));
     },
@@ -123,7 +125,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   report();
 
   function cleanup() {
-    clearInterval(sramT);
+    clearInterval(sramT); shotT.forEach(clearTimeout);
     touchRom(rom.id, (r) => ({ time: (r.time || 0) + Math.round((Date.now() - t0) / 1000) }));
     offCmd(); controls.destroy(); bridge.destroy();
     document.removeEventListener('fullscreenchange', syncFs); document.removeEventListener('visibilitychange', onHide);

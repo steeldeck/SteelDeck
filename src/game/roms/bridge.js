@@ -21,7 +21,7 @@ export class EmulatorBridge {
     this._msg = (ev) => {
       if (!this.frame || ev.source !== this.frame.contentWindow) return;
       const m = ev.data || {}; if (m.src !== 'steeldeck-emu') return;
-      if (m.type === 'state' || m.type === 'sram') { this.waiters.get(m.type)?.(m.data); this.waiters.delete(m.type); return; }
+      if (m.type === 'state' || m.type === 'sram' || m.type === 'shot') { this.waiters.get(m.type)?.(m.data); this.waiters.delete(m.type); return; }
       this.onStatus(m);
     };
     window.addEventListener('message', this._msg);
@@ -42,7 +42,12 @@ export class EmulatorBridge {
     if (system === 'html5') return this._loadHtml(blob);
     this.mode = 'emu';
     const f = this._frame({ src: `${BASE}emu/player.html` });
-    await new Promise((res) => { const on = (ev) => { if (ev.source === f.contentWindow && ev.data?.type === 'ready') { window.removeEventListener('message', on); res(); } }; window.addEventListener('message', on); });
+    await new Promise((res) => {
+      const on = (ev) => { if (ev.source === f.contentWindow && ev.data?.type === 'ready') { window.removeEventListener('message', on); this._cancelReady = null; res(); } };
+      this._cancelReady = () => { window.removeEventListener('message', on); res(); }; // destruído antes de estar pronto
+      window.addEventListener('message', on);
+    });
+    if (this.frame !== f) return; // fechado entretanto
     // nome do ficheiro dentro do emulador: com extensão (os núcleos escolhem o formato por ela) e, nos arcades,
     // em minúsculas e igual ao romset (o FBNeo e o MAME identificam o jogo pelo nome do .zip)
     let fname = (file || name || 'game').split('/').pop().replace(/[#<$+%>!`&*'|{}\\?"=@:^\r\n]/g, '').trim() || 'game';
@@ -95,6 +100,11 @@ export class EmulatorBridge {
     return new Promise((res) => { this.waiters.set('sram', res); this._post({ type: 'getSram' }); setTimeout(() => { if (this.waiters.has('sram')) { this.waiters.delete('sram'); res(null); } }, 1500); });
   }
   loadState(data) { this._post({ type: 'loadState', data }); }
-  destroy() { window.removeEventListener('message', this._msg); this.frame?.remove(); this.frame = null; }
+  /** imagem real do ecrã do jogo (PNG em Uint8Array), ou null */
+  screenshot() {
+    if (this.mode !== 'emu') return Promise.resolve(null);
+    return new Promise((res) => { this.waiters.set('shot', res); this._post({ type: 'screenshot' }); setTimeout(() => { if (this.waiters.has('shot')) { this.waiters.delete('shot'); res(null); } }, 3500); });
+  }
+  destroy() { window.removeEventListener('message', this._msg); this._cancelReady?.(); this.frame?.remove(); this.frame = null; }
 }
 if (typeof window !== 'undefined') window.EmulatorBridge = EmulatorBridge; // disponível para jogos/ferramentas próprias

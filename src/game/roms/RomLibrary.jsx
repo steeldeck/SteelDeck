@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
-import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus } from './library';
+import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus, getRomShot } from './library';
 import { t } from '@/i18n';
 import { useGameRemote } from '../useGameRemote';
 import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly } from '../gameRemote';
@@ -27,14 +27,27 @@ let lastSelected = null;
 const scrollParent = (el) => { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement || document.documentElement; };
 
 // capa gerada para cada ROM: cor do sistema, nome curto e inicial do jogo
+// imagem real do jogo para a capa (só se já foi captada), com URL libertado ao sair
+function useShotUrl(rom) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!rom.hasShot) { setUrl(null); return undefined; }
+    let tmp = null; let dead = false;
+    getRomShot(rom.id).then((b) => { if (!dead && b instanceof Blob) { tmp = URL.createObjectURL(b); setUrl(tmp); } });
+    return () => { dead = true; if (tmp) URL.revokeObjectURL(tmp); };
+  }, [rom.id, rom.hasShot]);
+  return url;
+}
 function RomCover({ rom }) {
-  const h = SYS_HUE[rom.system] ?? 40;
+  const h = SYS_HUE[rom.system] ?? 40; const shot = useShotUrl(rom);
   return (
     <div className="shrink-0 rounded-sm overflow-hidden relative flex flex-col items-center justify-between py-2" style={{ width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)',
       background: `linear-gradient(160deg, hsl(${h} 45% 22%), hsl(${h} 50% 8%))` }}>
+      {shot && <img src={shot} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />}
+      {shot && <span className="absolute inset-x-0 bottom-0 h-8" style={{ background: 'linear-gradient(180deg, transparent, rgb(0 0 0 / 0.85))' }} />}
       <span className="h-6" aria-hidden="true" />
-      <span className="text-3xl font-black" style={{ color: `hsl(${h} 90% 80%)`, textShadow: `0 0 12px hsl(${h} 90% 50%)` }}>{(rom.name.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase()}</span>
-      <span className="text-[8px] font-bold tracking-widest px-1 text-center leading-tight" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
+      <span className="text-3xl font-black" style={{ color: `hsl(${h} 90% 80%)`, textShadow: `0 0 12px hsl(${h} 90% 50%)`, visibility: shot ? 'hidden' : 'visible' }}>{(rom.name.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase()}</span>
+      <span className="relative text-[8px] font-bold tracking-widest px-1 text-center leading-tight" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)' }} />
     </div>
   );
@@ -169,7 +182,7 @@ export default function RomLibrary({ onPlay }) {
   useEffect(() => { const go = () => { if (selRef.current) onPlay(selRef.current); }; window.addEventListener(ROM_PLAY_EVT, go); return () => window.removeEventListener(ROM_PLAY_EVT, go); }, [onPlay]);
   const preview = selRom ? (
     <li key="rom-preview" className="col-span-full">
-      <RomPreview rom={selRom} onPlay={onPlay} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
+      <RomPreview key={selRom.id} rom={selRom} onPlay={onPlay} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
         onBios={(id) => { biosFor.current = id; biosRef.current?.click(); }} />
     </li>) : null;
 

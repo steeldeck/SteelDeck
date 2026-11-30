@@ -1,13 +1,23 @@
 // Pré-visualização da ROM escolhida na Biblioteca ROM — o mesmo padrão dos "Jogos da casa": tocar num cartão escolhe o
 // jogo e mostra a demonstração e os detalhes; ▶ JOGAR (ou tocar outra vez no cartão) abre o jogo.
-// Funciona com qualquer ROM: se a ROM tiver imagem própria (rom.shot ou rom.cover: Blob ou URL de imagem) mostra-a;
-// senão (ou se a imagem falhar) gera uma demonstração animada a partir do nome, do sistema e do ID da ROM.
+// O que aparece no ecrã, por ordem de preferência:
+//  1. DEMO REAL: o próprio jogo a correr no emulador, sem som e sem controlos (ecrã de título / modo demo do jogo).
+//     Arranca sozinha nos sistemas leves (ROM até 8 MB); nos pesados (N64, PlayStation, arcadas) há um botão.
+//  2. IMAGEM REAL: o ecrã do jogo captado da última vez que foi jogado ou da demo real (guardado no aparelho).
+//  3. Imagem própria da ROM, se existir (rom.cover: Blob ou URL).
+//  4. DEMO GERADA: animação feita a partir do nome e do sistema, só enquanto não há imagem real.
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, X, Bookmark, Clock, HardDrive, Gamepad2, AlertTriangle, CalendarDays } from 'lucide-react';
+import { Play, X, Bookmark, Clock, HardDrive, Gamepad2, AlertTriangle, CalendarDays, Square, Tv } from 'lucide-react';
 import { SYSTEM } from './systems';
 import { SYS_HUE, SHORT, familyOf, GENRE_LABEL } from './romArt';
 import { makeRomDemo, W, H } from './romDemo';
+import { EmulatorBridge } from './bridge';
+import { getRomFile, getBios, getRomShot, setRomShot } from './library';
 import { t } from '@/i18n';
+
+// sistemas leves: a demo real arranca sozinha ao escolher (ROM até 8 MB)
+const LIGHT = new Set(['nes', 'snes', 'gb', 'gba', 'gg', 'sms', 'md', 'pce', 'atari2600', 'a7800', 'lynx', 'ngp', 'ws', 'vb', 's32x', 'zx']);
+const autoLive = (rom) => LIGHT.has(rom.system) && (rom.size || 0) <= 8 * 1048576;
 
 const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString('pt-PT') : '—');
@@ -37,17 +47,57 @@ function RomDemo({ rom, onGenre }) {
   return <canvas ref={ref} width={W} height={H} className="block w-full" style={{ aspectRatio: `${W} / ${H}`, imageRendering: 'pixelated', background: '#000' }} role="img" aria-label={t('Demonstração de {n}', { n: rom.name })} />;
 }
 
-// imagem própria da ROM (se existir), com URL temporário libertado ao trocar
+// imagem real (captada) ou própria da ROM, com URL temporário libertado ao trocar
 function useRomImage(rom) {
-  const [url, setUrl] = useState(null);
+  const [img, setImg] = useState(null); // { url, real }
   useEffect(() => {
-    const src = rom.shot || rom.cover; let tmp = null;
-    if (src instanceof Blob) { tmp = URL.createObjectURL(src); setUrl(tmp); }
-    else if (typeof src === 'string' && /^(data:image\/|blob:|https?:\/\/|\.?\/)/i.test(src)) setUrl(src);
-    else setUrl(null);
-    return () => { if (tmp) URL.revokeObjectURL(tmp); };
-  }, [rom.id, rom.shot, rom.cover]);
-  return url;
+    let tmp = null; let dead = false;
+    const use = (src, real) => {
+      if (src instanceof Blob) { tmp = URL.createObjectURL(src); setImg({ url: tmp, real }); return true; }
+      if (typeof src === 'string' && /^(data:image\/|blob:|https?:\/\/|\.?\/)/i.test(src)) { setImg({ url: src, real }); return true; }
+      return false;
+    };
+    if (rom.hasShot) getRomShot(rom.id).then((b) => { if (!dead && !use(b, true) && !use(rom.cover, false)) setImg(null); });
+    else if (!use(rom.cover, false)) setImg(null);
+    return () => { dead = true; if (tmp) URL.revokeObjectURL(tmp); };
+  }, [rom.id, rom.hasShot, rom.cover]);
+  return img;
+}
+
+/** DEMO REAL: o jogo verdadeiro no emulador, sem som e sem controlos. Pára fora do ecrã e é destruído ao trocar de ROM. */
+function RomLive({ rom, onState }) {
+  const host = useRef(null);
+  useEffect(() => {
+    let dead = false; let started = false; let shotT = 0; let vis = true;
+    const sync = () => { if (started) bridge.pause(!(vis && !document.hidden)); };
+    const bridge = new EmulatorBridge(host.current, {
+      onStatus: (m) => {
+        if (dead) return;
+        if (m.type === 'started') {
+          started = true; onState('on'); sync();
+          // guarda uma imagem real do ecrã (fica para a próxima vez, mesmo sem a demo a correr)
+          shotT = setTimeout(async () => { const d = await bridge.screenshot(); if (!dead && d && d.length > 200) setRomShot(rom.id, new Blob([d], { type: 'image/png' })).catch(() => {}); }, 6000);
+        } else if (m.type === 'error') onState('fail', m.text);
+      },
+    });
+    bridge.muted = true; // sem som
+    (async () => {
+      try {
+        const S = SYSTEM[rom.system] || {};
+        const [blob, bios] = await Promise.all([getRomFile(rom.id), S.bios ? getBios(rom.system) : null]);
+        if (dead) return;
+        if (!blob) throw new Error(t('ficheiro da ROM em falta'));
+        if (S.bios?.required && !bios) throw new Error(t(S.bios.note));
+        await bridge.load({ system: rom.system, name: rom.name, file: rom.file, blob, bios: bios?.blob });
+      } catch (e) { if (!dead) onState('fail', e.message || String(e)); }
+    })();
+    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([e]) => { vis = e.isIntersecting; sync(); }) : null;
+    io?.observe(host.current);
+    document.addEventListener('visibilitychange', sync);
+    return () => { dead = true; clearTimeout(shotT); io?.disconnect(); document.removeEventListener('visibilitychange', sync); bridge.destroy(); };
+  }, [rom.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a camada por cima impede toques/teclas no jogo (é só para ver)
+  return <><div ref={host} className="absolute inset-0" /><div className="absolute inset-0" aria-hidden="true" /></>;
 }
 
 // moldura à volta do ecrã, conforme o tipo de máquina
@@ -87,34 +137,54 @@ function Frame({ rom, children }) {
  */
 export default function RomPreview({ rom, onPlay, onClose, fav, onToggleFav, bios, onBios }) {
   const S = SYSTEM[rom.system] || {}; const img = useRomImage(rom); const [imgOk, setImgOk] = useState(true); const [genre, setGenre] = useState(null);
-  useEffect(() => setImgOk(true), [img]);
+  useEffect(() => setImgOk(true), [img?.url]);
+  // demo real: 'off' | 'loading' | 'on' | 'fail' (o painel é recriado para cada ROM, por isso o estado começa sempre do zero)
+  const canLive = !!S.core && !(S.bios?.required && !bios?.has(rom.system));
+  const [live, setLive] = useState(() => (canLive && autoLive(rom) ? 'loading' : 'off'));
+  const [liveErr, setLiveErr] = useState('');
+  const onLive = (st, msg) => { setLive(st); if (msg) setLiveErr(msg); };
   const ext = (rom.file || '').split('.').pop().toUpperCase();
   const needBios = S.bios?.required && !bios?.has(rom.system);
   const buttons = (S.buttons || []).map((b) => S.names?.[b] || b);
-  const showImg = img && imgOk;
+  const showImg = !!img && imgOk;
+  const mode = live === 'on' ? 'live' : showImg ? (img.real ? 'shot' : 'cover') : 'gen';
+  const BADGE = { live: t('Demo real'), shot: t('Imagem real'), cover: t('Imagem'), gen: t('Demo gerada') };
   const box = { background: 'rgb(var(--cd) / 0.45)', border: '2px solid rgb(var(--c) / 0.3)' };
   return (
     <section id="rom-preview" className="rounded-md overflow-hidden scroll-mt-16" style={box} aria-label={t('Pré-visualização de {n}', { n: rom.name })} aria-live="polite">
       <div className="relative p-3" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)', background: 'rgb(var(--cb) / 0.8)' }}>
         <Frame rom={rom}>
-          <div className="relative">
+          <div className="relative overflow-hidden" style={{ background: '#000' }}>
             {showImg
-              ? <img src={img} alt={t('Imagem de {n}', { n: rom.name })} onError={() => setImgOk(false)} className="block w-full object-contain" style={{ aspectRatio: `${W} / ${H}`, background: '#000' }} />
+              ? <img src={img.url} alt={t('Imagem de {n}', { n: rom.name })} onError={() => setImgOk(false)} className="block w-full object-contain" style={{ aspectRatio: `${W} / ${H}`, background: '#000', imageRendering: img.real ? 'pixelated' : 'auto' }} />
               : <RomDemo rom={rom} onGenre={setGenre} />}
+            {(live === 'loading' || live === 'on') && (
+              <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity: live === 'on' ? 1 : 0, background: '#000' }}><RomLive rom={rom} onState={onLive} /></div>
+            )}
+            {live === 'loading' && <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-sm whitespace-nowrap" style={{ background: 'rgb(0 0 0 / 0.75)', color: '#fff' }}>{t('A arrancar o jogo verdadeiro…')}</span>}
             <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px)' }} />
           </div>
         </Frame>
-        <span className="absolute top-2 left-2 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-sm" style={{ background: '#ffb000', color: '#1a1200' }}>{showImg ? t('Imagem') : t('Demo')}</span>
+        <span className="absolute top-2 left-2 text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-sm" style={{ background: mode === 'gen' ? 'rgb(var(--cb))' : '#ffb000', color: mode === 'gen' ? 'rgb(var(--c))' : '#1a1200', border: mode === 'gen' ? '1px dashed rgb(var(--c) / 0.6)' : 'none' }}>{BADGE[mode]}</span>
         <button type="button" onClick={onClose} aria-label={t('Fechar pré-visualização')} className="absolute top-2 right-2 p-1 rounded-sm" style={{ background: 'rgb(var(--cb) / 0.8)', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))' }}><X size={14} /></button>
       </div>
       <div className="p-4">
         <h3 className="text-xl font-bold tracking-widest break-words" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>{rom.name}</h3>
         <p className="text-[11px] uppercase tracking-wider mb-3" style={{ color: '#ffb000' }}>{t(S.label || rom.system)} · {ext} · {fmtSize(rom.size || 0)}</p>
         <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>
-          {showImg
-            ? t('Jogo guardado neste aparelho. Abre no emulador {c}, sem internet depois da primeira vez.', { c: S.core || 'HTML5' })
-            : t('Demonstração gerada a partir do nome e do sistema (estilo {g}) — não são imagens do jogo verdadeiro. O jogo abre no emulador {c}.', { g: t(GENRE_LABEL[genre] || 'retro'), c: S.core || 'HTML5' })}
+          {mode === 'live' ? t('Isto é o jogo verdadeiro a correr no emulador {c}, sem som e sem controlos: o ecrã de título e a demo do próprio jogo.', { c: S.core })
+            : mode === 'shot' ? t('Imagem real do jogo, captada da última vez que foi jogado ou da demo real.')
+              : mode === 'cover' ? t('Jogo guardado neste aparelho. Abre no emulador {c}, sem internet depois da primeira vez.', { c: S.core || 'HTML5' })
+                : t('Ainda não há imagem deste jogo: isto é uma animação gerada (estilo {g}), não é o jogo verdadeiro. Carrega em Ver demo real para veres o próprio jogo.', { g: t(GENRE_LABEL[genre] || 'retro') })}
         </p>
+        {canLive && (
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {live === 'on' || live === 'loading'
+              ? <button type="button" onClick={() => setLive('off')} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] uppercase tracking-wider font-bold" style={{ background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))' }}><Square size={12} /> {t('Parar demo real')}</button>
+              : <button type="button" onClick={() => { setLiveErr(''); setLive('loading'); }} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] uppercase tracking-wider font-bold" style={{ background: 'rgb(var(--cb) / 0.6)', border: '1px solid #ffb000aa', color: '#ffb000' }}><Tv size={12} /> {t('Ver demo real (sem som)')}</button>}
+            {live === 'fail' && <span className="text-[10px]" style={{ color: '#ff6a4a' }}>{t('Demo real indisponível')}{liveErr ? `: ${liveErr}` : ''}</span>}
+          </div>
+        )}
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.8)' }}>
           <li className="flex gap-2"><Gamepad2 size={14} className="shrink-0" /> {buttons.length ? t('Botões: {b}', { b: buttons.join(' · ') }) : t('Controlos por teclado')}</li>
           <li className="flex gap-2"><Clock size={14} className="shrink-0" /> {rom.plays ? t('Jogado {n} vez(es) · {d} no total', { n: rom.plays, d: fmtDur(rom.time) }) : t('Ainda não jogado')}</li>

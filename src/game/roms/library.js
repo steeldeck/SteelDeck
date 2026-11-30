@@ -6,7 +6,7 @@ import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 import { removeFavorites, clearFavorites } from './favorites';
 
 const DB = 'steeldeck_roms';
-const VER = 1;
+const VER = 2; // 2: armazém 'shots' (imagem real de cada jogo)
 let dbp = null;
 function db() {
   if (!dbp) {
@@ -18,6 +18,7 @@ function db() {
         if (!d.objectStoreNames.contains('files')) d.createObjectStore('files');   // id -> Blob
         if (!d.objectStoreNames.contains('states')) d.createObjectStore('states'); // `${id}:${slot}` -> { data, at }
         if (!d.objectStoreNames.contains('bios')) d.createObjectStore('bios');     // systemId -> { name, blob }
+        if (!d.objectStoreNames.contains('shots')) d.createObjectStore('shots');   // id -> Blob PNG (ecrã real do jogo)
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -47,8 +48,8 @@ export async function countsBySystem() {
 export const getRomFile = (id) => tx('files', 'readonly', (f) => req(f.get(id)));
 export const getRom = (id) => tx('meta', 'readonly', (m) => req(m.get(id)));
 export async function removeRom(id) {
-  await tx(['meta', 'files', 'states'], 'readwrite', async (m, f, s) => {
-    m.delete(id); f.delete(id);
+  await tx(['meta', 'files', 'states', 'shots'], 'readwrite', async (m, f, s, sh) => {
+    m.delete(id); f.delete(id); sh.delete(id);
     const keys = await req(s.getAllKeys()); keys.filter((k) => String(k).startsWith(`${id}:`)).forEach((k) => s.delete(k));
   });
   removeFavorites([id]);
@@ -57,10 +58,17 @@ export async function removeRom(id) {
 // apaga todos os jogos, com as gravações e estados (as BIOS ficam). Devolve quantos jogos foram apagados.
 export async function clearLibrary() {
   let n = 0;
-  await tx(['meta', 'files', 'states'], 'readwrite', async (m, f, s) => { n = await req(m.count()); m.clear(); f.clear(); s.clear(); });
+  await tx(['meta', 'files', 'states', 'shots'], 'readwrite', async (m, f, s, sh) => { n = await req(m.count()); m.clear(); f.clear(); s.clear(); sh.clear(); });
   clearFavorites();
   changed();
   return n;
+}
+// imagem real do jogo (captada a jogar ou na demo real da pré-visualização)
+export const getRomShot = (id) => tx('shots', 'readonly', (s) => req(s.get(id))).catch(() => null);
+export async function setRomShot(id, blob) {
+  if (!blob || !blob.size) return;
+  await tx(['shots', 'meta'], 'readwrite', async (s, m) => { s.put(blob, id); const r = await req(m.get(id)); if (r) m.put({ ...r, hasShot: Date.now() }); });
+  changed();
 }
 export async function touchRom(id, patch) {
   await tx('meta', 'readwrite', async (m) => { const r = await req(m.get(id)); if (r) m.put({ ...r, ...patch(r) }); });

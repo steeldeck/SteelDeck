@@ -92,6 +92,10 @@
       else if (m.type === 'restart') { const g = gm(); if (g) g.restart(); }
       else if (m.type === 'volume') { const e = emu(); if (e && e.setVolume) e.setVolume(m.value); }
       else if (m.type === 'getSram') { const g = gm(); let data = null; try { data = g ? g.getSaveFile(true) : null; } catch (e) { data = null; } up({ type: 'sram', data: data ? data.slice() : null }); }
+      else if (m.type === 'screenshot') { // imagem real do ecrã do jogo (PNG), para a pré-visualização da biblioteca
+        const g = gm(); if (!g || !started) up({ type: 'shot', data: null });
+        else Promise.race([g.screenshot(), new Promise((r) => setTimeout(() => r(null), 2500))]).then((d) => up({ type: 'shot', data: d ? d.slice() : null })).catch(() => up({ type: 'shot', data: null }));
+      }
       else if (m.type === 'saveState') { const g = gm(); up({ type: 'state', id: m.id, data: g ? g.getState() : null }); }
       else if (m.type === 'loadState') { const g = gm(); if (g && m.data) g.loadState(new Uint8Array(m.data)); up({ type: 'stateLoaded', ok: !!(g && m.data) }); }
       else if (m.type === 'key') { // teclado virtual (computadores como o ZX Spectrum)
