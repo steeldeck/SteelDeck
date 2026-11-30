@@ -220,16 +220,16 @@ export default function RomLibrary({ onPlay }) {
       ) : mode === 'shelf' ? (
         <ul className="grid gap-2.5 sm:grid-cols-2 mb-4">
           {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
-            <li key={r.id} className="relative">
+            <li key={r.id} className="relative h-full">
               <FavButton overlay on={favs.has(r.id)} pop={pop.id === r.id ? pop.n : 0} onToggle={(e) => toggleFav(e, r)} />
-              <button type="button" onClick={() => onPlay(r)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={card}>
+              <button type="button" onClick={() => onPlay(r)} className="w-full h-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={{ ...card, minHeight: 160 }}>
                 <RomCover rom={r} />
                 <span className="flex-1 min-w-0 flex flex-col">
-                  <span className="self-start text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(SYSTEM[r.system]?.label || r.system)}</span>
-                  <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.name}</span>
-                  <span className="text-[10px] mt-0.5 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.6)' }}>{r.file.split('.').pop()} · {fmtSize(r.size)}</span>
-                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)' }}>{r.plays ? t('Jogado {n} vez(es) · última vez {d}', { n: r.plays, d: fmtDate(r.last) }) : t('Ainda não jogado. Toca para jogar.')}</span>
-                  <span className="mt-auto pt-2 flex items-center gap-1 text-[10px]" style={{ color: 'rgb(var(--c) / 0.55)' }}><Play size={11} /> {t('Importado {d}', { d: fmtDate(r.added) })} · offline</span>
+                  <span className="self-start max-w-full truncate text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(SYSTEM[r.system]?.label || r.system)}</span>
+                  <span className="text-sm font-bold leading-snug" title={r.name} style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.name}</span>
+                  <span className="text-[10px] mt-0.5 uppercase tracking-wider truncate" style={{ color: 'rgb(var(--c) / 0.6)' }}>{r.file.split('.').pop()} · {fmtSize(r.size)}</span>
+                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.plays ? t('Jogado {n} vez(es) · última vez {d}', { n: r.plays, d: fmtDate(r.last) }) : t('Ainda não jogado. Toca para jogar.')}</span>
+                  <span className="mt-auto pt-2 flex items-center gap-1 text-[10px] min-w-0" style={{ color: 'rgb(var(--c) / 0.55)' }}><Play size={11} className="shrink-0" /> <span className="truncate">{t('Importado {d}', { d: fmtDate(r.added) })} · offline</span></span>
                 </span>
               </button>
             </li>
