@@ -60,6 +60,11 @@ export const SYSTEMS = [
     map: RETRO, names: { A: 'A', B: 'B', X: 'X', Y: 'Y', L: 'L1', R: 'R1', L2: 'L2', R2: 'R2', START: 'START', SELECT: 'SELECT' },
     bios: { file: 'scph5501.bin', required: false, note: 'BIOS opcional (scph5501.bin): sem ela usa a BIOS livre do núcleo; com ela há mais jogos compatíveis.' },
     note: 'Jogos em .pbp (EBOOT) ou .chd. Ficheiros grandes: precisa de espaço no aparelho.' },
+  // PSP: o motor PPSSPP precisa de "threads" (SharedArrayBuffer), que só existem numa página isolada (emu/psp.html,
+  // com cabeçalhos COOP/COEP juntos pelo service worker). Por isso abre numa página própria, com os controlos do motor.
+  { id: 'psp', label: 'PSP', exts: ['cso', 'pbp'], core: 'ppsspp', isolated: true, buttons: ['A', 'B', 'X', 'Y', 'L', 'R', 'START', 'SELECT'],
+    map: RETRO, names: { A: 'A', B: 'B', X: 'X', Y: 'Y', L: 'L', R: 'R', START: 'START', SELECT: 'SELECT' },
+    note: 'Abre numa página própria com os controlos do motor da PSP (PPSSPP). Formatos: .iso, .cso e EBOOT.PBP. Precisa de um telemóvel/PC recente; .iso grandes (1 GB+) podem não caber na memória — prefere .cso.' },
   // jogos feitos por ti: um ficheiro .html autónomo corre num iframe isolado e recebe os controlos como teclas
   { id: 'html5', label: 'Jogos próprios (HTML5)', exts: ['html', 'htm'], core: null, buttons: ['A', 'B', 'X', 'Y', 'START', 'SELECT'],
     map: RETRO, names: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'START', SELECT: 'SELECT' },

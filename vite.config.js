@@ -2,8 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
-// Gera dist/sw.js com a lista de todos os ficheiros da app e uma versão nova em cada build.
+// Gera dist/sw.js com a lista de todos os ficheiros da app e uma versão que só muda quando a app muda.
 function serviceWorker() {
   let outDir = 'dist';
   return {
@@ -21,7 +22,13 @@ function serviceWorker() {
       };
       walk(outDir);
       const precache = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('icons/tempo/') && f !== 'guia-steeldeck.pdf') /* o guia fica guardado no IndexedDB da estante */ /* miniaturas das notificações: só se descarregam quando chega uma */.sort()];
-      const version = `${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
+      // Versão = impressão digital do conteúdo da app (não a hora): a publicação de hora a hora das notícias reconstrói o site,
+      // mas se o código não mudou o sw.js fica igual e o telemóvel não mostra "NOVA VERSÃO INSTALADA". As notícias (data/)
+      // ficam de fora porque já são pedidas à rede primeiro; a lista de emissoras só conta quando muda de facto.
+      const hash = crypto.createHash('sha256');
+      for (const f of precache.filter((x) => x !== './' && !x.startsWith('data/'))) { hash.update(f); hash.update(fs.readFileSync(path.join(outDir, f))); }
+      hash.update(fs.readFileSync('scripts/sw-template.js'));
+      const version = hash.digest('hex').slice(0, 16);
       const sw = fs.readFileSync('scripts/sw-template.js', 'utf8')
         .replace('__VERSION__', version)
         .replace('__PRECACHE__', JSON.stringify(precache, null, 1));
@@ -51,7 +58,12 @@ export default defineConfig({
     rollupOptions: {
       // app.js e app.css com nome fixo (o artefacto do claude.ai aponta para eles);
       // partes carregadas só quando precisas (hls.js) ficam em assets/
-      output: { entryFileNames: 'app.js', chunkFileNames: 'assets/[name]-[hash].js', assetFileNames: 'app[extname]' },
+      output: {
+        entryFileNames: 'app.js', chunkFileNames: 'assets/[name]-[hash].js',
+        // CSS fica app.css; imagens e outros com nome tirado do conteúdo (antes eram app.webp, app2.webp… numerados pela
+        // ordem em que o build os acabava, que muda de vez para vez e fazia o telemóvel ver sempre uma "versão nova")
+        assetFileNames: (a) => (/\.css$/i.test((a.names && a.names[0]) || a.name || '') ? 'app[extname]' : 'assets/[name]-[hash][extname]'),
+      },
     },
   },
 });

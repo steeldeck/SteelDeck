@@ -3,12 +3,12 @@
 
 // cor (matiz HSL) e nome curto de cada sistema, usados nas capas e na pré-visualização
 export const SYS_HUE = { atari2600: 25, mame: 0, neogeo: 45, n64: 140, nes: 350, snes: 270, sms: 210, md: 220, pce: 30, gba: 260, zx: 190, html5: 100,
-  gb: 95, gg: 200, a7800: 15, lynx: 55, ngp: 320, ws: 175, vb: 355, s32x: 235, psx: 205 };
+  gb: 95, gg: 200, a7800: 15, lynx: 55, ngp: 320, ws: 175, vb: 355, s32x: 235, psx: 205, psp: 225 };
 export const SHORT = { atari2600: '2600', mame: 'MAME', neogeo: 'NEO·GEO', n64: 'N64', nes: 'NES', snes: 'SNES', sms: 'SMS', md: 'MEGA DRIVE', pce: 'PC ENGINE',
-  gba: 'GBA', zx: 'ZX', html5: 'HTML5', gb: 'GAME BOY', gg: 'GAME GEAR', a7800: '7800', lynx: 'LYNX', ngp: 'NGPC', ws: 'WONDERSWAN', vb: 'VIRTUAL BOY', s32x: '32X', psx: 'PLAYSTATION' };
+  gba: 'GBA', zx: 'ZX', html5: 'HTML5', gb: 'GAME BOY', gg: 'GAME GEAR', a7800: '7800', lynx: 'LYNX', ngp: 'NGPC', ws: 'WONDERSWAN', vb: 'VIRTUAL BOY', s32x: '32X', psx: 'PLAYSTATION', psp: 'PSP' };
 
 // moldura da pré-visualização: portátil, arcada, disco (TV) ou TV
-export const familyOf = (sys) => (['gb', 'gba', 'gg', 'ngp', 'ws', 'lynx', 'vb'].includes(sys) ? 'handheld'
+export const familyOf = (sys) => (['gb', 'gba', 'gg', 'ngp', 'ws', 'lynx', 'vb', 'psp'].includes(sys) ? 'handheld'
   : ['mame', 'neogeo'].includes(sys) ? 'arcade' : sys === 'psx' ? 'disc' : 'tv');
 
 /** hash estável de um texto (FNV-1a), para a mesma ROM gerar sempre a mesma demonstração */

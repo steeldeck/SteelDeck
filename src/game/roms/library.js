@@ -4,6 +4,8 @@ import { zipEntries, zipRead, zipDataRange } from './zipstream';
 import { isoWalkRandom, isoWalkStream } from './iso';
 import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 import { removeFavorites, clearFavorites } from './favorites';
+import { pbpSystem, isPspIsoHeader, PSP_ISO_HEAD } from './psp';
+import { Inflate } from 'fflate';
 
 const DB = 'steeldeck_roms';
 const VER = 3; // 2: armazém 'shots' (imagem real de cada jogo) · 3: armazém 'covers' (capa escolhida pelo utilizador)
@@ -107,7 +109,7 @@ const HINTS = [
   [/(^|[^a-z])(7800|a78)([^a-z]|$)/i, 'a7800'], [/(^|[^a-z])(lynx)([^a-z]|$)/i, 'lynx'], [/(^|[^a-z])(wonder ?swan|wsc?)([^a-z]|$)/i, 'ws'], [/(^|[^a-z])(virtual ?boy|vb)([^a-z]|$)/i, 'vb'],
   [/(^|[^a-z])(genesis|mega ?drive|megadrive|md|smd)([^a-z]|$)/i, 'md'], [/(^|[^a-z])(sms|master ?system)([^a-z]|$)/i, 'sms'],
   [/(^|[^a-z])(atari|2600|a26)([^a-z]|$)/i, 'atari2600'], [/(^|[^a-z])(pce|pc ?engine|turbo ?grafx|tg16)([^a-z]|$)/i, 'pce'],
-  [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'], [/(^|[^a-z])(psx|ps1|psone|playstation)([^a-z]|$)/i, 'psx'],
+  [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'], [/(^|[^a-z])(psx|ps1|psone|playstation)([^a-z]|$)/i, 'psx'], [/(^|[^a-z])(psp)([^a-z]|$)/i, 'psp'],
 ];
 // a pasta mais funda decide (o nome do pack, como "[NES-SNES-NEOGEO…]", não conta)
 const hintOf = (path) => {
@@ -118,6 +120,36 @@ const hintOf = (path) => {
   return null;
 };
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const STREAM_MIN = 96 * 1024 * 1024; // entradas comprimidas maiores do que isto descomprimem-se aos bocados (sem encher a memória)
+
+// primeiros n bytes de um ficheiro solto ou de uma entrada de zip (descomprime só o necessário)
+async function headBytes(it, n) {
+  if (!it.zip) return new Uint8Array(await it.file.slice(0, n).arrayBuffer());
+  const { start, ent } = await zipDataRange(it.zip, it.ent);
+  if (ent.method === 0) return new Uint8Array(await it.zip.slice(start, start + Math.min(n, ent.csize)).arrayBuffer());
+  if (ent.method !== 8) return new Uint8Array(0);
+  const out = new Uint8Array(n); let got = 0;
+  const inf = new Inflate((c) => { if (got >= n) return; const k = Math.min(c.length, n - got); out.set(c.subarray(0, k), got); got += k; });
+  const CH = 256 * 1024; const end = start + ent.csize;
+  for (let p = start; p < end && got < n; p += CH) inf.push(new Uint8Array(await it.zip.slice(p, Math.min(end, p + CH)).arrayBuffer()), p + CH >= end);
+  return out.subarray(0, got);
+}
+// entrada de zip como Blob: guardada = fatia do zip; comprimida = descomprime em fluxo e junta em Blobs de 64 MB
+async function entryBlob(it, onPart) {
+  if (!it.zip) return it.file;
+  const { start, ent } = await zipDataRange(it.zip, it.ent);
+  if (ent.method === 0) return it.zip.slice(start, start + ent.csize);
+  if (ent.method !== 8) throw new Error('compressão não suportada (só deflate)');
+  let blob = new Blob([]); let parts = []; let bytes = 0;
+  const inf = new Inflate((c) => { parts.push(c.slice()); bytes += c.length; });
+  const CH = 8 * 1024 * 1024; const end = start + ent.csize;
+  for (let p = start; p < end; p += CH) {
+    inf.push(new Uint8Array(await it.zip.slice(p, Math.min(end, p + CH)).arrayBuffer()), p + CH >= end);
+    if (bytes >= 64 * 1024 * 1024) { blob = new Blob([blob, ...parts]); parts = []; bytes = 0; }
+    onPart?.((p + CH - start) / ent.csize);
+  }
+  return new Blob([blob, ...parts]);
+}
 const BIG = 400 * 1024 * 1024; // nenhum romset de arcade suportado chega a isto: um .zip maior é sempre um pack
 
 async function saveRom(system, name, blob, res) {
@@ -161,7 +193,7 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
   }
   // 2) guarda um ficheiro já extraído (ou solto): BIOS, zip embrulhado, deteção do sistema e gravação
   const STOP = Symbol('stop');
-  async function handle(file, path, fromPack) {
+  async function handle(file, path, fromPack, sysOverride) {
     const name = base(path); const ext = extOf(name); const hint = forceSystem || hintOf(path);
     if (ARCHIVES.has(ext)) { res.archives++; return; }
     if (fromPack && ext === 'zip' && !['mame', 'neogeo'].includes(hint)) { // jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
@@ -175,7 +207,9 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     }
     const biosFor = Object.values(SYSTEM).find((x) => x.bios && x.bios.file.toLowerCase() === name.toLowerCase());
     if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; return; }
-    const auto = systemsFor(name);
+    // EBOOT.PBP: PSP ou PS1 convertido, decidido pelo conteúdo (não pela extensão)
+    const pbp = !sysOverride && ext === 'pbp' ? await pbpSystem(file).catch(() => null) : null;
+    const auto = sysOverride ? [SYSTEM[sysOverride]] : pbp ? [SYSTEM[pbp]] : systemsFor(name);
     const cands = forceSystem && (auto.some((x) => x.id === forceSystem) || !auto.length) ? [SYSTEM[forceSystem]] : auto;
     if (!cands.length) { if (!fromPack) res.skipped.push(`${name} (formato não suportado)`); return; }
     let system = cands[0].id;
@@ -218,7 +252,15 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     const it = queue[i]; const name = base(it.path); const ext = extOf(name);
     if (i % 4 === 0) onProgress?.({ done: i, total: queue.length, name });
     if (ext === 'iso') {
-      try { if ((await handleIso(it)) === STOP) break; } catch (e) { res.skipped.push(`${name} (${e.message || e})`); }
+      try {
+        // UMD de PSP: é um jogo (guardado inteiro), não um pack de ROMs
+        if (isPspIsoHeader(await headBytes(it, PSP_ISO_HEAD))) {
+          const blob = await entryBlob(it, (k) => onProgress?.({ done: Math.round(Math.min(1, k) * 1000), total: 1000, name: `${name} — ${Math.round(Math.min(1, k) * 100)}%` }));
+          if ((await handle(new File([blob], name, { type: 'application/octet-stream' }), it.path, !!it.zip, 'psp')) === STOP) break;
+          continue;
+        }
+        if ((await handleIso(it)) === STOP) break;
+      } catch (e) { res.skipped.push(`${name} (${e.message || e})`); }
       continue;
     }
     let file = it.file;
@@ -227,6 +269,8 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
       if (ARCHIVES.has(ext)) { res.archives++; continue; }
       if (it.ent.method === 0) { // guardado sem compressão (comum em jogos grandes): usa a fatia do zip, sem o ler para a memória
         try { const { start } = await zipDataRange(it.zip, it.ent); file = new File([it.zip.slice(start, start + it.ent.csize)], name, { type: 'application/octet-stream' }); } catch { res.skipped.push(`${name} (entrada inválida)`); continue; }
+      } else if (it.ent.method === 8 && it.ent.usize > STREAM_MIN) { // muito grande (ex.: .cso de PSP): aos bocados
+        try { file = new File([await entryBlob(it)], name, { type: 'application/octet-stream' }); } catch { res.skipped.push(`${name} (não consegui descomprimir)`); continue; }
       } else {
         let u8 = null;
         try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }

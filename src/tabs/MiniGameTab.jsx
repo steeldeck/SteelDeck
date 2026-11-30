@@ -388,7 +388,12 @@ export default function MiniGameTab() {
         ))}
       </div>
 
-      <div hidden={view !== 'roms'}><RomLibrary onPlay={(r) => { audio.stopMusic(); setRomPlaying(r); }} /></div>
+      <div hidden={view !== 'roms'}><RomLibrary onPlay={(r) => {
+        audio.stopMusic();
+        // PSP: abre na página isolada do motor PPSSPP (precisa de threads); o resto abre aqui, no ecrã das ROMs
+        if (ROM_SYSTEM[r.system]?.isolated) { window.location.href = `${import.meta.env.BASE_URL || './'}emu/psp.html?id=${encodeURIComponent(r.id)}`; return; }
+        setRomPlaying(r);
+      }} /></div>
       <div hidden={view !== 'home'}>
 
       <div className="flex items-center gap-2 mb-2">

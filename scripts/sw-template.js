@@ -47,6 +47,25 @@ async function networkFirst(req, key, ms) {
     throw e;
   }
 }
+// Página da PSP (emu/psp.html): o motor PPSSPP precisa de "threads" (SharedArrayBuffer), que o browser só dá a páginas
+// isoladas. O GitHub Pages não envia os cabeçalhos COOP/COEP, por isso o service worker junta-os só a esta página.
+// Os recursos de fora que ela usa (CDN jsDelivr) enviam Cross-Origin-Resource-Policy: cross-origin, por isso carregam.
+async function isolatedPage(req) {
+  const key = BASE + 'emu/psp.html';
+  let res;
+  try {
+    res = await fetch(req, { cache: 'no-cache' });
+    if (res && res.ok) (await caches.open(CACHE)).put(key, res.clone());
+  } catch (e) {
+    res = await caches.match(key, { ignoreSearch: true, ignoreVary: true });
+    if (!res) throw e;
+  }
+  const h = new Headers(res.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  h.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
 async function cacheFirst(req, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req, { ignoreVary: true });
@@ -64,7 +83,9 @@ self.addEventListener('fetch', (event) => {
   if (AUDIO.test(url.pathname)) return;
 
   if (url.href.startsWith(BASE)) {
-    if (req.mode === 'navigate') {
+    if (req.mode === 'navigate' && url.pathname.endsWith('/emu/psp.html')) {
+      event.respondWith(isolatedPage(req)); // cabeçalhos de isolamento (threads para o motor da PSP)
+    } else if (req.mode === 'navigate') {
       event.respondWith(networkFirst(req, BASE + 'index.html', 4000));
     } else if (url.pathname.includes('/data/')) {
       event.respondWith(networkFirst(req, null, 6000)); // notícias recolhidas de hora a hora: rede primeiro, cópia sem internet

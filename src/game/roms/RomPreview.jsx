@@ -173,7 +173,7 @@ export default function RomPreview({ rom, onPlay, onClose, fav, onToggleFav, bio
   const S = SYSTEM[rom.system] || {}; const img = useRomImage(rom, hasCover, coverRev); const coverUrl = useCoverUrl(rom.id, hasCover, coverRev); const [imgOk, setImgOk] = useState(true); const [genre, setGenre] = useState(null);
   useEffect(() => setImgOk(true), [img?.url]);
   // demo real: 'off' | 'loading' | 'on' | 'fail' (o painel é recriado para cada ROM, por isso o estado começa sempre do zero)
-  const canLive = !!S.core && !(S.bios?.required && !bios?.has(rom.system));
+  const canLive = !!S.core && !S.isolated && !(S.bios?.required && !bios?.has(rom.system)); // PSP: só na página própria (threads)
   const [live, setLive] = useState(() => (canLive && autoLive(rom) ? 'loading' : 'off'));
   const [liveErr, setLiveErr] = useState('');
   const onLive = (st, msg) => { setLive(st); if (msg) setLiveErr(msg); };

@@ -861,6 +861,8 @@ export default {
   "Importar ficheiro": "Import file",
   "Ordenar": "Sort",
   "Eliminar biblioteca": "Delete library",
+  "Abre numa página própria com os controlos do motor da PSP (PPSSPP). Formatos: .iso, .cso e EBOOT.PBP. Precisa de um telemóvel/PC recente; .iso grandes (1 GB+) podem não caber na memória — prefere .cso.": "Opens in its own page with the PSP engine's controls (PPSSPP). Formats: .iso, .cso and EBOOT.PBP. Needs a recent phone/PC; big .iso files (1 GB+) may not fit in memory — prefer .cso.",
+  "PSP": "PSP",
   "Vão ser apagados {n} jogo(s) deste aparelho, com as gravações, os estados guardados, as imagens e as capas personalizadas. As BIOS ficam.": "{n} game(s) will be deleted from this device, along with saves, save states, pictures and custom covers. BIOS files are kept.",
   "Substituir capa": "Replace cover",
   "Escolher capa da galeria": "Choose cover from gallery",

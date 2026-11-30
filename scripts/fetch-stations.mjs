@@ -1,6 +1,8 @@
 // Recolhe as emissoras de Portugal do diretório radio-browser.info e grava src/data/stationsPT.json.
-// Corre no GitHub Actions antes do build (e de hora a hora, com o cron do workflow).
-// Se a API falhar, o ficheiro que já está no repositório fica como está e o build usa-o.
+// Corre no GitHub Actions antes do build quando há uma atualização da app (push) ou quando o workflow é corrido à mão.
+// Nas publicações de hora a hora (cron, para as notícias) NÃO corre: a lista vai dentro do código da app e, como algumas
+// emissoras falham o teste de vez em quando, mudaria quase a cada hora e o telemóvel mostraria "NOVA VERSÃO INSTALADA"
+// sem a app ter mudado. Se a API falhar, o ficheiro que já está no repositório fica como está e o build usa-o.
 //
 // Regras:
 // - só streams HTTPS (o site está em https e o browser bloqueia áudio http: conteúdo misto);
@@ -12,6 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_STATIONS, SPACING, BAND_LIMITS } from '../src/radio/defaultStations.js';
 
 const OUT = 'src/data/stationsPT.json';
+if (process.env.GITHUB_EVENT_NAME === 'schedule') { console.log(`Publicação agendada (notícias): fica o ${OUT} que já existe.`); process.exit(0); }
 const SERVERS = ['de1', 'fi1', 'nl1', 'at1', 'de2'].map((s) => `https://${s}.api.radio-browser.info`);
 const QUERY = '/json/stations/search?countrycode=PT&hidebroken=true&order=clickcount&reverse=true&limit=500';
 const PROBE_MS = 5000;
