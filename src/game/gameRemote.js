@@ -10,6 +10,7 @@ export const ROM_SORTS = [
   { id: 'az', label: 'Ordem alfabética: A–Z', short: 'A–Z' },
   { id: 'za', label: 'Ordem alfabética: Z–A', short: 'Z–A' },
   { id: 'system', label: 'Tipo de consola', short: 'CONSOLA' },
+  { id: 'fav', label: 'Favoritos primeiro', short: 'FAVORITOS' },
 ];
 
 let state = {
@@ -22,6 +23,7 @@ let state = {
   tick: 0,          // muda quando o som é alterado pelo menu (o seletor relê as preferências)
   romSort: (() => { try { const v = localStorage.getItem('sd_rom_sort'); return ROM_SORTS.some((x) => x.id === v) ? v : 'recent'; } catch { return 'recent'; } })(),
   sortPanel: false, // painel ORDENAR da biblioteca ROM aberto
+  favOnly: false,   // filtro: mostrar só os jogos favoritos (combina com sistema e pesquisa)
 };
 const listeners = new Set();
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
@@ -45,6 +47,7 @@ export const openGamePanel = (panel) => set({ panel });
 export const setRomSort = (id) => { try { localStorage.setItem('sd_rom_sort', id); } catch { /* sem armazenamento */ } set({ romSort: id }); };
 export const toggleRomSort = () => { const open = !state.sortPanel; set({ sortPanel: open }); if (open) send('sort'); }; // abre a biblioteca ROM, se preciso
 export const closeRomSort = () => set({ sortPanel: false });
+export const setFavOnly = (on) => set({ favOnly: !!on });
 export const closeGamePanel = () => set({ panel: null });
 export const bumpSound = () => set({ tick: state.tick + 1 });
 

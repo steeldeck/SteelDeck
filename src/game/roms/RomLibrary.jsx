@@ -1,12 +1,14 @@
 // Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
 // de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
 import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus } from './library';
 import { t } from '@/i18n';
 import { useGameRemote } from '../useGameRemote';
-import { ROM_SORTS, setRomSort, closeRomSort } from '../gameRemote';
+import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly } from '../gameRemote';
+import { getFavorites, subscribeFavorites, toggleFavorite } from './favorites';
+import './roms.css';
 
 const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' };
 const card = { background: 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: '1px solid rgb(var(--c) / 0.3)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' };
@@ -24,18 +26,29 @@ function RomCover({ rom }) {
   return (
     <div className="shrink-0 rounded-sm overflow-hidden relative flex flex-col items-center justify-between py-2" style={{ width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)',
       background: `linear-gradient(160deg, hsl(${h} 45% 22%), hsl(${h} 50% 8%))` }}>
-      <span className="text-[8px] font-bold tracking-widest px-1 text-center" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
+      <span className="h-6" aria-hidden="true" />
       <span className="text-3xl font-black" style={{ color: `hsl(${h} 90% 80%)`, textShadow: `0 0 12px hsl(${h} 90% 50%)` }}>{(rom.name.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase()}</span>
-      <span className="text-[7px] uppercase tracking-wider px-1 truncate max-w-full" style={{ color: `hsl(${h} 60% 70%)` }}>{rom.file.split('.').pop()}</span>
+      <span className="text-[8px] font-bold tracking-widest px-1 text-center leading-tight" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)' }} />
     </div>
+  );
+}
+// botão de favorito (marcador): contorno = não favorito, preenchido na cor de destaque = favorito.
+// Pára o clique para não abrir o jogo (o cartão por baixo também é clicável).
+function FavButton({ on, pop, onToggle, overlay }) {
+  return (
+    <button type="button" onClick={onToggle} onPointerDown={(e) => e.stopPropagation()} aria-pressed={on}
+      aria-label={t(on ? 'Remover dos favoritos' : 'Adicionar aos favoritos')} title={t(on ? 'Remover dos favoritos' : 'Adicionar aos favoritos')}
+      className={`rom-fav ${overlay ? 'rom-fav-overlay' : 'rom-fav-inline'} ${on ? 'is-on' : ''}`}>
+      <span key={pop || 0} className={pop ? 'rom-fav-pop' : undefined}><Bookmark size={overlay ? 15 : 14} strokeWidth={2.2} fill={on ? 'currentColor' : 'none'} /></span>
+    </button>
   );
 }
 const SYS_ORDER = Object.fromEntries([...SYSTEMS].sort((a, b) => a.label.localeCompare(b.label, 'pt')).map((x, i) => [x.id, i]));
 const byName = (a, b) => a.name.localeCompare(b.name, 'pt', { numeric: true, sensitivity: 'base' });
 const chip = (on) => ({ background: on ? 'rgb(var(--c) / 0.16)' : 'rgb(var(--cb) / 0.6)', border: `1px solid ${on ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.25)'}`, color: on ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.8)', boxShadow: on ? '0 0 8px rgb(var(--c) / 0.35)' : 'none' });
 // painel ORDENAR (aberto pelo menu ≡), igual ao da aba Ficheiros IA
-function SortPanel({ sort }) {
+function SortPanel({ sort, favOnly, favCount }) {
   return (
     <section id="rom-sort-panel" className="p-3 rounded-md mb-3 scroll-mt-16" style={{ background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 0 14px rgb(var(--c) / 0.12)' }} aria-label={t('Ordenar')}>
       <div className="flex items-center gap-2 mb-3">
@@ -50,6 +63,10 @@ function SortPanel({ sort }) {
           </button>
         ))}
       </div>
+      <p className="text-[10px] uppercase tracking-wider mt-3 mb-1.5" style={{ color: 'rgb(var(--c) / 0.6)' }}>{t('Filtro')}</p>
+      <button type="button" onClick={() => setFavOnly(!favOnly)} aria-pressed={favOnly} className="w-full sm:w-1/2 flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-[11px] text-left" style={chip(favOnly)}>
+        <span className="w-3 shrink-0">{favOnly && <Check size={11} />}</span><Bookmark size={12} fill={favOnly ? 'currentColor' : 'none'} /> {t('Só favoritos')} ({favCount})
+      </button>
     </section>
   );
 }
@@ -66,7 +83,20 @@ export default function RomLibrary({ onPlay }) {
   const [ask, setAsk] = useState(null);
   const [shown, setShown] = useState(PAGE);
   const [drag, setDrag] = useState(false);
-  const { romSort: sort, sortPanel } = useGameRemote();
+  const { romSort: sort, sortPanel, favOnly } = useGameRemote();
+  const favs = useSyncExternalStore(subscribeFavorites, getFavorites); // IDs favoritos, sincronizados em toda a aba
+  const [pop, setPop] = useState({ id: null, n: 0 }); // animação do marcador que acabou de mudar
+  const [favToast, setFavToast] = useState(null);
+  const toastT = useRef(0);
+  const toggleFav = (e, r) => {
+    e.stopPropagation(); e.preventDefault(); // não abre o jogo
+    const on = toggleFavorite(r.id);
+    setPop((p) => ({ id: r.id, n: p.n + 1 }));
+    setFavToast({ on, text: t(on ? 'Adicionado aos favoritos' : 'Removido dos favoritos') });
+    clearTimeout(toastT.current); toastT.current = setTimeout(() => setFavToast(null), 1800);
+  };
+  useEffect(() => () => clearTimeout(toastT.current), []);
+  const showAll = () => { setFavOnly(false); setSys(null); setQ(''); };
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
 
   const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); };
@@ -76,19 +106,23 @@ export default function RomLibrary({ onPlay }) {
     window.addEventListener(IMPORT_EVT, open);
     return () => window.removeEventListener(IMPORT_EVT, open);
   }, []);
-  useEffect(() => setShown(PAGE), [sys, q, mode, sort]);
+  useEffect(() => setShown(PAGE), [sys, q, mode, sort, favOnly]);
   const pickMode = (m) => { setMode(m); try { localStorage.setItem('pb_rom_view', m); } catch { /* sem armazenamento */ } };
 
   const counts = useMemo(() => { const c = {}; roms.forEach((r) => { c[r.system] = (c[r.system] || 0) + 1; }); return c; }, [roms]);
   const needle = q.trim().toLowerCase();
-  const list = useMemo(() => roms.filter((r) => (!sys || r.system === sys) && (!needle || r.name.toLowerCase().includes(needle) || r.file.toLowerCase().includes(needle)))
+  const favCount = useMemo(() => roms.reduce((n, r) => n + (favs.has(r.id) ? 1 : 0), 0), [roms, favs]);
+  const recent = (a, b) => (mode === 'files' ? (b.added || 0) - (a.added || 0) : (b.last || 0) - (a.last || 0)) || byName(a, b);
+  const list = useMemo(() => roms.filter((r) => (!sys || r.system === sys) && (!favOnly || favs.has(r.id)) && (!needle || r.name.toLowerCase().includes(needle) || r.file.toLowerCase().includes(needle)))
     .sort(sort === 'az' ? byName : sort === 'za' ? (a, b) => byName(b, a)
       : sort === 'system' ? (a, b) => ((SYS_ORDER[a.system] ?? 99) - (SYS_ORDER[b.system] ?? 99)) || byName(a, b)
-        : (a, b) => (mode === 'files' ? (b.added || 0) - (a.added || 0) : (b.last || 0) - (a.last || 0)) || byName(a, b)), [roms, sys, needle, mode, sort]);
+        : sort === 'fav' ? (a, b) => (favs.has(b.id) - favs.has(a.id)) || recent(a, b)
+          : recent), [roms, sys, needle, mode, sort, favOnly, favs]);
+  const listCounts = useMemo(() => { const c = {}; list.forEach((r) => { c[r.system] = (c[r.system] || 0) + 1; }); return c; }, [list]);
   // ordem por consola: um título antes do primeiro jogo de cada sistema
   const groupHead = (r, i, arr) => (sort === 'system' && !sys && (i === 0 || arr[i - 1].system !== r.system) ? (
     <li key={`h-${r.system}`} className="col-span-full flex items-center gap-2 pt-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgb(var(--c) / 0.85)' }}>
-      <Cpu size={12} /> {t(SYSTEM[r.system]?.label || r.system)} <span style={{ color: 'rgb(var(--c) / 0.5)' }}>({counts[r.system] || 0})</span>
+      <Cpu size={12} /> {t(SYSTEM[r.system]?.label || r.system)} <span style={{ color: 'rgb(var(--c) / 0.5)' }}>({listCounts[r.system] || 0})</span>
       <span className="flex-1 h-px" style={{ background: 'rgb(var(--c) / 0.25)' }} />
     </li>) : null);
   const usedSystems = SYSTEMS.filter((x) => counts[x.id]).length;
@@ -140,7 +174,7 @@ export default function RomLibrary({ onPlay }) {
       )}
       {msg && <p className="text-[11px] mb-3" style={{ color: '#ffaa00' }}>{msg}</p>}
 
-      {sortPanel && <SortPanel sort={sort} />}
+      {sortPanel && <SortPanel sort={sort} favOnly={favOnly} favCount={favCount} />}
       <div className="flex items-center gap-2 mb-3">
         <div className="flex-1 flex items-center gap-2 px-2 py-2 rounded-sm" style={btn}>
           <Search size={13} />
@@ -154,7 +188,9 @@ export default function RomLibrary({ onPlay }) {
 
       {/* filtro por sistema */}
       <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2" style={{ scrollbarWidth: 'thin' }}>
-        <button type="button" onClick={() => setSys(null)} className="shrink-0 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider" style={{ ...btn, background: !sys ? 'rgb(var(--c))' : btn.background, color: !sys ? 'rgb(var(--cb))' : btn.color }}>{t('Todos')} ({roms.length})</button>
+        <button type="button" onClick={() => { setSys(null); setFavOnly(false); }} className="shrink-0 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider" style={{ ...btn, background: !sys && !favOnly ? 'rgb(var(--c))' : btn.background, color: !sys && !favOnly ? 'rgb(var(--cb))' : btn.color }}>{t('Todos')} ({roms.length})</button>
+        <button type="button" onClick={() => setFavOnly(!favOnly)} aria-pressed={favOnly} className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider"
+          style={{ ...btn, background: favOnly ? 'rgb(var(--c))' : btn.background, color: favOnly ? 'rgb(var(--cb))' : btn.color }}><Bookmark size={11} fill={favOnly ? 'currentColor' : 'none'} /> {t('Favoritos')} ({favCount})</button>
         {SYSTEMS.map((x) => (
           <button key={x.id} type="button" onClick={() => setSys(sys === x.id ? null : x.id)} className="shrink-0 px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider"
             style={{ ...btn, opacity: counts[x.id] || sys === x.id ? 1 : 0.55, background: sys === x.id ? 'rgb(var(--c))' : btn.background, color: sys === x.id ? 'rgb(var(--cb))' : btn.color }}>{t(x.label)} ({counts[x.id] || 0})</button>
@@ -171,12 +207,21 @@ export default function RomLibrary({ onPlay }) {
         </div>
       )}
 
-      {list.length === 0 ? (
+      {list.length === 0 && favOnly ? (
+        <div className="p-4 rounded-sm mb-4 text-center" style={card} role="status">
+          <Bookmark size={22} className="mx-auto mb-2" style={{ color: 'rgb(var(--c) / 0.7)' }} />
+          <p className="text-[11px] mb-3 leading-relaxed" style={{ color: 'rgb(var(--c) / 0.8)' }}>
+            {favCount ? t('Nenhum favorito com este filtro ou pesquisa.') : t('Ainda não tens jogos favoritos. Clica no ícone de marcador nos jogos que mais gostas para os guardar aqui.')}
+          </p>
+          <button type="button" onClick={showAll} className="px-3 py-2 rounded-sm text-[10px] uppercase tracking-wider font-bold" style={btn}>{t('Ver todos os jogos')}</button>
+        </div>
+      ) : list.length === 0 ? (
         <p className="p-3 rounded-sm text-[11px] mb-4" style={{ ...card, color: 'rgb(var(--c) / 0.6)' }}>{needle ? t('Nenhum jogo com esse nome.') : t('Ainda não há jogos. Usa FICHEIROS ou PASTA, ou arrasta ROMs e packs .zip para aqui.')}</p>
       ) : mode === 'shelf' ? (
         <ul className="grid gap-2.5 sm:grid-cols-2 mb-4">
           {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
-            <li key={r.id}>
+            <li key={r.id} className="relative">
+              <FavButton overlay on={favs.has(r.id)} pop={pop.id === r.id ? pop.n : 0} onToggle={(e) => toggleFav(e, r)} />
               <button type="button" onClick={() => onPlay(r)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={card}>
                 <RomCover rom={r} />
                 <span className="flex-1 min-w-0 flex flex-col">
@@ -199,6 +244,7 @@ export default function RomLibrary({ onPlay }) {
                 <span className="block text-xs font-bold truncate" style={{ color: 'rgb(var(--c))' }}>{r.name}</span>
                 <span className="block text-[9px] uppercase tracking-wider truncate" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t(SYSTEM[r.system]?.label || r.system)} · {r.file.split('.').pop()} · {fmtSize(r.size)} · {fmtDate(r.added)}{r.plays ? ` · ${t('{n} sessões', { n: r.plays })}` : ''}</span>
               </button>
+              <FavButton on={favs.has(r.id)} pop={pop.id === r.id ? pop.n : 0} onToggle={(e) => toggleFav(e, r)} />
               <button type="button" onClick={() => onPlay(r)} aria-label={t('Jogar')} className="p-1.5 rounded-sm" style={btn}><Play size={14} /></button>
               <button type="button" onClick={() => del(r)} aria-label={t('Apagar')} className="p-1.5 rounded-sm" style={{ ...btn, color: '#ff6a4a', borderColor: '#ff6a4a66' }}><Trash2 size={14} /></button>
             </li>
@@ -206,6 +252,10 @@ export default function RomLibrary({ onPlay }) {
         </ul>
       )}
       {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}
+
+      {favToast && (
+        <div role="status" aria-live="polite" className="rom-fav-toast"><Bookmark size={12} fill={favToast.on ? 'currentColor' : 'none'} /> {favToast.text}</div>
+      )}
 
       {ask && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3" style={{ background: '#000000b3' }} role="dialog" aria-modal="true">

@@ -3,6 +3,7 @@
 import { zipEntries, zipRead, zipDataRange } from './zipstream';
 import { isoWalkRandom, isoWalkStream } from './iso';
 import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
+import { removeFavorites, clearFavorites } from './favorites';
 
 const DB = 'steeldeck_roms';
 const VER = 1;
@@ -50,12 +51,14 @@ export async function removeRom(id) {
     m.delete(id); f.delete(id);
     const keys = await req(s.getAllKeys()); keys.filter((k) => String(k).startsWith(`${id}:`)).forEach((k) => s.delete(k));
   });
+  removeFavorites([id]);
   changed();
 }
 // apaga todos os jogos, com as gravações e estados (as BIOS ficam). Devolve quantos jogos foram apagados.
 export async function clearLibrary() {
   let n = 0;
   await tx(['meta', 'files', 'states'], 'readwrite', async (m, f, s) => { n = await req(m.count()); m.clear(); f.clear(); s.clear(); });
+  clearFavorites();
   changed();
   return n;
 }

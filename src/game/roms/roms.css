@@ -61,3 +61,21 @@
 
 /* ecrã inteiro (API ou camada fixa quando o browser não deixa) */
 .emp.emp-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100dvh !important; border: 0; border-radius: 0; }
+
+/* Favoritos da biblioteca ROM: marcador sobre a capa (estilo loja), na lista e aviso discreto */
+.rom-fav { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s, background .15s, color .15s; }
+.rom-fav:focus-visible { outline: 2px solid rgb(var(--c)); outline-offset: 2px; }
+.rom-fav-overlay { position: absolute; z-index: 2; top: 14px; left: 61px; width: 32px; height: 32px; border-radius: 9999px;
+  background: rgb(0 0 0 / 0.62); border: 1px solid rgb(255 255 255 / 0.28); color: #f1f1f1; box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); backdrop-filter: blur(2px); }
+.rom-fav-overlay::before { content: ''; position: absolute; inset: -6px; border-radius: 9999px; } /* área de toque de 44 px */
+.rom-fav-overlay:hover { background: rgb(0 0 0 / 0.8); transform: scale(1.06); }
+.rom-fav-overlay.is-on { color: #ffc531; border-color: #ffc53199; box-shadow: 0 0 10px #ffc53155, 0 2px 6px rgb(0 0 0 / 0.5); }
+.rom-fav-inline { padding: 6px; border-radius: 2px; background: rgb(var(--cb) / 0.6); border: 1px solid rgb(var(--c) / 0.3); color: rgb(var(--c)); }
+.rom-fav-inline.is-on { color: #ffc531; border-color: #ffc53188; }
+.rom-fav-pop { display: inline-flex; animation: rom-fav-pop .35s ease-out; }
+@keyframes rom-fav-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.rom-fav-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 1200; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 4px;
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgb(var(--c)); background: rgb(0 0 0 / 0.85); border: 1px solid rgb(var(--c) / 0.6);
+  box-shadow: 0 0 12px rgb(var(--c) / 0.3); pointer-events: none; animation: rom-fav-in .2s ease-out; }
+@keyframes rom-fav-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .rom-fav-pop, .rom-fav-toast { animation: none; } }
