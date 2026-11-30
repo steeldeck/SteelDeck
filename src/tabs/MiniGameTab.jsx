@@ -213,7 +213,7 @@ function ResetRomsDialog({ onClose }) {
           <div className="flex justify-end"><button type="button" onClick={onClose} autoFocus className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider" style={chip}>{t('Fechar')}</button></div>
         </>) : (<>
           <p className="text-[12px] mb-2" style={{ color: 'rgb(var(--c))' }}>{t('Tens a certeza? Esta operação não se pode desfazer.')}</p>
-          <p className="text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Vão ser apagados {n} jogo(s) deste aparelho, com as gravações e os estados guardados. As BIOS ficam.', { n: total ?? '…' })}</p>
+          <p className="text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Vão ser apagados {n} jogo(s) deste aparelho, com as gravações, os estados guardados, as imagens e as capas personalizadas. As BIOS ficam.', { n: total ?? '…' })}</p>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={onClose} disabled={busy} autoFocus className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider" style={chip}>{t('Não')}</button>
             <button type="button" onClick={confirm} disabled={busy || !total} className="px-4 py-2 rounded-sm text-xs uppercase tracking-wider font-bold disabled:opacity-40" style={{ background: '#ef444422', ...red }}>{busy ? t('A eliminar…') : t('Sim, eliminar')}</button>

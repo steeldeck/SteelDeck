@@ -79,3 +79,9 @@
   box-shadow: 0 0 12px rgb(var(--c) / 0.3); pointer-events: none; animation: rom-fav-in .2s ease-out; }
 @keyframes rom-fav-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .rom-fav-pop, .rom-fav-toast { animation: none; } }
+/* botão da capa personalizada: canto superior esquerdo da capa (o marcador fica no direito) */
+.rom-cover-btn { position: absolute; z-index: 2; top: 14px; left: 14px; width: 28px; height: 28px; border-radius: 9999px;
+  background: rgb(0 0 0 / 0.62); border: 1px solid rgb(255 255 255 / 0.28); color: #f1f1f1; box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); backdrop-filter: blur(2px); }
+.rom-cover-btn::before { content: ''; position: absolute; inset: -8px; border-radius: 9999px; } /* área de toque de 44 px */
+.rom-cover-btn:hover { background: rgb(0 0 0 / 0.8); transform: scale(1.06); }
+.rom-cover-btn.is-on { color: rgb(var(--c)); border-color: rgb(var(--c) / 0.7); }

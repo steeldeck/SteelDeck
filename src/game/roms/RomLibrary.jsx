@@ -1,9 +1,10 @@
 // Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
 // de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark } from 'lucide-react';
+import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark, ImagePlus, ImageUp } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
-import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus, getRomShot } from './library';
+import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus, getRomShot, listCoverIds, getRomCover, setRomCover } from './library';
+import { prepareCover, usableShot } from './images';
 import { t } from '@/i18n';
 import { useGameRemote } from '../useGameRemote';
 import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly } from '../gameRemote';
@@ -26,30 +27,44 @@ let lastSelected = null;
 // contentor com scroll mais próximo (a app pode rolar dentro de um painel e não na janela)
 const scrollParent = (el) => { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement || document.documentElement; };
 
-// capa gerada para cada ROM: cor do sistema, nome curto e inicial do jogo
-// imagem real do jogo para a capa (só se já foi captada), com URL libertado ao sair
-function useShotUrl(rom) {
-  const [url, setUrl] = useState(null);
+// capa de cada ROM, por ordem: capa personalizada (galeria) > imagem real do ecrã > capa gerada (cor do sistema e inicial)
+function useCoverImage(rom, hasCover, coverRev) {
+  const [img, setImg] = useState(null); // { url, custom }
   useEffect(() => {
-    if (!rom.hasShot) { setUrl(null); return undefined; }
     let tmp = null; let dead = false;
-    getRomShot(rom.id).then((b) => { if (!dead && b instanceof Blob) { tmp = URL.createObjectURL(b); setUrl(tmp); } });
+    (async () => {
+      const cover = hasCover ? await getRomCover(rom.id) : null; if (dead) return;
+      let shot = !cover && rom.hasShot ? await getRomShot(rom.id) : null;
+      if (shot && !(await usableShot(shot))) shot = null; // captura antiga preta/de uma cor: fica a capa gerada
+      const b = cover || shot; if (dead) return;
+      if (b instanceof Blob) { tmp = URL.createObjectURL(b); setImg({ url: tmp, custom: !!cover }); } else setImg(null);
+    })();
     return () => { dead = true; if (tmp) URL.revokeObjectURL(tmp); };
-  }, [rom.id, rom.hasShot]);
-  return url;
+  }, [rom.id, rom.hasShot, hasCover, coverRev]);
+  return img;
 }
-function RomCover({ rom }) {
-  const h = SYS_HUE[rom.system] ?? 40; const shot = useShotUrl(rom);
+function RomCover({ rom, hasCover, coverRev }) {
+  const h = SYS_HUE[rom.system] ?? 40; const img = useCoverImage(rom, hasCover, coverRev); const shot = img?.url;
   return (
     <div className="shrink-0 rounded-sm overflow-hidden relative flex flex-col items-center justify-between py-2" style={{ width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)',
       background: `linear-gradient(160deg, hsl(${h} 45% 22%), hsl(${h} 50% 8%))` }}>
-      {shot && <img src={shot} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />}
+      {shot && <img src={shot} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ imageRendering: img.custom ? 'auto' : 'pixelated' }} />}
       {shot && <span className="absolute inset-x-0 bottom-0 h-8" style={{ background: 'linear-gradient(180deg, transparent, rgb(0 0 0 / 0.85))' }} />}
       <span className="h-6" aria-hidden="true" />
       <span className="text-3xl font-black" style={{ color: `hsl(${h} 90% 80%)`, textShadow: `0 0 12px hsl(${h} 90% 50%)`, visibility: shot ? 'hidden' : 'visible' }}>{(rom.name.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase()}</span>
       <span className="relative text-[8px] font-bold tracking-widest px-1 text-center leading-tight" style={{ color: `hsl(${h} 80% 75%)` }}>{SHORT[rom.system] || rom.system}</span>
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px)' }} />
     </div>
+  );
+}
+// botão da capa (canto superior esquerdo da capa, longe do marcador): escolhe/substitui a capa a partir da galeria.
+// Pára o clique para não escolher nem abrir o jogo.
+function CoverButton({ has, onPick }) {
+  const label = t(has ? 'Substituir capa' : 'Escolher capa da galeria');
+  return (
+    <button type="button" onClick={onPick} onPointerDown={(e) => e.stopPropagation()} aria-label={label} title={label} className={`rom-fav rom-cover-btn ${has ? 'is-on' : ''}`}>
+      {has ? <ImageUp size={14} strokeWidth={2.2} /> : <ImagePlus size={14} strokeWidth={2.2} />}
+    </button>
   );
 }
 // botão de favorito (marcador): contorno = não favorito, preenchido na cor de destaque = favorito.
@@ -105,14 +120,33 @@ export default function RomLibrary({ onPlay }) {
   const { romSort: sort, sortPanel, favOnly } = useGameRemote();
   const favs = useSyncExternalStore(subscribeFavorites, getFavorites); // IDs favoritos, sincronizados em toda a aba
   const [pop, setPop] = useState({ id: null, n: 0 }); // animação do marcador que acabou de mudar
-  const [favToast, setFavToast] = useState(null);
+  const [favToast, setFavToast] = useState(null); // aviso discreto: { icon: 'fav' | 'cover' | 'err', on, text }
   const toastT = useRef(0);
   const toggleFav = (e, r) => {
     e.stopPropagation(); e.preventDefault(); // não abre o jogo
     const on = toggleFavorite(r.id);
     setPop((p) => ({ id: r.id, n: p.n + 1 }));
-    setFavToast({ on, text: t(on ? 'Adicionado aos favoritos' : 'Removido dos favoritos') });
-    clearTimeout(toastT.current); toastT.current = setTimeout(() => setFavToast(null), 1800);
+    showToast({ icon: 'fav', on, text: t(on ? 'Adicionado aos favoritos' : 'Removido dos favoritos') });
+  };
+  const showToast = (x, ms = 1800) => { setFavToast(x); clearTimeout(toastT.current); toastT.current = setTimeout(() => setFavToast(null), ms); };
+  // ---- capas personalizadas (galeria do aparelho), guardadas por id do jogo ----
+  const [coverIds, setCoverIds] = useState(() => new Set());
+  const [coverRev, setCoverRev] = useState({}); // id -> n.º da substituição (atualiza as imagens já mostradas)
+  const coverRef = useRef(null); const coverFor = useRef(null);
+  const pickCover = (e, r) => { e?.stopPropagation(); e?.preventDefault(); coverFor.current = r.id; coverRef.current?.click(); };
+  const onCoverFile = async (ev) => {
+    const input = ev.target; const file = input.files && input.files[0]; const id = coverFor.current;
+    input.value = ''; // permite voltar a escolher a mesma imagem
+    if (!file || !id) return; // cancelado: nada muda
+    try {
+      const blob = await prepareCover(file);
+      const had = coverIds.has(id);
+      await setRomCover(id, blob);
+      setCoverIds((s0) => new Set(s0).add(id)); setCoverRev((m) => ({ ...m, [id]: (m[id] || 0) + 1 }));
+      showToast({ icon: 'cover', on: true, text: t(had ? 'Capa substituída' : 'Capa guardada') });
+    } catch (err) {
+      showToast({ icon: 'err', on: false, text: `${t('Capa não alterada')}: ${t(err?.message || 'erro ao ler a imagem')}` }, 3500); // a capa anterior fica
+    }
   };
   useEffect(() => () => clearTimeout(toastT.current), []);
   const showAll = () => { setFavOnly(false); setSys(null); setQ(''); };
@@ -130,7 +164,7 @@ export default function RomLibrary({ onPlay }) {
   }, []);
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
 
-  const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); };
+  const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); listCoverIds().then(setCoverIds); };
   useEffect(() => { reload(); return onLibraryChange(reload); }, []);
   useEffect(() => {
     const open = () => fileRef.current?.click();
@@ -182,7 +216,7 @@ export default function RomLibrary({ onPlay }) {
   useEffect(() => { const go = () => { if (selRef.current) onPlay(selRef.current); }; window.addEventListener(ROM_PLAY_EVT, go); return () => window.removeEventListener(ROM_PLAY_EVT, go); }, [onPlay]);
   const preview = selRom ? (
     <li key="rom-preview" className="col-span-full">
-      <RomPreview key={selRom.id} rom={selRom} onPlay={onPlay} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
+      <RomPreview key={selRom.id} rom={selRom} onPlay={onPlay} hasCover={coverIds.has(selRom.id)} coverRev={coverRev[selRom.id] || 0} onPickCover={() => pickCover(null, selRom)} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
         onBios={(id) => { biosFor.current = id; biosRef.current?.click(); }} />
     </li>) : null;
 
@@ -213,6 +247,8 @@ export default function RomLibrary({ onPlay }) {
       style={drag ? { outline: '1px dashed rgb(var(--c))', outlineOffset: 4 } : undefined}>
       <input ref={fileRef} type="file" multiple className="sr-only" onChange={(e) => { doImport(e.target.files, sys || undefined); e.target.value = ''; }} />
       <input ref={dirRef} type="file" multiple webkitdirectory="" directory="" className="sr-only" onChange={(e) => { doImport(e.target.files, sys || undefined); e.target.value = ''; }} />
+      {/* galeria do aparelho: no telemóvel abre o seletor de fotos; só imagens */}
+      <input ref={coverRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onCoverFile} />
       <input ref={biosRef} type="file" className="sr-only" onChange={async (e) => { const f = e.target.files[0]; if (f && biosFor.current) { await setBios(biosFor.current, f); setMsg(t('BIOS de {s} guardada.', { s: SYSTEM[biosFor.current].label })); } e.target.value = ''; }} />
 
       {/* cabeçalho como a Base de Conhecimento */}
@@ -281,10 +317,11 @@ export default function RomLibrary({ onPlay }) {
           {vis.map((r, i, arr) => { const on = r.id === selId; return [groupHead(r, i, arr), (
             <li key={r.id} className="relative h-full">
               <FavButton overlay on={favs.has(r.id)} pop={pop.id === r.id ? pop.n : 0} onToggle={(e) => toggleFav(e, r)} />
+              <CoverButton has={coverIds.has(r.id)} onPick={(e) => pickCover(e, r)} />
               <button type="button" data-rom-id={r.id} onClick={(e) => tapRom(r, e)} aria-pressed={on} aria-controls={on ? 'rom-preview' : undefined}
                 title={on ? t('Toca outra vez para jogar') : t('Toca para ver a demonstração')} className="w-full h-full flex gap-3 p-2.5 rounded-md text-left rd-card"
                 style={{ ...card, minHeight: 160, ...(on ? { background: 'linear-gradient(180deg, rgb(var(--c) / 0.14), rgb(var(--cb) / 0.85))', border: '1px solid rgb(var(--c) / 0.9)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 12px rgb(var(--c) / 0.25)' } : {}) }}>
-                <RomCover rom={r} />
+                <RomCover rom={r} hasCover={coverIds.has(r.id)} coverRev={coverRev[r.id] || 0} />
                 <span className="flex-1 min-w-0 flex flex-col">
                   <span className="self-start max-w-full truncate text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: on ? '#ffb000' : 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{on ? t('◆ Escolhido') : t(SYSTEM[r.system]?.label || r.system)}</span>
                   <span className="text-sm font-bold leading-snug" title={r.name} style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.name}</span>
@@ -315,7 +352,9 @@ export default function RomLibrary({ onPlay }) {
       {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}
 
       {favToast && (
-        <div role="status" aria-live="polite" className="rom-fav-toast"><Bookmark size={12} fill={favToast.on ? 'currentColor' : 'none'} /> {favToast.text}</div>
+        <div role="status" aria-live="polite" className="rom-fav-toast" style={favToast.icon === 'err' ? { color: '#ff6a4a', borderColor: '#ff6a4a99', textTransform: 'none', letterSpacing: '.02em', maxWidth: '92vw' } : undefined}>
+          {favToast.icon === 'fav' ? <Bookmark size={12} fill={favToast.on ? 'currentColor' : 'none'} /> : favToast.icon === 'cover' ? <ImageUp size={12} /> : <AlertTriangle size={12} />} {favToast.text}
+        </div>
       )}
 
       {ask && (

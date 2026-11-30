@@ -5,6 +5,7 @@ import { SYSTEM } from './systems';
 import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad, setRomShot } from './library';
 // a gravação do cartucho fica no armazém de estados, na posição 'sram'
 import { onGameCommand, reportGame } from '../gameRemote';
+import { usableShot } from './images';
 import { t as tr } from '@/i18n';
 import './roms.css';
 
@@ -23,8 +24,8 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   let toastT = 0;
   const toast = (msg) => { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };
   let paused = false; let muted = false; let started = false; const t0 = Date.now(); let sramT = 0; let lastSram = ''; const shotT = [];
-  // imagem real do ecrã para a pré-visualização da biblioteca (aos 10 s e aos 40 s de jogo)
-  const grabShot = async () => { if (!started || paused || closed) return; const d = await bridge.screenshot(); if (d && d.length > 200) setRomShot(rom.id, new Blob([d], { type: 'image/png' })).catch(() => {}); };
+  // imagem real do ecrã para a pré-visualização da biblioteca (aos 10, 25, 40 e 60 s; a última que sirva fica)
+  const grabShot = async () => { if (!started || paused || closed) return; const d = await bridge.screenshot(); if (d && !closed && (await usableShot(d))) setRomShot(rom.id, new Blob([d], { type: 'image/png' })).catch(() => {}); };
   // guarda a gravação do cartucho (só quando mudou)
   async function storeSram() {
     if (!started) return;
@@ -38,7 +39,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
     onStatus: (m) => {
       if (m.type === 'progress') stTxt.textContent = m.text;
       else if (m.type === 'error') { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${m.text}`; }
-      else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); shotT.push(setTimeout(grabShot, 10000), setTimeout(grabShot, 40000)); }
+      else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); [10, 25, 40, 60].forEach((sec) => shotT.push(setTimeout(grabShot, sec * 1000))); }
       else if (m.type === 'sramLoaded') toast(tr('Gravação do jogo carregada'));
       else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));
     },
