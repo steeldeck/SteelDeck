@@ -166,7 +166,9 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
         system = pick.system; if (pick.all) remembered[ext] = system;
       }
     }
-    try { await saveRom(system, name, fromPack ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
+    // EBOOT.PBP (jogos de PlayStation convertidos) chamam-se todos assim: usa o nome da pasta do jogo
+    const saveName = /^eboot\.pbp$/i.test(name) && path.includes('/') ? `${path.split('/').slice(-2, -1)[0]}.pbp` : name;
+    try { await saveRom(system, saveName, fromPack ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
       if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) { res.full = true; return STOP; }
       res.skipped.push(`${name} (${e.message || e})`);
     }

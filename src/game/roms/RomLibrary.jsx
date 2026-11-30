@@ -1,6 +1,6 @@
 // Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
 // de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
 import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus } from './library';
@@ -8,6 +8,8 @@ import { t } from '@/i18n';
 import { useGameRemote } from '../useGameRemote';
 import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly } from '../gameRemote';
 import { getFavorites, subscribeFavorites, toggleFavorite } from './favorites';
+import RomPreview from './RomPreview';
+import { SYS_HUE, SHORT } from './romArt';
 import './roms.css';
 
 const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' };
@@ -17,10 +19,14 @@ const PAGE = 150;
 
 // pedido de importação vindo do menu ≡ (abre logo o seletor de ficheiros)
 export const IMPORT_EVT = 'steeldeck:rom-import';
+// menu ≡ › Reiniciar/Jogar na Biblioteca ROM: abre a ROM escolhida
+export const ROM_PLAY_EVT = 'steeldeck:rom-play-selected';
+// ROM escolhida (fica ao sair e voltar de um jogo, enquanto a app estiver aberta)
+let lastSelected = null;
+// contentor com scroll mais próximo (a app pode rolar dentro de um painel e não na janela)
+const scrollParent = (el) => { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement || document.documentElement; };
 
 // capa gerada para cada ROM: cor do sistema, nome curto e inicial do jogo
-const SYS_HUE = { atari2600: 25, mame: 0, neogeo: 45, n64: 140, nes: 350, snes: 270, sms: 210, md: 220, pce: 30, gba: 260, zx: 190, html5: 100, gb: 95, gg: 200, a7800: 15, lynx: 55, ngp: 320, ws: 175, vb: 355, s32x: 235, psx: 205 };
-const SHORT = { atari2600: '2600', mame: 'MAME', neogeo: 'NEO·GEO', n64: 'N64', nes: 'NES', snes: 'SNES', sms: 'SMS', md: 'MEGA DRIVE', pce: 'PC ENGINE', gba: 'GBA', zx: 'ZX', html5: 'HTML5', gb: 'GAME BOY', gg: 'GAME GEAR', a7800: '7800', lynx: 'LYNX', ngp: 'NGPC', ws: 'WONDERSWAN', vb: 'VIRTUAL BOY', s32x: '32X', psx: 'PLAYSTATION' };
 function RomCover({ rom }) {
   const h = SYS_HUE[rom.system] ?? 40;
   return (
@@ -97,6 +103,18 @@ export default function RomLibrary({ onPlay }) {
   };
   useEffect(() => () => clearTimeout(toastT.current), []);
   const showAll = () => { setFavOnly(false); setSys(null); setQ(''); };
+  // ---- escolha + pré-visualização (como nos Jogos da casa) ----
+  const [selId, setSelId] = useState(() => lastSelected);
+  const anchor = useRef(null); // posição do cartão tocado, para não "saltar" quando o painel muda de sítio
+  const select = (r, el) => { anchor.current = el ? { id: r.id, top: el.getBoundingClientRect().top } : null; lastSelected = r.id; setSelId(r.id); };
+  const clearSel = () => { lastSelected = null; setSelId(null); };
+  const tapRom = (r, e) => (selId === r.id ? onPlay(r) : select(r, e.currentTarget)); // 1.º toque escolhe, 2.º abre
+  const [cols, setCols] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches ? 2 : 1));
+  useEffect(() => {
+    const mq = window.matchMedia?.('(min-width: 640px)'); if (!mq) return undefined;
+    const on = () => setCols(mq.matches ? 2 : 1); mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
 
   const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); };
@@ -126,6 +144,34 @@ export default function RomLibrary({ onPlay }) {
       <span className="flex-1 h-px" style={{ background: 'rgb(var(--c) / 0.25)' }} />
     </li>) : null);
   const usedSystems = SYSTEMS.filter((x) => counts[x.id]).length;
+  const vis = list.slice(0, shown);
+  const selIdx = selId ? vis.findIndex((r) => r.id === selId) : -1;
+  const selRom = selIdx >= 0 ? vis[selIdx] : null;
+  // o painel abre logo a seguir à fila do cartão escolhido (na estante, 1 ou 2 colunas; os títulos por consola começam fila nova)
+  const panelAfter = useMemo(() => {
+    if (selIdx < 0) return -1;
+    const c = mode === 'shelf' ? cols : 1; const colOf = []; let col = 0;
+    vis.forEach((r, i) => { if (sort === 'system' && !sys && (i === 0 || vis[i - 1].system !== r.system)) col = 0; colOf[i] = col; col = (col + 1) % c; });
+    let end = selIdx; while (end + 1 < vis.length && colOf[end + 1] !== 0) end++;
+    return end;
+  }, [selIdx, vis, mode, cols, sort, sys]);
+  // a ROM escolhida foi apagada: esquece a escolha
+  useEffect(() => { if (selId && roms.length && !roms.some((r) => r.id === selId)) clearSel(); }, [roms, selId]);
+  // mantém o cartão tocado no mesmo sítio do ecrã e mostra o painel inteiro (sem saltos ao trocar de ROM)
+  useLayoutEffect(() => {
+    const a = anchor.current; anchor.current = null; if (!a) return;
+    const el = document.querySelector(`[data-rom-id="${CSS.escape(a.id)}"]`);
+    if (el) { const d = el.getBoundingClientRect().top - a.top; if (Math.abs(d) > 1) scrollParent(el).scrollTop += d; }
+    requestAnimationFrame(() => document.getElementById('rom-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }, [selId]);
+  // menu ≡ › Jogar: abre a ROM escolhida
+  const selRef = useRef(null); selRef.current = selRom;
+  useEffect(() => { const go = () => { if (selRef.current) onPlay(selRef.current); }; window.addEventListener(ROM_PLAY_EVT, go); return () => window.removeEventListener(ROM_PLAY_EVT, go); }, [onPlay]);
+  const preview = selRom ? (
+    <li key="rom-preview" className="col-span-full">
+      <RomPreview rom={selRom} onPlay={onPlay} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
+        onBios={(id) => { biosFor.current = id; biosRef.current?.click(); }} />
+    </li>) : null;
 
   async function doImport(files, forceSystem) {
     if (!files?.length) return;
@@ -219,28 +265,30 @@ export default function RomLibrary({ onPlay }) {
         <p className="p-3 rounded-sm text-[11px] mb-4" style={{ ...card, color: 'rgb(var(--c) / 0.6)' }}>{needle ? t('Nenhum jogo com esse nome.') : t('Ainda não há jogos. Usa FICHEIROS ou PASTA, ou arrasta ROMs e packs .zip para aqui.')}</p>
       ) : mode === 'shelf' ? (
         <ul className="grid gap-2.5 sm:grid-cols-2 mb-4">
-          {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
+          {vis.map((r, i, arr) => { const on = r.id === selId; return [groupHead(r, i, arr), (
             <li key={r.id} className="relative h-full">
               <FavButton overlay on={favs.has(r.id)} pop={pop.id === r.id ? pop.n : 0} onToggle={(e) => toggleFav(e, r)} />
-              <button type="button" onClick={() => onPlay(r)} className="w-full h-full flex gap-3 p-2.5 rounded-md text-left rd-card" style={{ ...card, minHeight: 160 }}>
+              <button type="button" data-rom-id={r.id} onClick={(e) => tapRom(r, e)} aria-pressed={on} aria-controls={on ? 'rom-preview' : undefined}
+                title={on ? t('Toca outra vez para jogar') : t('Toca para ver a demonstração')} className="w-full h-full flex gap-3 p-2.5 rounded-md text-left rd-card"
+                style={{ ...card, minHeight: 160, ...(on ? { background: 'linear-gradient(180deg, rgb(var(--c) / 0.14), rgb(var(--cb) / 0.85))', border: '1px solid rgb(var(--c) / 0.9)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 12px rgb(var(--c) / 0.25)' } : {}) }}>
                 <RomCover rom={r} />
                 <span className="flex-1 min-w-0 flex flex-col">
-                  <span className="self-start max-w-full truncate text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(SYSTEM[r.system]?.label || r.system)}</span>
+                  <span className="self-start max-w-full truncate text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: on ? '#ffb000' : 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{on ? t('◆ Escolhido') : t(SYSTEM[r.system]?.label || r.system)}</span>
                   <span className="text-sm font-bold leading-snug" title={r.name} style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.name}</span>
                   <span className="text-[10px] mt-0.5 uppercase tracking-wider truncate" style={{ color: 'rgb(var(--c) / 0.6)' }}>{r.file.split('.').pop()} · {fmtSize(r.size)}</span>
-                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.plays ? t('Jogado {n} vez(es) · última vez {d}', { n: r.plays, d: fmtDate(r.last) }) : t('Ainda não jogado. Toca para jogar.')}</span>
-                  <span className="mt-auto pt-2 flex items-center gap-1 text-[10px] min-w-0" style={{ color: 'rgb(var(--c) / 0.55)' }}><Play size={11} className="shrink-0" /> <span className="truncate">{t('Importado {d}', { d: fmtDate(r.added) })} · offline</span></span>
+                  <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.75em' }}>{r.plays ? t('Jogado {n} vez(es) · última vez {d}', { n: r.plays, d: fmtDate(r.last) }) : t('Ainda não jogado.')}</span>
+                  <span className="mt-auto pt-2 flex items-center gap-1 text-[10px] min-w-0" style={{ color: on ? '#ffb000' : 'rgb(var(--c) / 0.55)' }}><Play size={11} className="shrink-0" /> <span className="truncate">{on ? t('Toca outra vez para jogar') : `${t('Importado {d}', { d: fmtDate(r.added) })} · offline`}</span></span>
                 </span>
               </button>
             </li>
-          )])}
+          ), i === panelAfter ? preview : null]; })}
         </ul>
       ) : (
         <ul className="grid gap-1.5 mb-4">
-          {list.slice(0, shown).map((r, i, arr) => [groupHead(r, i, arr), (
-            <li key={r.id} className="flex items-center gap-2 p-2.5 rounded-sm" style={card}>
+          {vis.map((r, i, arr) => { const on = r.id === selId; return [groupHead(r, i, arr), (
+            <li key={r.id} className="flex items-center gap-2 p-2.5 rounded-sm" style={on ? { ...card, border: '1px solid rgb(var(--c) / 0.9)', background: 'linear-gradient(180deg, rgb(var(--c) / 0.14), rgb(var(--cb) / 0.85))' } : card}>
               <FileArchive size={15} className="shrink-0" />
-              <button type="button" onClick={() => onPlay(r)} className="flex-1 min-w-0 text-left">
+              <button type="button" data-rom-id={r.id} onClick={(e) => tapRom(r, e)} aria-pressed={on} aria-controls={on ? 'rom-preview' : undefined} className="flex-1 min-w-0 text-left">
                 <span className="block text-xs font-bold truncate" style={{ color: 'rgb(var(--c))' }}>{r.name}</span>
                 <span className="block text-[9px] uppercase tracking-wider truncate" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t(SYSTEM[r.system]?.label || r.system)} · {r.file.split('.').pop()} · {fmtSize(r.size)} · {fmtDate(r.added)}{r.plays ? ` · ${t('{n} sessões', { n: r.plays })}` : ''}</span>
               </button>
@@ -248,7 +296,7 @@ export default function RomLibrary({ onPlay }) {
               <button type="button" onClick={() => onPlay(r)} aria-label={t('Jogar')} className="p-1.5 rounded-sm" style={btn}><Play size={14} /></button>
               <button type="button" onClick={() => del(r)} aria-label={t('Apagar')} className="p-1.5 rounded-sm" style={{ ...btn, color: '#ff6a4a', borderColor: '#ff6a4a66' }}><Trash2 size={14} /></button>
             </li>
-          )])}
+          ), i === panelAfter ? preview : null]; })}
         </ul>
       )}
       {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}

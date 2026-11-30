@@ -12,7 +12,7 @@ import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS } from '
 import { useGameRemote } from '../game/useGameRemote';
 import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } from '../game/pinball';
 import { MESA_URL } from '../game/pinball/table';
-import RomLibrary, { IMPORT_EVT } from '../game/roms/RomLibrary';
+import RomLibrary, { IMPORT_EVT, ROM_PLAY_EVT } from '../game/roms/RomLibrary';
 import { mountRomPlayer } from '../game/roms/player';
 import { listRoms, clearLibrary } from '../game/roms/library';
 import { SYSTEM as ROM_SYSTEM } from '../game/roms/systems';
@@ -329,6 +329,8 @@ export default function MiniGameTab() {
     if (cmd === 'switch') { // próximo jogo, de volta ao seletor
       setPlaying(null); setLcdPlaying(false); pickView('home');
       pickGame(GAME_IDS[(GAME_IDS.indexOf(game) + 1) % GAME_IDS.length]);
+    } else if (cmd === 'restart' && !inMatch && view === 'roms') { // Biblioteca ROM: abre a ROM escolhida
+      window.dispatchEvent(new Event(ROM_PLAY_EVT));
     } else if (cmd === 'restart' && !inMatch) { // no seletor: começa já com a dificuldade escolhida
       audio.ui.confirm();
       if (game === 'erawar') setPlaying(diff); else setLcdPlaying('auto');
