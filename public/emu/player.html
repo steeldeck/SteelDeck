@@ -26,7 +26,15 @@
   const gm = () => emu() && emu().gameManager;
   // romsets de arcada: os núcleos escrevem no registo que ficheiros faltam ou não batem certo; a app usa isto para tentar o
   // outro núcleo (MAME 2003-Plus 0.78 ↔ FBNeo) e para dizer à pessoa o que falta
-  const missing = []; let unknown = '';
+  const missing = []; let unknown = ''; let curCore = ''; let isArcade = false; let failSent = false; let fbSearch = ''; let fbFound = false;
+  // o jogo não abriu (o núcleo recusou-o): a app mostra o motivo em vez do menu do RetroArch
+  const failed = () => {
+    if (failSent) return; failSent = true;
+    up(isArcade ? { type: 'romset', core: curCore, missing: [...new Set(missing)].slice(0, 60), unknown, failed: true } : { type: 'loadfail', core: curCore });
+    // pára o núcleo já (o ecrã de erro do próprio núcleo não chega a ser desenhado)
+    try { const g = gm(); if (g) g.toggleMainLoop(0); } catch (err) { /* ainda a arrancar */ }
+    try { const e = emu(); if (e && e.Module && e.Module.pauseMainLoop) e.Module.pauseMainLoop(); } catch (err) { /* ok */ }
+  };
   ['log', 'warn', 'error'].forEach((k) => {
     const orig = console[k].bind(console);
     console[k] = (...a) => {
@@ -34,7 +42,14 @@
         const s = a.map((x) => (typeof x === 'string' ? x : '')).join(' ');
         let r = /\[MAME 2003\+\]\s+(\S+)\s+NOT FOUND(?!!)/.exec(s); if (r) missing.push(r[1]);
         r = /\[FBNeo\] ROM at index \d+ with name (\S+) and CRC (0x[0-9a-f]+) is required/i.exec(s); if (r) missing.push(`${r[1]} (CRC ${r[2]})`);
-        if (/romset is unknown|game not found|unable to find game|not supported by this core/i.test(s)) unknown = s.replace(/^.*\]\s*/, '').slice(0, 160);
+        r = /Game driver not found for (.+?)!/i.exec(s); if (r) unknown = r[1];
+        // FBNeo: procura o romset em várias pastas; se nenhuma o tem, o jogo não existe no FBNeo (antes de mostrar o ecrã de erro)
+        r = /\[FBNeo\] Searching all possible locations for romset (.+)$/.exec(s); if (r) { fbSearch = r[1].trim(); fbFound = false; }
+        if (/\[FBNeo\] Romset found at/.test(s)) fbFound = true;
+        // a pasta do jogo é a raiz: se o romset não está lá, o FBNeo não o conhece por este nome
+        if (fbSearch && !fbFound && (s.includes(`No romset found at /${fbSearch}`) && !s.includes(`No romset found at /${fbSearch}/`) || /\[FBNeo\] Timing set to/.test(s))) { unknown = fbSearch; failed(); }
+        else if (/romset is unknown|unable to find game|not supported by this core/i.test(s)) unknown = s.replace(/^.*\]\s*/, '').slice(0, 160);
+        if (/\[Content\]: Failed to load content/.test(s)) failed();
       } catch (e) { /* registo */ }
       orig(...a);
     };
@@ -67,6 +82,7 @@
     paths[m.core + '.json'] = corePkg + 'reports/' + m.core + '.json';
     window.EJS_paths = paths;
     const arcade = m.core === 'fbneo' || m.core === 'mame2003_plus';
+    curCore = m.core; isArcade = arcade;
     if (m.bios) {
       // arcada (FBNeo e MAME 2003-Plus): a BIOS fica como neogeo.zip, sem descomprimir, ao lado do jogo
       if (arcade) { window.EJS_biosUrl = new File([m.bios], 'neogeo.zip'); window.EJS_dontExtractBIOS = true; }
@@ -76,7 +92,7 @@
     if (arcade && m.parent && m.parentName) { window.EJS_gameParentUrl = new File([m.parent], m.parentName); window.EJS_dontExtractBIOS = true; }
     window.EJS_onGameStart = () => {
       started = true; clearInterval(poll); up({ type: 'started' });
-      if (arcade) setTimeout(() => { if (missing.length || unknown) up({ type: 'romset', core: m.core, missing: [...new Set(missing)].slice(0, 60), unknown }); }, 1200);
+      if (arcade) setTimeout(() => { if (!failSent && (missing.length || unknown)) { failSent = true; up({ type: 'romset', core: m.core, missing: [...new Set(missing)].slice(0, 60), unknown }); } }, 1200);
       if (m.state) setTimeout(() => { try { gm().loadState(new Uint8Array(m.state)); } catch (e) { up({ type: 'warn', text: 'state' }); } }, 400);
       // gravação do cartucho (SRAM) guardada pela app: escreve-a no sítio do núcleo e reinicia para o jogo a ler
       if (m.sram) setTimeout(() => {

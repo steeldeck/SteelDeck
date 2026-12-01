@@ -41,12 +41,21 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   const CORES = rom.system === 'neogeo' ? ['fbneo', 'mame2003_plus'] : ['mame2003_plus', 'fbneo'];
   const CORE_NAME = { mame2003_plus: 'MAME 2003-Plus', fbneo: 'FBNeo' };
   const NEOGEO_BIOS = /^(sfix\.sfx|sp-s2\.sp1|sp-s\.sp1|sm1\.sm1|mame\.sm1|000-lo\.lo|mamelo\.lo|uni-bios|sp1\.jipan|vs-bios|asia-s3|sp-45|sp-j2|sp1-u2|sp-e\.sp1|sp-u2)/i;
+  // tentativas: cada núcleo com o nome do ficheiro e, se tiver um número à frente (ex.: «02 pssst.zip»), também sem ele
+  const fileLc = String(rom.file || '').toLowerCase();
+  const cleanName = fileLc.replace(/^\d+[\s._-]+/, '').replace(/\s+/g, '');
+  // os romsets do MAME e do FBNeo só têm minúsculas, números e "_": um nome com espaços ou "~" nunca é um jogo para eles
+  const validRomset = (n) => /^[a-z0-9_]+\.zip$/.test(String(n).toLowerCase());
+  const NAMES = [rom.file, cleanName].filter((n, i, a) => validRomset(n) && a.findIndex((x) => String(x).toLowerCase() === String(n).toLowerCase()) === i);
+  const ATTEMPTS = NAMES.flatMap((n) => CORES.map((c) => ({ core: c, file: n })));
   let attempt = 0; const tries = []; let loadArgs = null;
   const romsetError = () => {
     const known = tries.filter((x) => !x.unknown && x.missing?.length);
     const best = known.sort((a, b) => a.missing.length - b.missing.length)[0];
     const lines = [];
-    if (!best) lines.push(tr('Nenhum motor de arcada conhece o jogo «{n}». O .zip tem de ter o nome original do romset (ex.: kof98.zip).', { n: rom.file }));
+    if (!best && /~\d/.test(rom.file || '')) lines.push(tr('O nome do ficheiro está cortado («{n}»): os motores de arcada procuram o jogo pelo nome original do romset (ex.: jetpac.zip). Este pack só traz nomes curtos (8 letras); renomeia o .zip para o nome original ou usa outro pack.', { n: rom.file }));
+    else if (!best && !ATTEMPTS.length) lines.push(tr('«{n}» não é um nome de romset de arcada: os motores procuram o jogo pelo nome original do .zip, só com letras minúsculas e números (ex.: pssst.zip, kof98.zip). Renomeia o ficheiro para o nome original.', { n: rom.file }));
+    else if (!best) lines.push(tr('Nenhum motor de arcada conhece o jogo «{n}». O .zip tem de ter o nome original do romset (ex.: kof98.zip).', { n: rom.file }));
     else {
       const files = best.missing.filter((f) => !NEOGEO_BIOS.test(f));
       if (files.length) lines.push(tr('Este romset não é compatível: no {c} faltam ou estão diferentes {k} ficheiro(s), por exemplo {ex}.', { c: CORE_NAME[best.core], k: files.length, ex: files.slice(0, 3).join(', ') }));
@@ -58,11 +67,16 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   };
   const onRomset = (m) => {
     tries.push(m);
-    if (attempt + 1 < CORES.length) { // o outro núcleo pode ter a versão certa deste romset
+    bridge.unload(); // o núcleo que recusou o romset fecha já (não fica a correr com o ecrã de erro dele)
+    if (attempt + 1 < ATTEMPTS.length) { // o outro núcleo (ou o nome sem número) pode servir
       attempt++; started = false; clearInterval(sramT); shotT.forEach(clearTimeout); shotT.length = 0;
+      const next = ATTEMPTS[attempt];
       status.hidden = false; status.classList.remove('err');
-      stTxt.textContent = tr('O romset não serve no {a}: a tentar com o {b}…', { a: CORE_NAME[m.core], b: CORE_NAME[CORES[attempt]] });
-      bridge.load({ ...loadArgs, core: CORES[attempt] }).then(() => { if (bridge.frame) controls.attachWindow(bridge.frame.contentWindow); }).catch(() => romsetError());
+      stTxt.textContent = next.file !== rom.file
+        ? tr('A tentar com o nome «{f}» no {b}…', { f: next.file, b: CORE_NAME[next.core] })
+        : tr('O romset não serve no {a}: a tentar com o {b}…', { a: CORE_NAME[m.core], b: CORE_NAME[next.core] });
+      // pequena pausa: o núcleo que falhou termina antes de se abrir o seguinte
+      setTimeout(() => bridge.load({ ...loadArgs, core: next.core, file: next.file }).then(() => { if (bridge.frame) controls.attachWindow(bridge.frame.contentWindow); }).catch(() => romsetError()), 700);
       return;
     }
     romsetError();
@@ -81,6 +95,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
       else if (m.type === 'sramLoaded') toast(tr('Gravação do jogo carregada'));
       else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));
       else if (m.type === 'romset' && ARCADE) onRomset(m);
+      else if (m.type === 'loadfail') { started = false; status.hidden = false; status.classList.add('err'); stTxt.textContent = tr('O motor não conseguiu abrir este jogo: o ficheiro não é compatível com este sistema ou está danificado.'); }
     },
   });
   const report = () => reportGame({ game: 'rom', inMatch: true, paused, lcdMode: started ? 'play' : 'title', fullscreen: isFs() });
@@ -169,6 +184,8 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
         if (cands[0]) { parent = await getRomFile(cands[0].r.id); parentName = `${cands[0].b}.zip`; }
       }
       loadArgs = { system: rom.system, name: rom.name, file: rom.file, blob, bios: bios?.blob, sram: sram?.data, parent, parentName, core: ARCADE ? CORES[0] : undefined };
+      if (ARCADE && !ATTEMPTS.length) { romsetError(); return; } // nenhum nome válido: explica logo, sem abrir motor nenhum
+      if (ARCADE) { loadArgs.core = ATTEMPTS[0].core; loadArgs.file = ATTEMPTS[0].file; }
       await bridge.load(loadArgs);
       if (bridge.mode === 'emu' && bridge.frame) controls.attachWindow(bridge.frame.contentWindow);
       touchRom(rom.id, (r) => ({ plays: (r.plays || 0) + 1, last: Date.now() }));

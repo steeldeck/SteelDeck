@@ -111,6 +111,7 @@ function RomLive({ rom, onState }) {
             }, sec * 1000)));
           })();
         } else if (m.type === 'error') onState('fail', IS_ARTIFACT && /download|network|cdn/i.test(m.text) ? t('no claude.ai o motor não pode ser descarregado; no site funciona') : m.text);
+        else if (m.type === 'loadfail') onState('fail', t('o motor não conseguiu abrir este jogo'));
         else if (m.type === 'romset') onState('fail', m.unknown ? t('jogo de arcada desconhecido (nome do .zip)') : t('romset de arcada incompatível ({k} ficheiros em falta)', { k: (m.missing || []).length }));
       },
     });

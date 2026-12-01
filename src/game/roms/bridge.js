@@ -28,7 +28,9 @@ export class EmulatorBridge {
   }
   _post(msg, transfer) { this.frame?.contentWindow?.postMessage({ dst: 'steeldeck-emu', ...msg }, '*', transfer); }
   _frame(attrs) {
-    this.frame?.remove();
+    // o motor anterior é descarregado com calma (about:blank) antes de ser tirado: tirá-lo a meio do arranque podia rebentar o separador
+    const old = this.frame;
+    if (old) { old.style.display = 'none'; try { old.src = 'about:blank'; } catch { /* ok */ } setTimeout(() => old.remove(), 400); }
     const f = document.createElement('iframe');
     Object.assign(f, attrs); f.title = 'jogo'; f.tabIndex = -1;
     f.setAttribute('allow', 'autoplay; gamepad; fullscreen');
@@ -108,6 +110,16 @@ export class EmulatorBridge {
     if (this.mode !== 'emu') return Promise.resolve(null);
     return new Promise((res) => { this.waiters.set('shot', res); this._post({ type: 'screenshot' }); setTimeout(() => { if (this.waiters.has('shot')) { this.waiters.delete('shot'); res(null); } }, 3500); });
   }
-  destroy() { window.removeEventListener('message', this._msg); this._cancelReady?.(); this.frame?.remove(); this.frame = null; }
+  /** fecha o motor (o iframe) mas deixa a ponte pronta para outro load() */
+  unload() {
+    this._cancelReady?.();
+    const f = this.frame; this.frame = null; this.mode = null;
+    if (f) { f.style.display = 'none'; try { f.src = 'about:blank'; } catch { /* ok */ } setTimeout(() => f.remove(), 400); }
+  }
+  destroy() {
+    window.removeEventListener('message', this._msg); this._cancelReady?.();
+    const f = this.frame; this.frame = null;
+    if (f) { f.style.display = 'none'; try { f.src = 'about:blank'; } catch { /* ok */ } setTimeout(() => f.remove(), 400); }
+  }
 }
 if (typeof window !== 'undefined') window.EmulatorBridge = EmulatorBridge; // disponível para jogos/ferramentas próprias
