@@ -78,10 +78,13 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
     onPad: (id, on) => bridge.press(id, on),
     onAxis: (x, y) => bridge.axis(x, y),
     onKey: (info, down) => bridge.key(info, down),
-    onSys: (id) => {
+    onSys: (id, on) => {
       if (id === 'exit') exit(); else if (id === 'pause') togglePause(); else if (id === 'sound') toggleSound();
       else if (id === 'save') doSave(); else if (id === 'load') doLoad(); else if (id === 'kbd') controls.toggleKeyboard();
       else if (id === 'cfg') controls.setEditing(!controls.editing); else if (id === 'fs') toggleFs();
+      else if (id === 'restart') { bridge.restart(); toast(tr('Reiniciado')); }
+      else if (id === 'ff') { bridge.fastForward(on); toast(tr(on ? 'AVANÇO RÁPIDO' : 'VELOCIDADE NORMAL')); }
+      else if (id === 'menu') window.dispatchEvent(new Event('steeldeck:open-menu')); // menu ≡ da aba
     },
   });
 

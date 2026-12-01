@@ -8,7 +8,7 @@
 //  3. CAPA PERSONALIZADA escolhida na galeria (armazém 'covers').
 //  4. DEMO GERADA: animação feita a partir do nome e do sistema, só enquanto não há imagem real.
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, X, Bookmark, Clock, HardDrive, Gamepad2, AlertTriangle, CalendarDays, Square, Tv, ImagePlus } from 'lucide-react';
+import { Play, X, Bookmark, Clock, HardDrive, Gamepad2, AlertTriangle, CalendarDays, Square, Tv, ImagePlus, Keyboard } from 'lucide-react';
 import { SYSTEM } from './systems';
 import { SYS_HUE, SHORT, familyOf, GENRE_LABEL } from './romArt';
 import { makeRomDemo, W, H } from './romDemo';
@@ -167,9 +167,10 @@ function Frame({ rom, children }) {
 
 /**
  * Painel da ROM escolhida. Props: rom, onPlay, onClose, fav (bool), onToggleFav(e), bios (Set de sistemas com BIOS), onBios(systemId),
- * hasCover (bool), coverRev (muda ao substituir), onPickCover() abre a galeria para escolher a capa deste jogo
+ * hasCover (bool), coverRev (muda ao substituir), onPickCover() abre a galeria para escolher a capa deste jogo,
+ * onControls(sistema) abre o AJUSTAR CONTROLOS (PC) já no perfil do sistema deste jogo
  */
-export default function RomPreview({ rom, onPlay, onClose, fav, onToggleFav, bios, onBios, hasCover, coverRev, onPickCover }) {
+export default function RomPreview({ rom, onPlay, onClose, fav, onToggleFav, bios, onBios, hasCover, coverRev, onPickCover, onControls }) {
   const S = SYSTEM[rom.system] || {}; const img = useRomImage(rom, hasCover, coverRev); const coverUrl = useCoverUrl(rom.id, hasCover, coverRev); const [imgOk, setImgOk] = useState(true); const [genre, setGenre] = useState(null);
   useEffect(() => setImgOk(true), [img?.url]);
   // demo real: 'off' | 'loading' | 'on' | 'fail' (o painel é recriado para cada ROM, por isso o estado começa sempre do zero)
@@ -225,6 +226,14 @@ export default function RomPreview({ rom, onPlay, onClose, fav, onToggleFav, bio
           <li className="flex gap-2"><CalendarDays size={14} className="shrink-0" /> {t('Importado {d}', { d: fmtDate(rom.added) })}{rom.last ? ` · ${t('última vez {d}', { d: fmtDate(rom.last) })}` : ''}</li>
           <li className="flex gap-2 min-w-0"><HardDrive size={14} className="shrink-0" /> <span className="truncate" title={rom.file}>{rom.file}</span></li>
         </ul>
+        {onControls && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 mb-2 rounded-sm" style={{ background: 'rgb(var(--cb) / 0.8)', border: '2px solid rgb(var(--c) / 0.25)' }}>
+            <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)' }}><Keyboard size={14} /> {t('Teclas no PC para {s}', { s: t(S.label || rom.system) })}</span>
+            <button type="button" onClick={() => onControls(rom.system)} className="px-2 py-1 rounded-sm text-[10px] uppercase tracking-wider font-bold" style={{ border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))', background: 'rgb(var(--cb) / 0.6)' }}>
+              {t('Ajustar controlos')}
+            </button>
+          </div>
+        )}
         {(needBios || S.note) && (
           <div className="p-3 rounded-sm mb-4 text-[10px] uppercase tracking-wider" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033', color: '#ffaa00bb' }}>
             <p className="flex gap-2"><AlertTriangle size={13} className="shrink-0" /> {[needBios && t(S.bios.note), S.note && t(S.note)].filter(Boolean).join(' ')}</p>

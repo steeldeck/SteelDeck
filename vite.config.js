@@ -54,12 +54,15 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   build: {
     assetsInlineLimit: 100000,
+    cssCodeSplit: false, // todo o CSS num só app.css (o artefacto do claude.ai junta-o à página; a página da PSP também o usa)
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
+      // duas páginas: a app (index.html) e a página da PSP (emu/psp.html, isolada para o motor PPSSPP ter threads)
+      input: { index: path.resolve(__dirname, 'index.html'), psp: path.resolve(__dirname, 'emu/psp.html') },
       // app.js e app.css com nome fixo (o artefacto do claude.ai aponta para eles);
-      // partes carregadas só quando precisas (hls.js) ficam em assets/
+      // partes carregadas só quando precisas (hls.js) e a página da PSP ficam em assets/
       output: {
-        entryFileNames: 'app.js', chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: (c) => (c.name === 'index' ? 'app.js' : 'assets/[name]-[hash].js'), chunkFileNames: 'assets/[name]-[hash].js',
         // CSS fica app.css; imagens e outros com nome tirado do conteúdo (antes eram app.webp, app2.webp… numerados pela
         // ordem em que o build os acabava, que muda de vez para vez e fazia o telemóvel ver sempre uma "versão nova")
         assetFileNames: (a) => (/\.css$/i.test((a.names && a.names[0]) || a.name || '') ? 'app[extname]' : 'assets/[name]-[hash][extname]'),

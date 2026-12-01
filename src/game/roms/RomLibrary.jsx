@@ -7,7 +7,7 @@ import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus,
 import { prepareCover, usableShot } from './images';
 import { t } from '@/i18n';
 import { useGameRemote } from '../useGameRemote';
-import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly } from '../gameRemote';
+import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly, openGamePanel } from '../gameRemote';
 import { getFavorites, subscribeFavorites, toggleFavorite } from './favorites';
 import RomPreview from './RomPreview';
 import { SYS_HUE, SHORT } from './romArt';
@@ -216,7 +216,7 @@ export default function RomLibrary({ onPlay }) {
   useEffect(() => { const go = () => { if (selRef.current) onPlay(selRef.current); }; window.addEventListener(ROM_PLAY_EVT, go); return () => window.removeEventListener(ROM_PLAY_EVT, go); }, [onPlay]);
   const preview = selRom ? (
     <li key="rom-preview" className="col-span-full">
-      <RomPreview key={selRom.id} rom={selRom} onPlay={onPlay} hasCover={coverIds.has(selRom.id)} coverRev={coverRev[selRom.id] || 0} onPickCover={() => pickCover(null, selRom)} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
+      <RomPreview key={selRom.id} rom={selRom} onPlay={onPlay} onControls={(sys) => openGamePanel('controlsPc', sys)} hasCover={coverIds.has(selRom.id)} coverRev={coverRev[selRom.id] || 0} onPickCover={() => pickCover(null, selRom)} onClose={clearSel} fav={favs.has(selRom.id)} onToggleFav={(e) => toggleFav(e, selRom)} bios={bios}
         onBios={(id) => { biosFor.current = id; biosRef.current?.click(); }} />
     </li>) : null;
 

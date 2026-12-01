@@ -8,7 +8,8 @@ import * as audio from '../game/eraWar/audio';
 import { mountSpace, createSpace } from '../game/lcd/space';
 import { mountSnake, createSnake } from '../game/lcd/snake';
 import { createScreen, demoInput, runLoop, loadBest, getSound, setSound } from '../game/lcd/engine';
-import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS } from '../game/gameRemote';
+import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS, onEditControls } from '../game/gameRemote';
+import ControlsConfig from '../game/roms/ControlsConfig';
 import { useGameRemote } from '../game/useGameRemote';
 import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } from '../game/pinball';
 import { MESA_URL } from '../game/pinball/table';
@@ -347,7 +348,9 @@ export default function MiniGameTab() {
     }
   };
   useEffect(() => onGameCommand((cmd) => cmdRef.current(cmd)), []);
-  const panelEl = remote.panel === 'resetRoms' ? <ResetRomsDialog onClose={closeGamePanel} /> : remote.panel ? <GamePanel kind={remote.panel} game={romPlaying ? 'rom' : game} onClose={closeGamePanel} /> : null;
+  const panelEl = remote.panel === 'resetRoms' ? <ResetRomsDialog onClose={closeGamePanel} />
+    : remote.panel === 'controlsPc' ? <ControlsConfig onClose={closeGamePanel} inRom={!!romPlaying} system={remote.panelArg || romPlaying?.system || null} onEditLayout={() => { closeGamePanel(); onEditControls(); }} />
+      : remote.panel ? <GamePanel kind={remote.panel} game={romPlaying ? 'rom' : game} onClose={closeGamePanel} /> : null;
 
   if (romPlaying) return <div className="pt-3"><RomGame rom={romPlaying} onExit={exitRom} />{panelEl}</div>;
 

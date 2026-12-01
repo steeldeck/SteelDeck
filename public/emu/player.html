@@ -91,6 +91,7 @@
       else if (m.type === 'pause') { const e = emu(); if (e) { if (m.on) e.pause && e.pause(); else e.play && e.play(); if (!e.pause && gm()) gm().toggleMainLoop(m.on ? 0 : 1); } }
       else if (m.type === 'resume') ctxs.forEach((c) => { if (c.state === 'suspended') c.resume().catch(() => {}); });
       else if (m.type === 'restart') { const g = gm(); if (g) g.restart(); }
+      else if (m.type === 'ff') { const g = gm(); if (g) g.toggleFastForward(m.on ? 1 : 0); }
       else if (m.type === 'volume') { const e = emu(); if (e && e.setVolume) e.setVolume(m.value); }
       else if (m.type === 'getSram') { const g = gm(); let data = null; try { data = g ? g.getSaveFile(true) : null; } catch (e) { data = null; } up({ type: 'sram', data: data ? data.slice() : null }); }
       else if (m.type === 'screenshot') { // imagem real do ecrã do jogo (PNG), para a pré-visualização da biblioteca

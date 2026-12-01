@@ -43,12 +43,12 @@ export const onEditControls = () => send('controls'); // ⚙ modo ajuste de cont
 export const onSaveState = () => send('save');        // 💾 gravar estado (ROMs)
 export const onLoadState = () => send('load');        // ⏏ carregar estado (ROMs)
 export const onImportGames = () => send('import');    // ⬆ abre o seletor de ficheiros (transferências/documentos)
-export const openGamePanel = (panel) => set({ panel });
+export const openGamePanel = (panel, arg = null) => set({ panel, panelArg: arg }); // arg: ex. o sistema do jogo em AJUSTAR CONTROLOS
 export const setRomSort = (id) => { try { localStorage.setItem('sd_rom_sort', id); } catch { /* sem armazenamento */ } set({ romSort: id }); };
 export const toggleRomSort = () => { const open = !state.sortPanel; set({ sortPanel: open }); if (open) send('sort'); }; // abre a biblioteca ROM, se preciso
 export const closeRomSort = () => set({ sortPanel: false });
 export const setFavOnly = (on) => set({ favOnly: !!on });
-export const closeGamePanel = () => set({ panel: null });
+export const closeGamePanel = () => set({ panel: null, panelArg: null });
 export const bumpSound = () => set({ tick: state.tick + 1 });
 
 export function onGameCommand(handler) {

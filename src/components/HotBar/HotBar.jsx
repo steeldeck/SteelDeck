@@ -1,6 +1,8 @@
 // Botão ≡ flutuante: só orquestra (aberto/fechado, aba ativa, sons) e delega o desenho ao HotBarMenu.
 // O conteúdo de cada aba vive em ./config/tabs/<aba>.config.js(x) — ver o guia em ./config/tabs/index.js.
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { getBindings, CONTROLS_CHANGED } from '@/game/roms/bindings';
+import { getGame } from '@/game/gameRemote';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X, Menu } from 'lucide-react';
@@ -67,6 +69,32 @@ export default function HotBar() {
   const config = getTabByPath(pathname);
   const api = useMemo(() => createHotbarApi({ setOpen, navigate, playSelect: playSelectSound }), [navigate, playSelectSound]);
   const onToggle = () => { playTabSound(); setOpen((o) => !o); };
+  // tecla "Abrir menu rápido" (dentro de um jogo vem como evento do ecrã da ROM)
+  useEffect(() => { const f = () => setOpen((o) => !o); window.addEventListener('steeldeck:open-menu', f); return () => window.removeEventListener('steeldeck:open-menu', f); }, []);
+  // atalhos da interface (ecrã AJUSTAR CONTROLOS › Interface e atalhos): só fora dos jogos e fora de campos de texto
+  const pathRef = useRef(pathname); pathRef.current = pathname;
+  const openRef = useRef(open); openRef.current = open; // com o menu aberto, as letras são os atalhos dos itens do menu
+  useEffect(() => {
+    let b = getBindings(); const reload = () => { b = getBindings(); };
+    const onKey = (ev) => {
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || document.documentElement.dataset.sdKeycapture === '1') return;
+      if (ev.target && (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || ev.target.isContentEditable)) return;
+      if (getGame().inMatch) return; // dentro de um jogo mandam as teclas do jogo
+      const is = (id) => (b.keys[id] || []).includes(ev.code);
+      if (is('menu')) { ev.preventDefault(); setOpen((o) => !o); return; }
+      if (openRef.current) return;
+      if (is('chat')) { ev.preventDefault(); setOpen(false); navigate('/ia'); return; }
+      if (is('map')) { ev.preventDefault(); setOpen(false); if (pathRef.current === '/mapa') navigate(-1); else navigate('/mapa'); return; }
+      if (is('back') && ev.code !== 'Escape') { // ESC já fecha painéis por si; outra tecla imita-a
+        ev.preventDefault(); setOpen(false);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+        return;
+      }
+      if (is('confirm') && ev.code !== 'Enter' && ev.code !== 'Space') { const el = document.activeElement; if (el && el !== document.body && typeof el.click === 'function') { ev.preventDefault(); el.click(); } }
+    };
+    window.addEventListener('keydown', onKey); window.addEventListener(CONTROLS_CHANGED, reload);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(CONTROLS_CHANGED, reload); };
+  }, [navigate]);
 
   return (
     <>

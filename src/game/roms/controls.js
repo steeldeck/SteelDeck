@@ -4,23 +4,17 @@
 // esconder/mostrar botões, remapear teclas e botões do comando (Gamepad API), repor e exportar/importar JSON.
 // Tudo é guardado em localStorage.
 import { t as tr } from '@/i18n';
+import { CONTROLS_KEY as KEY, CONTROLS_CHANGED, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_MODES, CONTEXT_OF, keyLabel } from './bindings';
 
-const KEY = 'sd_emu_controls_v1';
 // botões de jogo (ligados ao núcleo) e botões de sistema (ligados à app)
 export const PAD_BTNS = ['A', 'B', 'X', 'Y', 'L', 'R', 'L2', 'R2', 'START', 'SELECT'];
 const SYS_BTNS = ['exit', 'pause', 'sound', 'save', 'load', 'kbd', 'cfg', 'fs'];
 const LABEL = { exit: 'SAIR', pause: 'PAUSA', sound: 'SOM', save: 'GRAVAR', load: 'CARREGAR', kbd: '⌨', cfg: '⚙', fs: '⛶', stick: '◉' };
-const DEFAULT_KEYS = {
-  up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
-  A: ['Space'], B: ['KeyX'], X: ['KeyC'], Y: ['KeyV'], L: ['KeyQ'], R: ['KeyE'], L2: ['KeyZ'], R2: ['KeyG'],
-  START: ['Enter'], SELECT: ['ShiftRight'], pause: ['KeyP'], exit: ['Escape'], sound: ['KeyM'], save: ['KeyK'], load: ['KeyL'], fs: ['KeyF'],
-};
-// Gamepad API (mapeamento "standard"): índice do botão físico -> ação
-const DEFAULT_PAD = { A: 0, B: 1, X: 2, Y: 3, L: 4, R: 5, L2: 6, R2: 7, SELECT: 8, START: 9, up: 12, down: 13, left: 14, right: 15 };
+// teclas e botões do comando por omissão: bindings.js (partilhados com o ecrã AJUSTAR CONTROLOS)
 
 // disposições: retângulo do ecrã e posição (centro, em % da área de jogo) de cada controlo
 const PRESETS = {
-  classic: { screen: [3, 3, 94, 69], pos: { stick: [14, 86], exit: [50, 79], pause: [50, 86], sound: [50, 93], save: [38, 79], load: [62, 79], kbd: [38, 86], cfg: [62, 86], fs: [62, 93],
+  classic: { screen: [3, 3, 94, 69], pos: { stick: [14, 86], exit: [50, 79], pause: [50, 86], sound: [50, 93], save: [38, 79], load: [62, 79], kbd: [38, 86], cfg: [62, 86], fs: [76, 95],
     A: [91, 85], B: [85, 91], X: [85, 79], Y: [79, 85], L: [29, 80], R: [71, 80], L2: [29, 88], R2: [71, 88], START: [63, 93], SELECT: [37, 93] }, opacity: 1 },
   portrait: { screen: [0, 3, 100, 40], pos: { stick: [24, 74], exit: [30, 50], pause: [50, 50], sound: [70, 50], save: [30, 56], load: [50, 56], kbd: [70, 56], cfg: [42, 94], fs: [58, 94],
     A: [86, 70], B: [70, 78], X: [70, 62], Y: [54, 70], L: [12, 60], R: [88, 58], L2: [12, 88], R2: [88, 88], START: [60, 87], SELECT: [40, 87] }, opacity: 1 },
@@ -28,7 +22,7 @@ const PRESETS = {
     A: [92, 70], B: [84, 82], X: [84, 58], Y: [76, 70], L: [8, 34], R: [92, 34], L2: [8, 46], R2: [92, 46], START: [56, 92], SELECT: [44, 92] }, opacity: 0.45 },
 };
 const LAYOUTS = [['auto', 'Auto'], ['classic', 'Clássico'], ['portrait', 'Vertical'], ['arcade', 'Arcade']];
-const codeLabel = (c) => (c || '—').replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '').replace('Space', 'ESPAÇO').replace('Escape', 'ESC').replace('ShiftRight', 'SHIFT DIR').replace('ShiftLeft', 'SHIFT').replace('Enter', 'ENTER');
+const codeLabel = (c) => (c ? keyLabel(c) : '—');
 
 function loadCfg() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
 const blank = () => ({ layout: 'auto', scale: 1, opacity: 1, snap: true, locked: false, pos: {}, btn: {}, keys: {}, pad: {}, shown: {}, hidden: {} });
@@ -36,17 +30,20 @@ const blank = () => ({ layout: 'auto', scale: 1, opacity: 1, snap: true, locked:
 export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   let cfg = { ...blank(), ...loadCfg() };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { /* sem armazenamento */ } };
-  const keys = () => ({ ...DEFAULT_KEYS, ...cfg.keys });
-  const padMap = () => ({ ...DEFAULT_PAD, ...cfg.pad });
+  // teclas efetivas deste sistema: GERAL + as que este sistema muda (ecrã AJUSTAR CONTROLOS › perfil do sistema)
+  const own = () => (cfg.sys && cfg.sys[system.id]) || {};
+  const keys = () => ({ ...DEFAULT_KEYS, ...cfg.keys, ...(own().keys || {}) });
+  const modes = () => ({ ...DEFAULT_MODES, ...(cfg.modes || {}) });
+  const padMap = () => ({ ...DEFAULT_PAD, ...cfg.pad, ...(own().pad || {}) });
   let editing = false; let selected = null; let listening = null; // listening = { kind: 'key'|'pad', id }
 
   const layer = document.createElement('div'); layer.className = 'emc-layer'; root.appendChild(layer);
   const legend = document.createElement('p'); legend.className = 'emc-legend'; root.appendChild(legend);
   const presetName = () => (cfg.layout !== 'auto' ? cfg.layout : root.clientHeight > root.clientWidth * 1.05 ? 'portrait' : 'classic');
   const visible = (id) => {
-    // por omissão só SAIR / PAUSA / SOM (o resto está no menu ≡ e pode ser mostrado no editor)
+    // por omissão só SAIR / PAUSA / SOM (o resto está no menu ≡ e pode ser mostrado no editor); system.sysButtons muda isto
     if (id === 'stick' || SYS_BTNS.includes(id)) {
-      const def = id === 'stick' || ['exit', 'pause', 'sound'].includes(id) || (id === 'kbd' && system.keyboard);
+      const def = id === 'stick' || (system.sysButtons || ['exit', 'pause', 'sound']).includes(id) || (id === 'kbd' && system.keyboard);
       return (def || (cfg.shown[system.id] || []).includes(id)) && !(cfg.hidden[system.id] || []).includes(id);
     }
     const def = system.buttons.includes(id);
@@ -86,7 +83,9 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   }
   function renderLegend() {
     const k = keys(); const c = (id) => codeLabel(k[id]?.[0]);
-    legend.textContent = `PC: ${c('up')}${c('left')}${c('down')}${c('right')}/${tr('setas movem')} · ${c('A')} A · ${c('B')} B · ${c('X')} X · ${c('Y')} Y · ${c('START')} start · ${c('pause')} ${tr('pausa')} · ${c('exit')} ${tr('sai')} · ${c('sound')} ${tr('som')}`;
+    // só os botões que este sistema tem, com o nome da consola (ex.: Mega Drive "J C" para o botão C)
+    const btns = ['A', 'B', 'X', 'Y', 'L', 'R'].filter((b) => usesBtn(b)).map((b) => `${c(b)} ${system.names?.[b] || b}`).join(' · ');
+    legend.textContent = `PC: ${c('up')}${c('left')}${c('down')}${c('right')}/${tr('setas movem')} · ${btns} · ${c('START')} start · ${c('pause')} ${tr('pausa')} · ${c('exit')} ${tr('sai')} · ${c('sound')} ${tr('som')}`;
   }
 
   // ---------- jogar: toques ----------
@@ -204,22 +203,58 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   }
 
   // ---------- teclado físico ----------
-  const codeTo = () => { const m = {}; Object.entries(keys()).forEach(([id, cs]) => (cs || []).forEach((c) => { m[c] = id; })); return m; };
+  // só as ações do jogo (as da interface, como Confirmar/Voltar, ficam para fora dos jogos)
+  // só as ações do jogo e só os botões que este sistema usa (as teclas de botões que ele não tem não roubam teclas aos outros)
+  const usesBtn = (id) => !PAD_BTNS.includes(id) || system.buttons.includes(id) || (cfg.shown[system.id] || []).includes(id);
+  const codeTo = () => { const m = {}; Object.entries(keys()).forEach(([id, cs]) => { if (CONTEXT_OF[id] === 'app' || !usesBtn(id)) return; (cs || []).forEach((c) => { if (c) m[c] = id; }); }); return m; };
   let cmap = codeTo();
+  const capturing = () => document.documentElement.dataset.sdKeycapture === '1'; // ecrã AJUSTAR CONTROLOS aberto
+  // turbo: carrega no A muito depressa enquanto está ativo (a segurar ou alternado)
+  let turboOn = false; let turboT = 0; let turboPhase = false;
+  const setTurbo = (on) => {
+    if (on === turboOn) return; turboOn = on; clearInterval(turboT);
+    if (on) turboT = setInterval(() => { turboPhase = !turboPhase; onPad('A', turboPhase); }, 45);
+    else if (turboPhase) { turboPhase = false; onPad('A', false); }
+  };
+  let ffOn = false;
+  const setFf = (on) => { if (on === ffOn) return; ffOn = on; onSys('ff', on); };
+  // ações especiais de tecla (sem botão no ecrã); devolve true se tratou
+  const special = (id, down) => {
+    if (id === 'turbo') { if (modes().turbo === 'toggle') { if (down) setTurbo(!turboOn); } else setTurbo(down); return true; }
+    if (id === 'ff') { if (modes().ff === 'toggle') { if (down) setFf(!ffOn); } else setFf(down); return true; }
+    if (id === 'restart' || id === 'menu') { if (down) onSys(id); return true; }
+    return false;
+  };
   const onKeyDown = (ev) => {
+    if (capturing()) return;
     if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
     if (listening?.kind === 'key') {
       ev.preventDefault(); const id = listening.id;
-      cfg.keys = { ...cfg.keys, [id]: [ev.code, ...((DEFAULT_KEYS[id] || []).slice(1))] }; listening = null; save(); cmap = codeTo(); place(); return;
+      const o = own(); cfg.sys = { ...(cfg.sys || {}), [system.id]: { ...o, keys: { ...(o.keys || {}), [id]: [ev.code, ...((keys()[id] || []).slice(1))] } } };
+      listening = null; save(); cmap = codeTo(); place(); return;
     }
     if (editing) return;
     const id = cmap[ev.code]; if (!id) return;
     ev.preventDefault(); // setas/espaço não fazem scroll da página
     if (ev.repeat) return;
+    if (special(id, true)) return;
     if (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id)) fire(id, true); else onSys(id);
   };
-  const onKeyUp = (ev) => { const id = cmap[ev.code]; if (id && (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id))) { ev.preventDefault(); fire(id, false); } };
+  const onKeyUp = (ev) => {
+    if (capturing()) return;
+    const id = cmap[ev.code]; if (!id) return;
+    if (id === 'turbo' || id === 'ff') { special(id, false); return; }
+    if (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id)) { ev.preventDefault(); fire(id, false); }
+  };
   window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp);
+  // botões do meio e laterais do rato também podem ter ações (o esquerdo e o direito servem para clicar)
+  const mouseCode = (ev) => (ev.button === 1 || ev.button === 3 || ev.button === 4 ? `Mouse${ev.button}` : null);
+  const onMouseDown = (ev) => { const c = mouseCode(ev); if (!c || capturing() || editing) return; const id = cmap[c]; if (!id) return; ev.preventDefault(); if (special(id, true)) return; if (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id)) fire(id, true); else onSys(id); };
+  const onMouseUp = (ev) => { const c = mouseCode(ev); if (!c || capturing()) return; const id = cmap[c]; if (!id) return; if (id === 'turbo' || id === 'ff') special(id, false); else if (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id)) fire(id, false); };
+  window.addEventListener('mousedown', onMouseDown); window.addEventListener('mouseup', onMouseUp);
+  // o ecrã AJUSTAR CONTROLOS guardou teclas novas: passam a valer já, sem sair do jogo
+  const onChanged = () => { const c = loadCfg(); cfg = { ...cfg, keys: c.keys || {}, pad: c.pad || {}, modes: c.modes || {}, sys: c.sys || {} }; cmap = codeTo(); place(); };
+  window.addEventListener(CONTROLS_CHANGED, onChanged);
   const extraWins = []; // janelas do emulador (iframe): as teclas premidas lá dentro também contam
 
   // ---------- comando físico (Gamepad API) ----------
@@ -229,10 +264,10 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     const gp = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!gp) return;
     if (listening?.kind === 'pad') {
       const i = gp.buttons.findIndex((b) => b.pressed);
-      if (i >= 0) { cfg.pad = { ...cfg.pad, [listening.id]: i }; listening = null; save(); place(); }
+      if (i >= 0) { const o = own(); cfg.sys = { ...(cfg.sys || {}), [system.id]: { ...o, pad: { ...(o.pad || {}), [listening.id]: i } } }; listening = null; save(); place(); }
       return;
     }
-    if (editing) return;
+    if (editing || capturing()) return;
     const pm = padMap();
     Object.entries(pm).forEach(([id, i]) => { const on = !!gp.buttons[i]?.pressed; if (padPrev[id] !== on) { padPrev[id] = on; fire(id, on); } });
     const [ax = 0, ay = 0] = gp.axes; const dead = Math.hypot(ax, ay) > 0.2;
@@ -261,6 +296,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     attachWindow(w) { try { w.addEventListener('keydown', onKeyDown); w.addEventListener('keyup', onKeyUp); extraWins.push(w); } catch { /* outra origem */ } },
     releaseAll() { [...pressed].forEach((id) => fire(id, false)); },
     legendText: () => legend.textContent,
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); extraWins.forEach((w) => { try { w.removeEventListener('keydown', onKeyDown); w.removeEventListener('keyup', onKeyUp); } catch { /* fechada */ } }); },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); clearInterval(turboT); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('mousedown', onMouseDown); window.removeEventListener('mouseup', onMouseUp); window.removeEventListener(CONTROLS_CHANGED, onChanged); extraWins.forEach((w) => { try { w.removeEventListener('keydown', onKeyDown); w.removeEventListener('keyup', onKeyUp); } catch { /* fechada */ } }); },
   };
 }

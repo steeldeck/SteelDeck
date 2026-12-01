@@ -92,6 +92,8 @@ export class EmulatorBridge {
     if (this.mode === 'html') this.frame?.contentWindow?.postMessage({ type: 'steeldeck-cmd', cmd: m ? 'mute' : 'unmute' }, '*');
     else this._post({ type: 'volume', value: m ? 0 : this.volume });
   }
+  /** avanço rápido (só nos jogos do emulador) */
+  fastForward(on) { if (this.mode === 'emu') this._post({ type: 'ff', on: !!on }); }
   get canSaveStates() { return this.mode === 'emu'; }
   saveState() { return new Promise((res) => { this.waiters.set('state', res); this._post({ type: 'saveState' }); setTimeout(() => { if (this.waiters.has('state')) { this.waiters.delete('state'); res(null); } }, 3000); }); }
   /** gravação do cartucho (SRAM) atual, ou null */

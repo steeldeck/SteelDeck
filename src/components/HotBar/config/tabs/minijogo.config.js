@@ -33,7 +33,8 @@ export default {
       isActive: (g) => g.sound[1], badge: (g) => t(g.sound[0]), run: (_g, api) => { onToggleSound(); api.later(bumpSound, 120); } },
     { id: 'fullscreen', label: 'Ecrã inteiro', icon: Maximize, toggle: true, shortcut: 'f', isActive: (g) => g.fullscreen,
       badge: (g) => (g.fullscreen ? 'ON' : 'OFF'), run: () => onFullscreen() },
-    { id: 'controls', label: 'Ajustar controlos', icon: SlidersHorizontal, disabledWhen: (g) => !g.rom, badge: (g) => (g.rom ? t('EDITAR') : t('SÓ ROMS')), run: () => onEditControls() },
+    // ecrã de configuração de teclas/rato/comando para PC (dentro de uma ROM também dá para mudar a posição dos botões no ecrã)
+    { id: 'controls', label: 'Ajustar controlos', icon: SlidersHorizontal, badge: () => 'PC', run: () => openGamePanel('controlsPc') },
     { id: 'savestate', label: 'Gravar estado', icon: Save, disabledWhen: (g) => !g.rom, run: () => onSaveState() },
     { id: 'loadstate', label: 'Carregar estado', icon: FolderDown, disabledWhen: (g) => !g.rom, run: () => onLoadState() },
     { id: 'import', label: 'Importar jogos', icon: Upload, badge: () => 'ROM', run: () => onImportGames() },
