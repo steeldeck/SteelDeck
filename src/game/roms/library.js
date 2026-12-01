@@ -113,7 +113,7 @@ const HINTS = [
   [/(^|[^a-z])(zx|spectrum)([^a-z]|$)/i, 'zx'], [/(^|[^a-z])(psx|ps1|psone|playstation)([^a-z]|$)/i, 'psx'], [/(^|[^a-z])(psp)([^a-z]|$)/i, 'psp'],
 ];
 // a pasta mais funda decide (o nome do pack, como "[NES-SNES-NEOGEO…]", não conta)
-const hintOf = (path) => {
+export const hintOf = (path) => {
   for (const seg of path.split('/').slice(0, -1).reverse()) {
     const ids = new Set(HINTS.filter(([re]) => re.test(seg)).map(([, id]) => id));
     if (ids.size === 1) return [...ids][0]; // uma pasta com vários sistemas no nome não decide

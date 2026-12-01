@@ -7,6 +7,7 @@ import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad
 import { onGameCommand, reportGame } from '../gameRemote';
 import { usableShot } from './images';
 import { t as tr } from '@/i18n';
+import { IS_ARTIFACT } from '@/api/base44Client';
 import './roms.css';
 
 export function mountRomPlayer(root, { rom, onExit = () => {} }) {
@@ -70,7 +71,12 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   const bridge = new EmulatorBridge(host, {
     onStatus: (m) => {
       if (m.type === 'progress') stTxt.textContent = m.text;
-      else if (m.type === 'error') { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${m.text}`; }
+      else if (m.type === 'error') {
+        status.classList.add('err'); stTxt.style.whiteSpace = 'pre-line';
+        // dentro do claude.ai (artefacto) o motor de emulação não pode ser descarregado: no site funciona
+        const where = IS_ARTIFACT && /download|network|cdn/i.test(m.text) ? `\n${tr('Dentro do claude.ai o motor de emulação não pode ser descarregado. Abre o jogo no site da app (steeldeck.github.io/SteelDeck).')}` : '';
+        stTxt.textContent = `${tr('Erro')}: ${m.text}${where}`;
+      }
       else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); [10, 25, 40, 60].forEach((sec) => shotT.push(setTimeout(grabShot, sec * 1000))); }
       else if (m.type === 'sramLoaded') toast(tr('Gravação do jogo carregada'));
       else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));

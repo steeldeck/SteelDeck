@@ -1,7 +1,7 @@
 // Biblioteca de ROMs: ESTANTE (cartões para jogar, como a estante do Manual) e FICHEIROS (lista para gerir, como a Base
 // de Conhecimento). Importa ficheiros, pastas e packs .zip (lidos por partes), filtra por sistema e guarda BIOS por sistema.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark, ImagePlus, ImageUp } from 'lucide-react';
+import { Upload, FolderOpen, Search, Play, Trash2, Cpu, AlertTriangle, HardDrive, FileArchive, LayoutGrid, List, ArrowDownUp, Check, X, Bookmark, ImagePlus, ImageUp, SearchCheck } from 'lucide-react';
 import { SYSTEMS, SYSTEM } from './systems';
 import { listRoms, importFiles, removeRom, onLibraryChange, setBios, biosStatus, getRomShot, listCoverIds, getRomCover, setRomCover } from './library';
 import { prepareCover, usableShot } from './images';
@@ -10,6 +10,8 @@ import { useGameRemote } from '../useGameRemote';
 import { ROM_SORTS, setRomSort, closeRomSort, setFavOnly, openGamePanel } from '../gameRemote';
 import { getFavorites, subscribeFavorites, toggleFavorite } from './favorites';
 import RomPreview from './RomPreview';
+import ZipReport from './ZipReport';
+import { analyzeZips } from './zipReport';
 import { SYS_HUE, SHORT } from './romArt';
 import './roms.css';
 
@@ -163,6 +165,17 @@ export default function RomLibrary({ onPlay }) {
     return () => mq.removeEventListener?.('change', on);
   }, []);
   const fileRef = useRef(null); const dirRef = useRef(null); const biosRef = useRef(null); const biosFor = useRef(null);
+  // analisar uma pasta de .zip sem importar nada (relatório)
+  const anaRef = useRef(null); const [report, setReport] = useState(null);
+  const analyze = async (files) => {
+    if (!files?.length) return;
+    setMsg(''); setBusy({ done: 0, total: files.length, name: '' });
+    try {
+      const rows = await analyzeZips(files, { biosNeogeo: bios.has('neogeo'), onProgress: (i, n, name) => setBusy({ done: i, total: Math.max(1, n), name: `${t('A analisar')} ${name}` }) });
+      if (!rows.length) setMsg(t('Não há ficheiros .zip nessa pasta.')); else setReport(rows);
+    } catch (e) { setMsg(`${t('Erro')}: ${e.message || e}`); }
+    setBusy(null);
+  };
 
   const reload = () => { listRoms().then(setRoms).catch(() => setMsg(t('Não foi possível abrir a biblioteca neste browser.'))); biosStatus().then(setBiosSet).catch(() => {}); listCoverIds().then(setCoverIds); };
   useEffect(() => { reload(); return onLibraryChange(reload); }, []);
@@ -250,6 +263,7 @@ export default function RomLibrary({ onPlay }) {
       <input ref={dirRef} type="file" multiple webkitdirectory="" directory="" className="sr-only" onChange={(e) => { doImport(e.target.files, sys || undefined); e.target.value = ''; }} />
       {/* galeria do aparelho: no telemóvel abre o seletor de fotos; só imagens */}
       <input ref={coverRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onCoverFile} />
+      <input ref={anaRef} type="file" multiple webkitdirectory="" directory="" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = [...e.target.files]; e.target.value = ''; analyze(f); }} />
       <input ref={biosRef} type="file" className="sr-only" onChange={async (e) => { const f = e.target.files[0]; if (f && biosFor.current) { await setBios(biosFor.current, f); setMsg(t('BIOS de {s} guardada.', { s: SYSTEM[biosFor.current].label })); } e.target.value = ''; }} />
 
       {/* cabeçalho como a Base de Conhecimento */}
@@ -262,6 +276,10 @@ export default function RomLibrary({ onPlay }) {
         <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center justify-center gap-2 py-2.5 rounded-sm text-[11px] uppercase tracking-wider font-bold rd-card" style={btn}><Upload size={14} /> {t('Ficheiros')}</button>
         <button type="button" onClick={() => dirRef.current?.click()} className="flex items-center justify-center gap-2 py-2.5 rounded-sm text-[11px] uppercase tracking-wider font-bold rd-card" style={btn}><FolderOpen size={14} /> {t('Pasta')}</button>
       </div>
+      <button type="button" onClick={() => anaRef.current?.click()} className="w-full flex items-center justify-center gap-2 py-2 mb-3 rounded-sm text-[10px] uppercase tracking-wider rd-card" style={btn}
+        title={t('Lê cada .zip da pasta, confere se está íntegro e mostra um relatório. Não importa nem altera nada.')}>
+        <SearchCheck size={13} /> {t('Analisar pasta de .zip (sem importar)')}
+      </button>
       {busy && (
         <div className="mb-3">
           <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgb(var(--c) / 0.15)' }}><div className="h-full" style={{ width: `${(busy.done / Math.max(1, busy.total)) * 100}%`, background: 'rgb(var(--c))' }} /></div>
@@ -352,6 +370,7 @@ export default function RomLibrary({ onPlay }) {
       )}
       {list.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="w-full p-2 mb-4 rounded-sm text-[10px] uppercase tracking-wider" style={btn}>{t('Mostrar mais ({n} restantes)', { n: list.length - shown })}</button>}
 
+      {report && <ZipReport rows={report} onClose={() => setReport(null)} onPlay={onPlay} />}
       {favToast && (
         <div role="status" aria-live="polite" className="rom-fav-toast" style={favToast.icon === 'err' ? { color: '#ff6a4a', borderColor: '#ff6a4a99', textTransform: 'none', letterSpacing: '.02em', maxWidth: '92vw' } : undefined}>
           {favToast.icon === 'fav' ? <Bookmark size={12} fill={favToast.on ? 'currentColor' : 'none'} /> : favToast.icon === 'cover' ? <ImageUp size={12} /> : <AlertTriangle size={12} />} {favToast.text}

@@ -16,6 +16,7 @@ import { EmulatorBridge } from './bridge';
 import { getRomFile, getBios, getRomShot, setRomShot, getRomCover } from './library';
 import { usableShot } from './images';
 import { t } from '@/i18n';
+import { IS_ARTIFACT } from '@/api/base44Client';
 
 // sistemas leves: a demo real arranca sozinha ao escolher (ROM até 8 MB)
 const LIGHT = new Set(['nes', 'snes', 'gb', 'gba', 'gg', 'sms', 'md', 'pce', 'atari2600', 'a7800', 'lynx', 'ngp', 'ws', 'vb', 's32x', 'zx']);
@@ -109,7 +110,7 @@ function RomLive({ rom, onState }) {
               if (!dead && !saved && (await usableShot(d))) { saved = true; setRomShot(rom.id, new Blob([d], { type: 'image/png' })).catch(() => {}); }
             }, sec * 1000)));
           })();
-        } else if (m.type === 'error') onState('fail', m.text);
+        } else if (m.type === 'error') onState('fail', IS_ARTIFACT && /download|network|cdn/i.test(m.text) ? t('no claude.ai o motor não pode ser descarregado; no site funciona') : m.text);
         else if (m.type === 'romset') onState('fail', m.unknown ? t('jogo de arcada desconhecido (nome do .zip)') : t('romset de arcada incompatível ({k} ficheiros em falta)', { k: (m.missing || []).length }));
       },
     });
