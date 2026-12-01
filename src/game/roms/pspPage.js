@@ -24,6 +24,25 @@ function message(text, err) {
   if (err) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `← ${tr('Biblioteca')}`; b.onclick = goBack; d.appendChild(b); }
   root.appendChild(d);
 }
+ // velocidade do PPSSPP (opções do núcleo, nomes e valores confirmados no código do PPSSPP para libretro).
+// No browser não há JIT (o processador da PSP é interpretado), por isso os jogos pesados precisam de aliviar o trabalho.
+const SPEED_KEY = 'sd_psp_speed';
+const SPEEDS = ['quality', 'balanced', 'fast'];
+const SPEED_LABEL = { quality: 'QUALIDADE', balanced: 'EQUILIBRADO', fast: 'RÁPIDO' };
+const BASE_OPTS = { ppsspp_cpu_core: 'IR JIT', ppsspp_fast_memory: 'enabled', ppsspp_io_timing_method: 'Fast', ppsspp_internal_resolution: '480x272', ppsspp_inflight_frames: 'Up to 2' };
+const SPEED_OPTS = {
+  // como o motor vem de origem
+  quality: { ppsspp_auto_frameskip: 'disabled', ppsspp_frameskip: 'disabled', ppsspp_skip_buffer_effects: 'disabled', ppsspp_skip_gpu_readbacks: 'disabled', ppsspp_lower_resolution_for_effects: 'disabled', ppsspp_texture_filtering: 'Auto',
+    ppsspp_texture_anisotropic_filtering: '16x', ppsspp_spline_quality: 'High', ppsspp_lazy_texture_caching: 'disabled' },
+  // salta imagens só quando se atrasa, não lê dados de volta da placa gráfica, efeitos em resolução mais baixa,
+  // sem filtragem anisotrópica (vinha a 16x), curvas em qualidade média e cache de texturas "preguiçosa"
+  balanced: { ppsspp_auto_frameskip: 'enabled', ppsspp_frameskip: 'disabled', ppsspp_skip_buffer_effects: 'disabled', ppsspp_skip_gpu_readbacks: 'enabled', ppsspp_lower_resolution_for_effects: 'Balanced', ppsspp_texture_filtering: 'Auto',
+    ppsspp_texture_anisotropic_filtering: 'disabled', ppsspp_spline_quality: 'Medium', ppsspp_lazy_texture_caching: 'enabled' },
+  // desenha 1 imagem em cada 2 e salta os efeitos de ecrã mais pesados (alguns efeitos podem desaparecer)
+  fast: { ppsspp_auto_frameskip: 'enabled', ppsspp_frameskip: '1', ppsspp_skip_buffer_effects: 'enabled', ppsspp_skip_gpu_readbacks: 'enabled', ppsspp_lower_resolution_for_effects: 'Aggressive', ppsspp_texture_filtering: 'Nearest',
+    ppsspp_texture_anisotropic_filtering: 'disabled', ppsspp_spline_quality: 'Low', ppsspp_lazy_texture_caching: 'enabled' },
+};
+const getSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS.includes(v) ? v : 'balanced'; } catch { return 'balanced'; } };
 const NO_THREADS = 'Este browser não deixa correr o motor da PSP.\nPrecisa de "threads" (SharedArrayBuffer): usa o Chrome, Edge ou Firefox atualizados, com a app aberta pelo endereço normal (não dentro de outra página).';
 
 // ---------- 1) isolamento: sem ele não há threads ----------
@@ -56,6 +75,7 @@ async function start() {
     <div class="emp-status"><b></b><span></span></div>
   </div>
   <div class="emp-toast" hidden></div>
+  <button type="button" class="psp-speed" title=""></button>
 </div>`;
   const el = root.querySelector('.emp'); const status = el.querySelector('.emp-status');
   status.querySelector('b').textContent = rom.name; const stTxt = status.querySelector('span'); stTxt.textContent = tr('A descarregar o núcleo {c}…', { c: 'PPSSPP' });
@@ -63,6 +83,22 @@ async function start() {
   const toast = (m) => { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };
 
   let started = false; let paused = false; let muted = false; let t0 = 0; let left = false;
+  // ---------- velocidade ----------
+  let speed = getSpeed();
+  const speedBtn = el.querySelector('.psp-speed');
+  const applySpeed = (show) => {
+    speedBtn.textContent = `⚡ ${tr(SPEED_LABEL[speed])}`;
+    speedBtn.title = tr('Velocidade do motor da PSP (toca para mudar)');
+    const g = window.EJS_emulator?.gameManager; if (!g) return;
+    Object.entries({ ...BASE_OPTS, ...SPEED_OPTS[speed] }).forEach(([k, v]) => { try { g.setVariable(k, v); } catch { /* opção que este núcleo não tem */ } });
+    if (show) toast(`${tr('Velocidade')}: ${tr(SPEED_LABEL[speed])}`);
+  };
+  speedBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    try { localStorage.setItem(SPEED_KEY, speed); } catch { /* sem armazenamento */ }
+    applySpeed(true);
+  });
+  applySpeed(false);
   const emu = () => window.EJS_emulator; const gm = () => emu()?.gameManager;
   const MAP = { ...S.map, up: 4, down: 5, left: 6, right: 7 };
   const press = (i, v) => { try { gm()?.simulateInput(0, i, v); } catch { /* ainda a arrancar */ } };
@@ -130,7 +166,8 @@ async function start() {
     EJS_color: '#f5b82e', EJS_backgroundColor: '#000000',
     EJS_defaultControls: { 0: {}, 1: {}, 2: {}, 3: {} }, // teclado e comando são da app (com remapeamento)
     // rapidez: salta imagens quando a emulação se atrasa (o som deixa de cortar), memória rápida, leitura do disco rápida
-    EJS_defaultOptions: { 'virtual-gamepad': 'disabled', ppsspp_auto_frameskip: 'enabled', ppsspp_fast_memory: 'enabled', ppsspp_io_timing_method: 'Fast' },
+    EJS_defaultOptions: { 'virtual-gamepad': 'disabled', ...BASE_OPTS, ...SPEED_OPTS[speed] },
+    EJS_disableLocalStorage: true, // as definições guardadas pelo EmulatorJS de sessões antigas não passam por cima destas
     EJS_Buttons: { playPause: false, restart: false, mute: false, settings: false, fullscreen: false, saveState: false, loadState: false, screenRecord: false, gamepad: false,
       cheat: false, volume: false, saveSavFiles: false, loadSavFiles: false, quickSave: false, quickLoad: false, screenshot: false, cacheManager: false, exitEmulation: false,
       netplay: false, diskButton: false, contextMenu: false },
@@ -140,6 +177,7 @@ async function start() {
     },
     EJS_onGameStart: () => {
       started = true; t0 = Date.now(); status.hidden = true; clearInterval(poll);
+      applySpeed(false); // garante as opções de velocidade no núcleo já a correr
       touchRom(rom.id, (r) => ({ plays: (r.plays || 0) + 1, last: Date.now() })).catch(() => {});
       [12, 30, 50].forEach((s) => setTimeout(grabShot, s * 1000));
     },

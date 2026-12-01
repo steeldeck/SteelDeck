@@ -14,6 +14,10 @@
   #psp-game { width: 100%; height: 100%; }
   /* a interface própria do EmulatorJS fica escondida: comandos, menu e estados são os da app */
   .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_context_menu { display: none !important; }
+  /* botão de velocidade do motor, no canto do ecrã do jogo */
+  .psp-speed { position: absolute; z-index: 6; top: 10px; right: 10px; padding: 4px 9px; font: 700 10px/1.4 'Courier New', ui-monospace, monospace; letter-spacing: .12em;
+    color: rgb(var(--c, 245 184 46)); background: rgb(0 0 0 / .7); border: 1px solid rgb(var(--c, 245 184 46) / .6); border-radius: 999px; cursor: pointer; opacity: .85; }
+  .psp-speed:hover { opacity: 1; }
   .psp-msg { height: 100%; box-sizing: border-box; border: 1px solid rgb(var(--c, 245 184 46) / .35); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px;
     text-align: center; font: 13px/1.6 'Courier New', ui-monospace, monospace; letter-spacing: .04em; white-space: pre-line;
     color: rgb(var(--c, 245 184 46)); background: radial-gradient(circle, rgb(var(--c, 245 184 46) / .08), #000 70%); }
