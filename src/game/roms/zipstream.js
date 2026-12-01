@@ -9,7 +9,7 @@ const read = async (file, start, len) => new Uint8Array(await file.slice(start, 
 const utf8 = new TextDecoder('utf-8'); let cp437 = null;
 try { cp437 = new TextDecoder('ibm437'); } catch { cp437 = null; }
 
-/** Lista as entradas do zip: [{ name, method, csize, usize, off }] (pastas não incluídas). Lança erro se não for um zip válido. */
+/** Lista as entradas do zip: [{ name, method, csize, usize, off, crc }] (pastas não incluídas). Lança erro se não for um zip válido. */
 export async function zipEntries(file) {
   const tailLen = Math.min(file.size, 65557 + 20);
   const tail = await read(file, file.size - tailLen, tailLen);
@@ -44,7 +44,7 @@ export async function zipEntries(file) {
       }
       x += 4 + sz;
     }
-    if (!name.endsWith('/')) out.push({ name, method, csize, usize, off });
+    if (!name.endsWith('/')) out.push({ name, method, csize, usize, off, crc: u32(cd, p + 16) });
     p += 46 + nl + xl + cl;
   }
   return out;

@@ -6,6 +6,7 @@ import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 import { removeFavorites, clearFavorites } from './favorites';
 import { pbpSystem, isPspIsoHeader, PSP_ISO_HEAD } from './psp';
 import { Inflate } from 'fflate';
+import { checkRom, entryCorrupt } from './romCheck';
 
 const DB = 'steeldeck_roms';
 const VER = 3; // 2: armazém 'shots' (imagem real de cada jogo) · 3: armazém 'covers' (capa escolhida pelo utilizador)
@@ -169,7 +170,7 @@ async function saveRom(system, name, blob, res) {
  * devolve { system, all } ou null para saltar. onProgress({ done, total, name }) dá o progresso.
  */
 export async function importFiles(fileList, { chooseSystem, onProgress, forceSystem } = {}) {
-  const res = { added: 0, dup: 0, skipped: [], bios: 0, packs: 0, archives: 0, full: false };
+  const res = { added: 0, dup: 0, skipped: [], corrupt: [], bios: 0, packs: 0, archives: 0, full: false };
   const remembered = {};
   // 1) fila de trabalho: ficheiros soltos ou entradas de um zip (extraídas só quando chega a vez)
   const queue = [];
@@ -200,7 +201,12 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
       try {
         const inner = (await zipEntries(file)).filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
         if (inner.length) {
-          for (const e of inner) { const u8 = await zipRead(file, e); if (u8 && (await handle(new File([u8], base(e.name)), `${path.replace(/[^/]+$/, '')}${base(e.name)}`, false)) === STOP) return STOP; }
+          for (const e of inner) {
+            const u8 = await zipRead(file, e).catch(() => null);
+            const bad = !u8 ? 'dados ilegíveis' : entryCorrupt(e, u8);
+            if (bad) { res.corrupt.push(`${base(e.name)} (${bad})`); continue; }
+            if ((await handle(new File([u8], base(e.name)), `${path.replace(/[^/]+$/, '')}${base(e.name)}`, false)) === STOP) return STOP;
+          }
           return;
         }
       } catch { /* não é zip válido: segue como ficheiro */ }
@@ -224,6 +230,9 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     }
     // EBOOT.PBP (jogos de PlayStation convertidos) chamam-se todos assim: usa o nome da pasta do jogo
     const saveName = /^eboot\.pbp$/i.test(name) && path.includes('/') ? `${path.split('/').slice(-2, -1)[0]}.pbp` : name;
+    // pré-seleção: ROM corrompida não entra (zips pelo CRC de cada ficheiro, o resto pela assinatura do formato)
+    const bad = await checkRom(system, name, file);
+    if (bad) { res.corrupt.push(`${name} (${bad})`); return; }
     try { await saveRom(system, saveName, fromPack ? file : file.slice(0, file.size, file.type || 'application/octet-stream'), res); } catch (e) {
       if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) { res.full = true; return STOP; }
       res.skipped.push(`${name} (${e.message || e})`);
@@ -267,7 +276,12 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     if (it.zip) {
       if (!CONSOLE_EXTS.has(ext) && ext !== 'zip' && ext !== 'bin' && !ARCHIVES.has(ext)) continue; // ficheiros soltos de romsets dentro do pack
       if (ARCHIVES.has(ext)) { res.archives++; continue; }
-      if (it.ent.method === 0) { // guardado sem compressão (comum em jogos grandes): usa a fatia do zip, sem o ler para a memória
+      if (it.ent.method === 0 && it.ent.csize <= STREAM_MIN) { // guardado sem compressão e pequeno: lê e confere o CRC
+        let u8 = null; try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
+        if (!u8) { res.skipped.push(`${name} (entrada inválida)`); continue; }
+        const bad = entryCorrupt(it.ent, u8); if (bad) { res.corrupt.push(`${name} (${bad})`); continue; }
+        file = new File([u8], name, { type: 'application/octet-stream' });
+      } else if (it.ent.method === 0) { // guardado sem compressão e grande (ex.: .iso/.cso): usa a fatia do zip, sem o ler para a memória
         try { const { start } = await zipDataRange(it.zip, it.ent); file = new File([it.zip.slice(start, start + it.ent.csize)], name, { type: 'application/octet-stream' }); } catch { res.skipped.push(`${name} (entrada inválida)`); continue; }
       } else if (it.ent.method === 8 && it.ent.usize > STREAM_MIN) { // muito grande (ex.: .cso de PSP): aos bocados
         try { file = new File([await entryBlob(it)], name, { type: 'application/octet-stream' }); } catch { res.skipped.push(`${name} (não consegui descomprimir)`); continue; }
@@ -275,6 +289,7 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
         let u8 = null;
         try { u8 = await zipRead(it.zip, it.ent); } catch { u8 = null; }
         if (!u8) { res.skipped.push(`${name} (compressão não suportada)`); continue; }
+        const bad = entryCorrupt(it.ent, u8); if (bad) { res.corrupt.push(`${name} (${bad})`); continue; }
         file = new File([u8], name, { type: 'application/octet-stream' });
       }
     }

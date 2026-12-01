@@ -37,7 +37,7 @@ export class EmulatorBridge {
   }
 
   /** Abre uma ROM: { system, name, blob, bios?: Blob, state?: ArrayBuffer } */
-  async load({ system, name, file, blob, bios, state, sram }) {
+  async load({ system, name, file, blob, bios, state, sram, core, parent, parentName }) {
     this.system = SYSTEM[system];
     if (system === 'html5') return this._loadHtml(blob);
     this.mode = 'emu';
@@ -52,7 +52,8 @@ export class EmulatorBridge {
     // em minúsculas e igual ao romset (o FBNeo e o MAME identificam o jogo pelo nome do .zip)
     let fname = (file || name || 'game').split('/').pop().replace(/[#<$+%>!`&*'|{}\\?"=@:^\r\n]/g, '').trim() || 'game';
     if (['mame', 'neogeo'].includes(system)) fname = fname.toLowerCase();
-    this._post({ type: 'load', core: this.system.core, name: fname, rom: blob, bios, state, sram, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
+    // core: outro núcleo para este jogo (arcada: MAME 2003-Plus ↔ FBNeo); parent: o jogo "pai" de um clone
+    this._post({ type: 'load', core: core || this.system.core, name: fname, rom: blob, bios, state, sram, parent, parentName, volume: this.muted ? 0 : this.volume, cdn: EJS_CDN, version: EJS_VERSION });
   }
   async _loadHtml(blob) {
     this.mode = 'html';

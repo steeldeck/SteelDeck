@@ -2,7 +2,7 @@
 import { EmulatorBridge } from './bridge';
 import { createControls } from './controls';
 import { SYSTEM } from './systems';
-import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad, setRomShot } from './library';
+import { getRomFile, getBios, touchRom, saveState as dbSave, loadState as dbLoad, setRomShot, listRoms } from './library';
 // a gravação do cartucho fica no armazém de estados, na posição 'sram'
 import { onGameCommand, reportGame } from '../gameRemote';
 import { usableShot } from './images';
@@ -35,6 +35,38 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
     await dbSave(rom.id, 'sram', data);
   }
 
+  // ---------- arcada: dois núcleos (MAME 2003-Plus = romsets MAME 0.78; FBNeo = romsets atuais) ----------
+  const ARCADE = ['mame', 'neogeo'].includes(rom.system);
+  const CORES = rom.system === 'neogeo' ? ['fbneo', 'mame2003_plus'] : ['mame2003_plus', 'fbneo'];
+  const CORE_NAME = { mame2003_plus: 'MAME 2003-Plus', fbneo: 'FBNeo' };
+  const NEOGEO_BIOS = /^(sfix\.sfx|sp-s2\.sp1|sp-s\.sp1|sm1\.sm1|mame\.sm1|000-lo\.lo|mamelo\.lo|uni-bios|sp1\.jipan|vs-bios|asia-s3|sp-45|sp-j2|sp1-u2|sp-e\.sp1|sp-u2)/i;
+  let attempt = 0; const tries = []; let loadArgs = null;
+  const romsetError = () => {
+    const known = tries.filter((x) => !x.unknown && x.missing?.length);
+    const best = known.sort((a, b) => a.missing.length - b.missing.length)[0];
+    const lines = [];
+    if (!best) lines.push(tr('Nenhum motor de arcada conhece o jogo «{n}». O .zip tem de ter o nome original do romset (ex.: kof98.zip).', { n: rom.file }));
+    else {
+      const files = best.missing.filter((f) => !NEOGEO_BIOS.test(f));
+      if (files.length) lines.push(tr('Este romset não é compatível: no {c} faltam ou estão diferentes {k} ficheiro(s), por exemplo {ex}.', { c: CORE_NAME[best.core], k: files.length, ex: files.slice(0, 3).join(', ') }));
+      if (best.missing.some((f) => NEOGEO_BIOS.test(f))) lines.push(tr('Falta a BIOS neogeo.zip: importa-a no botão BIOS da Neo Geo.'));
+      lines.push(tr('Os .zip de arcada têm de ser da versão FBNeo ou MAME 0.78 (MAME 2003-Plus). Se for um clone, importa também o jogo pai.'));
+    }
+    started = false; clearInterval(sramT); shotT.forEach(clearTimeout); shotT.length = 0;
+    status.hidden = false; status.classList.add('err'); stTxt.style.whiteSpace = 'pre-line'; stTxt.textContent = lines.join('\n');
+  };
+  const onRomset = (m) => {
+    tries.push(m);
+    if (attempt + 1 < CORES.length) { // o outro núcleo pode ter a versão certa deste romset
+      attempt++; started = false; clearInterval(sramT); shotT.forEach(clearTimeout); shotT.length = 0;
+      status.hidden = false; status.classList.remove('err');
+      stTxt.textContent = tr('O romset não serve no {a}: a tentar com o {b}…', { a: CORE_NAME[m.core], b: CORE_NAME[CORES[attempt]] });
+      bridge.load({ ...loadArgs, core: CORES[attempt] }).then(() => { if (bridge.frame) controls.attachWindow(bridge.frame.contentWindow); }).catch(() => romsetError());
+      return;
+    }
+    romsetError();
+  };
+
   const bridge = new EmulatorBridge(host, {
     onStatus: (m) => {
       if (m.type === 'progress') stTxt.textContent = m.text;
@@ -42,6 +74,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
       else if (m.type === 'started') { started = true; status.hidden = true; report(); sramT = setInterval(storeSram, 20000); [10, 25, 40, 60].forEach((sec) => shotT.push(setTimeout(grabShot, sec * 1000))); }
       else if (m.type === 'sramLoaded') toast(tr('Gravação do jogo carregada'));
       else if (m.type === 'stateLoaded') toast(m.ok ? tr('Estado carregado') : tr('Sem estado guardado'));
+      else if (m.type === 'romset' && ARCADE) onRomset(m);
     },
   });
   const report = () => reportGame({ game: 'rom', inMatch: true, paused, lcdMode: started ? 'play' : 'title', fullscreen: isFs() });
@@ -114,11 +147,23 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   // arranque
   (async () => {
     try {
-      const [blob, bios, sram] = await Promise.all([getRomFile(rom.id), system.bios ? getBios(system.id) : null, dbLoad(rom.id, 'sram').catch(() => null)]);
+      // arcada: a BIOS da Neo Geo serve aos dois núcleos (muitos jogos de MAME são da Neo Geo)
+      const [blob, bios, sram] = await Promise.all([getRomFile(rom.id), ARCADE ? getBios('neogeo') : system.bios ? getBios(system.id) : null, dbLoad(rom.id, 'sram').catch(() => null)]);
       if (!blob) throw new Error(tr('ficheiro da ROM em falta'));
       if (system.bios?.required && !bios) { status.classList.add('err'); stTxt.textContent = tr(system.bios.note); return; }
       stTxt.textContent = system.core ? tr('A descarregar o núcleo {c}…', { c: system.core }) : tr('A abrir o jogo…');
-      await bridge.load({ system: rom.system, name: rom.name, file: rom.file, blob, bios: bios?.blob, sram: sram?.data });
+      // clone de arcada: procura o jogo "pai" na biblioteca (ex.: kof98.zip para kof98a.zip) e passa-o ao lado
+      let parent = null; let parentName = null;
+      if (ARCADE) {
+        const me = String(rom.file || '').toLowerCase().replace(/\.zip$/, '');
+        const cands = (await listRoms().catch(() => [])).filter((r) => (r.system === 'mame' || r.system === 'neogeo') && r.id !== rom.id)
+          .map((r) => ({ r, b: String(r.file || '').toLowerCase().replace(/\.zip$/, '') }))
+          .filter((x) => x.b.length >= 3 && me.startsWith(x.b) && me.length - x.b.length <= 3)
+          .sort((a, b) => b.b.length - a.b.length);
+        if (cands[0]) { parent = await getRomFile(cands[0].r.id); parentName = `${cands[0].b}.zip`; }
+      }
+      loadArgs = { system: rom.system, name: rom.name, file: rom.file, blob, bios: bios?.blob, sram: sram?.data, parent, parentName, core: ARCADE ? CORES[0] : undefined };
+      await bridge.load(loadArgs);
       if (bridge.mode === 'emu' && bridge.frame) controls.attachWindow(bridge.frame.contentWindow);
       touchRom(rom.id, (r) => ({ plays: (r.plays || 0) + 1, last: Date.now() }));
     } catch (e) { status.classList.add('err'); stTxt.textContent = `${tr('Erro')}: ${e.message || e}`; }

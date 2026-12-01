@@ -110,6 +110,7 @@ function RomLive({ rom, onState }) {
             }, sec * 1000)));
           })();
         } else if (m.type === 'error') onState('fail', m.text);
+        else if (m.type === 'romset') onState('fail', m.unknown ? t('jogo de arcada desconhecido (nome do .zip)') : t('romset de arcada incompatível ({k} ficheiros em falta)', { k: (m.missing || []).length }));
       },
     });
     bridge.muted = true; // sem som
@@ -117,7 +118,8 @@ function RomLive({ rom, onState }) {
     (async () => {
       try {
         const S = SYSTEM[rom.system] || {};
-        const [blob, bios] = await Promise.all([getRomFile(rom.id), S.bios ? getBios(rom.system) : null]);
+        const arcade = rom.system === 'mame' || rom.system === 'neogeo';
+        const [blob, bios] = await Promise.all([getRomFile(rom.id), arcade ? getBios('neogeo') : S.bios ? getBios(rom.system) : null]);
         if (dead) return;
         if (!blob) throw new Error(t('ficheiro da ROM em falta'));
         if (S.bios?.required && !bios) throw new Error(t(S.bios.note));

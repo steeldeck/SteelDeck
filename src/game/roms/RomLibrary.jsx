@@ -231,6 +231,7 @@ export default function RomLibrary({ onPlay }) {
       });
       const parts = [r.packs && t('{n} pack(s) aberto(s)', { n: r.packs }), r.added && t('{n} jogo(s) importado(s)', { n: r.added }), r.dup && t('{n} já existia(m)', { n: r.dup }), r.bios && t('{n} BIOS guardada(s)', { n: r.bios }),
         r.archives && t('{n} ficheiro(s) .7z/.rar dentro do pack não abertos (só .zip)', { n: r.archives }),
+        r.corrupt?.length && `${t('{n} corrompido(s), não importado(s)', { n: r.corrupt.length })}: ${r.corrupt.slice(0, 5).join(', ')}${r.corrupt.length > 5 ? '…' : ''}`,
         r.skipped.length && `${t('{n} ignorado(s)', { n: r.skipped.length })}: ${r.skipped.slice(0, 3).join(', ')}${r.skipped.length > 3 ? '…' : ''}`,
         r.full && t('Armazenamento do aparelho cheio: parei a importação.')].filter(Boolean);
       setMsg(parts.join(' · ') || t('Nada para importar.'));

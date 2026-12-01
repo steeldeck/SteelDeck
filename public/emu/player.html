@@ -24,6 +24,21 @@
   const ctxs = []; const AC = window.AudioContext || window.webkitAudioContext;
   if (AC) { const W = function (...a) { const c = new AC(...a); ctxs.push(c); return c; }; W.prototype = AC.prototype; window.AudioContext = W; window.webkitAudioContext = W; }
   const gm = () => emu() && emu().gameManager;
+  // romsets de arcada: os núcleos escrevem no registo que ficheiros faltam ou não batem certo; a app usa isto para tentar o
+  // outro núcleo (MAME 2003-Plus 0.78 ↔ FBNeo) e para dizer à pessoa o que falta
+  const missing = []; let unknown = '';
+  ['log', 'warn', 'error'].forEach((k) => {
+    const orig = console[k].bind(console);
+    console[k] = (...a) => {
+      try {
+        const s = a.map((x) => (typeof x === 'string' ? x : '')).join(' ');
+        let r = /\[MAME 2003\+\]\s+(\S+)\s+NOT FOUND(?!!)/.exec(s); if (r) missing.push(r[1]);
+        r = /\[FBNeo\] ROM at index \d+ with name (\S+) and CRC (0x[0-9a-f]+) is required/i.exec(s); if (r) missing.push(`${r[1]} (CRC ${r[2]})`);
+        if (/romset is unknown|game not found|unable to find game|not supported by this core/i.test(s)) unknown = s.replace(/^.*\]\s*/, '').slice(0, 160);
+      } catch (e) { /* registo */ }
+      orig(...a);
+    };
+  });
 
   function load(m) {
     const base = m.cdn + '/emulatorjs@' + m.version + '/data/';
@@ -51,13 +66,17 @@
     ['', '-legacy', '-thread', '-thread-legacy'].forEach((v) => { paths[m.core + v + '-wasm.data'] = corePkg + m.core + v + '-wasm.data'; });
     paths[m.core + '.json'] = corePkg + 'reports/' + m.core + '.json';
     window.EJS_paths = paths;
+    const arcade = m.core === 'fbneo' || m.core === 'mame2003_plus';
     if (m.bios) {
-      // arcade (FBNeo): a BIOS tem de ficar como neogeo.zip, sem descomprimir, ao lado do jogo
-      if (m.core === 'fbneo') { window.EJS_biosUrl = new File([m.bios], 'neogeo.zip'); window.EJS_dontExtractBIOS = true; }
+      // arcada (FBNeo e MAME 2003-Plus): a BIOS fica como neogeo.zip, sem descomprimir, ao lado do jogo
+      if (arcade) { window.EJS_biosUrl = new File([m.bios], 'neogeo.zip'); window.EJS_dontExtractBIOS = true; }
       else { biosUrl = URL.createObjectURL(m.bios); window.EJS_biosUrl = biosUrl; }
     }
+    // jogo "pai" de um clone (ex.: kof98.zip para kof98a.zip): fica ao lado, com o nome dele, sem descomprimir
+    if (arcade && m.parent && m.parentName) { window.EJS_gameParentUrl = new File([m.parent], m.parentName); window.EJS_dontExtractBIOS = true; }
     window.EJS_onGameStart = () => {
       started = true; clearInterval(poll); up({ type: 'started' });
+      if (arcade) setTimeout(() => { if (missing.length || unknown) up({ type: 'romset', core: m.core, missing: [...new Set(missing)].slice(0, 60), unknown }); }, 1200);
       if (m.state) setTimeout(() => { try { gm().loadState(new Uint8Array(m.state)); } catch (e) { up({ type: 'warn', text: 'state' }); } }, 400);
       // gravação do cartucho (SRAM) guardada pela app: escreve-a no sítio do núcleo e reinicia para o jogo a ler
       if (m.sram) setTimeout(() => {
