@@ -212,3 +212,43 @@ html[data-tone="light"] .emc-kbd button { background: #fff; border: 1.5px solid 
 html[data-tone="light"] .emc-kbd button.down { background: rgb(var(--ec) / 0.2); }
 html[data-tone="light"] .emc-panel button { color: rgb(var(--ec)); border-color: var(--emp-line); }
 html[data-tone="light"] .emc-editing .emc { outline-color: var(--emp-line); }
+html[data-tone="light"] .emp-status { background: #fff; color: rgb(30 41 59); }                              /* "a abrir o jogo…" / erros */
+html[data-tone="light"] .emp-status.err span { color: #dc2626; }
+
+/* ---- AJUSTAR CONTROLOS (CONFIG.): branco, linhas pretas, títulos e teclas na cor do separador ---- */
+html[data-tone="light"] .ccfg { --k: var(--ac); background: #fff; color: rgb(30 41 59); }
+html[data-tone="light"] .ccfg::after { display: none; }
+html[data-tone="light"] .ccfg :is(.ccfg-top h2, h3) { color: rgb(var(--ac)); text-shadow: none; }
+html[data-tone="light"] .ccfg :is(.ccfg-name, .ccfg-label, .ccfg-wait, .ccfg-leave p) { color: rgb(30 41 59); }
+html[data-tone="light"] .ccfg :is(.ccfg-sub, .ccfg-cur, .ccfg-note, .ccfg-hint, .ccfg-prof) { color: rgb(var(--l-muted)); opacity: 1; }
+html[data-tone="light"] .ccfg-row.is-own .ccfg-label { color: rgb(var(--ac)); font-weight: 700; }
+html[data-tone="light"] .ccfg kbd { color: rgb(var(--ac)); background: #fff; border: 1.5px solid #1f2937; box-shadow: inset 0 -2px 0 rgb(15 23 42 / .12); }
+html[data-tone="light"] .ccfg-x, html[data-tone="light"] .ccfg-btn, html[data-tone="light"] .ccfg-prof select, html[data-tone="light"] .ccfg-mode {
+  color: rgb(var(--ac)); background: #fff; border: 1.5px solid #1f2937; box-shadow: none; }
+html[data-tone="light"] .ccfg-btn:hover:not(:disabled) { background: rgb(var(--ac) / .08); }
+html[data-tone="light"] .ccfg-btn.is-main { color: #fff; background: rgb(var(--ac)); border-color: rgb(var(--ac)); }
+html[data-tone="light"] .ccfg-btn.is-main kbd { color: rgb(var(--ac)); background: #fff; }
+html[data-tone="light"] .ccfg-tabs { border-bottom-color: #1f2937; }
+html[data-tone="light"] .ccfg-tabs button { color: rgb(var(--l-muted)); background: #fff; border: 1.5px solid #1f2937; border-bottom: 0; }
+html[data-tone="light"] .ccfg-tabs button.on { color: #fff; background: rgb(var(--ac)); border-color: rgb(var(--ac)); box-shadow: none; }
+html[data-tone="light"] .ccfg-head { background: #fff; border: 1.5px solid #1f2937; }
+html[data-tone="light"] .ccfg-row { border-bottom-color: rgb(var(--l-border)); }
+html[data-tone="light"] .ccfg-row:hover { background: rgb(var(--ac) / .05); }
+html[data-tone="light"] .ccfg-slot > button:first-child { color: rgb(var(--ac)); background: #fff; border: 1.5px solid #1f2937; }
+html[data-tone="light"] .ccfg-slot.is-listen > button:first-child { background: rgb(var(--ac) / .1); border-color: rgb(var(--ac)); }
+html[data-tone="light"] .ccfg-clear, html[data-tone="light"] .ccfg-own { color: #fff; background: #1f2937; }
+html[data-tone="light"] .ccfg-mode i { background: linear-gradient(90deg, rgb(var(--ac)) 50%, rgb(var(--ac) / .25) 50%); }
+html[data-tone="light"] .ccfg-mode i.b { background: linear-gradient(90deg, rgb(var(--ac) / .25) 50%, rgb(var(--ac)) 50%); }
+html[data-tone="light"] .ccfg-foot { background: #fff; border-top: 1.5px solid #1f2937; }
+html[data-tone="light"] .ccfg-leave { background: rgb(15 23 42 / .35); }
+html[data-tone="light"] .ccfg-leave > div, html[data-tone="light"] .ccfg-toast { color: rgb(30 41 59); background: #fff; border: 1.5px solid #1f2937; box-shadow: 0 8px 24px rgb(15 23 42 / .15); }
+html[data-tone="light"] .ccfg-warn { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+html[data-tone="light"] :is(.ccfg-conflict, .ccfg-toast.is-err) { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+html[data-tone="light"] .ccfg-dirty { color: #b45309; }
+
+/* ---- Biblioteca ROM: quadros da pré-visualização (TV, portátil, arcada) brancos com linha preta ---- */
+html[data-tone="light"] .rp-dev { background: #fff !important; border: 2px solid #1f2937; box-shadow: none !important; }
+html[data-tone="light"] .rp-dev-in { background: #fff !important; box-shadow: inset 0 0 0 2px #1f2937 !important; }
+html[data-tone="light"] .rp-dev > div:last-child { color: rgb(var(--l-muted)) !important; }
+/* ícones dentro de botões com fundo na cor do separador (separador ativo, botão principal): brancos */
+html[data-tone="light"] :is(.ccfg-tabs button.on, .ccfg-btn.is-main, .rf-actions button[aria-expanded="true"]) svg.lucide { color: #fff !important; }

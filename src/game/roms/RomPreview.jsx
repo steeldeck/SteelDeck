@@ -142,8 +142,8 @@ function Frame({ rom, children }) {
   const h = SYS_HUE[rom.system] ?? 40; const fam = familyOf(rom.system); const label = SHORT[rom.system] || rom.system;
   if (fam === 'handheld') {
     return (
-      <div className="mx-auto max-w-md p-3 pb-2 rounded-2xl" style={{ background: `linear-gradient(160deg, hsl(${h} 25% 30%), hsl(${h} 30% 14%))`, boxShadow: '0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.15)' }}>
-        <div className="p-2 rounded-lg" style={{ background: '#111', boxShadow: 'inset 0 0 0 2px #000' }}>{children}</div>
+      <div className="rp-dev mx-auto max-w-md p-3 pb-2 rounded-2xl" style={{ background: `linear-gradient(160deg, hsl(${h} 25% 30%), hsl(${h} 30% 14%))`, boxShadow: '0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.15)' }}>
+        <div className="rp-dev-in p-2 rounded-lg" style={{ background: '#111', boxShadow: 'inset 0 0 0 2px #000' }}>{children}</div>
         <div className="flex items-center gap-1.5 mt-1.5 px-1 text-[8px] font-bold tracking-widest" style={{ color: `hsl(${h} 60% 80%)` }}>
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#ff3b3b', boxShadow: '0 0 6px #ff3b3b' }} /> {label}
         </div>
@@ -152,7 +152,7 @@ function Frame({ rom, children }) {
   }
   if (fam === 'arcade') {
     return (
-      <div className="mx-auto max-w-md rounded-md overflow-hidden" style={{ background: '#0b0b0b', boxShadow: '0 6px 18px rgb(0 0 0 / 0.5)' }}>
+      <div className="rp-dev mx-auto max-w-md rounded-md overflow-hidden" style={{ background: '#0b0b0b', boxShadow: '0 6px 18px rgb(0 0 0 / 0.5)' }}>
         <div className="px-3 py-1.5 text-center text-[11px] font-black tracking-widest truncate" style={{ background: `linear-gradient(90deg, hsl(${h} 70% 25%), hsl(${h + 40} 80% 45%), hsl(${h} 70% 25%))`, color: '#fff6c8', textShadow: `0 0 8px hsl(${h + 40} 90% 60%)` }}>{rom.name}</div>
         <div className="p-2.5">{children}</div>
         <div className="pb-1.5 text-center text-[8px] font-bold tracking-widest" style={{ color: `hsl(${h} 60% 70%)` }}>{label} · 1 CREDIT</div>
@@ -160,7 +160,7 @@ function Frame({ rom, children }) {
     );
   }
   return ( // TV (consolas de sala e PlayStation)
-    <div className="mx-auto max-w-md p-2.5 rounded-xl" style={{ background: 'linear-gradient(180deg, #2a2a2a, #121212)', boxShadow: '0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.12)' }}>
+    <div className="rp-dev mx-auto max-w-md p-2.5 rounded-xl" style={{ background: 'linear-gradient(180deg, #2a2a2a, #121212)', boxShadow: '0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.12)' }}>
       <div className="rounded-lg overflow-hidden" style={{ boxShadow: `inset 0 0 0 2px #000, 0 0 16px hsl(${h} 70% 50% / 0.25)` }}>{children}</div>
       <div className="flex items-center justify-between mt-1.5 px-1 text-[8px] font-bold tracking-widest" style={{ color: '#9a9a9a' }}>
         <span>{label}{fam === 'disc' ? ' · CD' : ''}</span><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#5dff7a', boxShadow: '0 0 6px #5dff7a' }} />
