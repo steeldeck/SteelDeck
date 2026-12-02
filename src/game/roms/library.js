@@ -151,6 +151,12 @@ async function entryBlob(it, onPart) {
   }
   return new Blob([blob, ...parts]);
 }
+// romsets de arcada com os ficheiros dos chips (ex.: Neo Geo «201-p1.bin» dos packs antigos/WinKawaks, «201-p1.p1» dos atuais,
+// «1-n3a.bin», «sf2_30a.bin»): ficam inteiros, mesmo que sejam todos .bin (não são um pack de jogos de consola)
+const NEO_ROM = /^\d{3}-[a-z]{1,3}\d+[a-z]?\.(bin|rom|[pcmvs]\d+)$/i;
+const CHIP = /^[a-z0-9]{1,10}[-_][a-z0-9_-]{1,12}\.[a-z0-9]{1,4}$/i;
+const isNeoSet = (ents) => ents.filter((e) => NEO_ROM.test(base(e.name))).length >= 2;
+const isChipSet = (ents) => ents.length >= 2 && (isNeoSet(ents) || ents.every((e) => !e.name.includes('/') && CHIP.test(base(e.name))));
 const BIG = 400 * 1024 * 1024; // nenhum romset de arcade suportado chega a isto: um .zip maior é sempre um pack
 
 async function saveRom(system, name, blob, res) {
@@ -183,7 +189,7 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     try { ents = await zipEntries(f); } catch { if (f.size > BIG) { res.skipped.push(`${f.name} (não consegui ler o índice do pack)`); } else queue.push({ file: f, path }); continue; }
     const roms = ents.filter((e) => !JUNK.test(e.name) && !base(e.name).startsWith('.') && !e.name.includes('__MACOSX'));
     const isPack = roms.some((e) => CONSOLE_EXTS.has(extOf(e.name)) || ['zip', 'iso'].includes(extOf(e.name)) || ARCHIVES.has(extOf(e.name)))
-      || (roms.length > 0 && roms.every((e) => extOf(e.name) === 'bin' && e.usize >= 2048));
+      || (roms.length > 0 && roms.every((e) => extOf(e.name) === 'bin' && e.usize >= 2048) && !isChipSet(roms));
     if (!isPack) {
       // sem jogos de sistemas conhecidos: grande demais para ser um romset de arcade -> não é guardado como um jogo só
       if (f.size > BIG) { res.skipped.push(`${f.name} (pack sem jogos de sistemas suportados: ${[...new Set(roms.map((e) => extOf(e.name)).filter(Boolean))].slice(0, 6).map((x) => `.${x}`).join(' ')})`); continue; }
@@ -197,10 +203,12 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
   async function handle(file, path, fromPack, sysOverride) {
     const name = base(path); const ext = extOf(name); const hint = forceSystem || hintOf(path);
     if (ARCHIVES.has(ext)) { res.archives++; return; }
-    if (fromPack && ext === 'zip' && !['mame', 'neogeo'].includes(hint)) { // jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
+    if (fromPack && ext === 'zip') { // jogo de consola embrulhado -> abre; romset de arcade -> fica inteiro
       try {
-        const inner = (await zipEntries(file)).filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
-        if (inner.length) {
+        const all = (await zipEntries(file)).filter((e) => !JUNK.test(e.name) && !e.name.endsWith('/'));
+        const inner = all.filter((e) => CONSOLE_EXTS.has(extOf(e.name)));
+        // numa pasta de arcada (ex.: «Neo Geo» com jogos da Neo Geo Pocket misturados) só abre se lá dentro só houver jogos de consola
+        if (inner.length && (!['mame', 'neogeo'].includes(hint) || inner.length === all.length)) {
           for (const e of inner) {
             const u8 = await zipRead(file, e).catch(() => null);
             const bad = !u8 ? 'dados ilegíveis' : entryCorrupt(e, u8);
@@ -213,6 +221,10 @@ export async function importFiles(fileList, { chooseSystem, onProgress, forceSys
     }
     const biosFor = Object.values(SYSTEM).find((x) => x.bios && x.bios.file.toLowerCase() === name.toLowerCase());
     if (biosFor && !forceSystem) { await setBios(biosFor.id, file); res.bios++; return; }
+    // romset da Neo Geo (pelos nomes dos chips lá dentro): vai direto para a Neo Geo, sem perguntar o sistema
+    if (ext === 'zip' && !sysOverride && !forceSystem) {
+      try { if (isNeoSet((await zipEntries(file)).filter((e) => !JUNK.test(e.name)))) sysOverride = 'neogeo'; } catch { /* zip ilegível: segue */ }
+    }
     // EBOOT.PBP: PSP ou PS1 convertido, decidido pelo conteúdo (não pela extensão)
     const pbp = !sysOverride && ext === 'pbp' ? await pbpSystem(file).catch(() => null) : null;
     const auto = sysOverride ? [SYSTEM[sysOverride]] : pbp ? [SYSTEM[pbp]] : systemsFor(name);

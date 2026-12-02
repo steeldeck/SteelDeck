@@ -5,6 +5,7 @@ import { zipEntries, zipRead } from './zipstream';
 import { crc32, checkHead } from './romCheck';
 import { SYSTEM, SYSTEMS, systemsFor, extOf } from './systems';
 import { hintOf } from './library';
+import { romsetAlias } from './arcadeNames';
 
 const FULL_CHECK = 160 * 1024 * 1024; // zips até este tamanho são verificados ficheiro a ficheiro
 const BAD_CHARS = /[<>:"|?*\u0000-\u001f�]/;
@@ -12,7 +13,7 @@ const ARCHIVES = new Set(['7z', 'rar', 'gz', 'tar']);
 const CONSOLE_EXTS = new Set(SYSTEMS.flatMap((x) => x.exts).filter((e) => !['zip', 'bin', 'html', 'htm'].includes(e)));
 const JUNK = /\.(txt|nfo|diz|jpe?g|png|gif|bmp|pdf|url|htm|html|xml|dat|md|ini|cfg|sfv|md5|sha1|db|exe|bat|sh|lnk|ds_store)$/i;
 const NEO_NEW = /-(p|c|m|v|s)\d+[a-z]?\.(p|c|m|v|s)\d+$/i;   // 242-p1.p1, 242-c1.c1 … (romsets atuais: FBNeo / MAME recente)
-const NEO_OLD = /^\d{3}-(p|c|m|v|s)\d+\.bin$/i;          // 242-p1.bin … (romsets antigos, MAME 0.78 / MAME 2003-Plus)
+const NEO_OLD = /^\d{3}-[a-z]{1,3}\d+[a-z]?\.(bin|rom)$/i;  // 242-p1.bin … (romsets antigos: MAME 0.78 / MAME 2003-Plus, WinKawaks)
 const base = (n) => n.split('/').pop();
 const fmt = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 
@@ -113,13 +114,15 @@ async function analyzeOne(file, { names, hasNeoBios }) {
   const neoNew = files.filter((n) => NEO_NEW.test(n)).length; const neoOld = files.filter((n) => NEO_OLD.test(n)).length;
   if (neoNew || neoOld) {
     row.systemId = 'neogeo';
-    row.system = neoNew >= neoOld ? 'Neo Geo (romset atual → motor FBNeo)' : 'Neo Geo (romset antigo MAME 0.78 → motor MAME 2003-Plus)';
+    row.system = neoNew >= neoOld ? 'Neo Geo (romset atual → motor FBNeo)' : 'Neo Geo (romset antigo, ex.: WinKawaks → MAME 2003-Plus; o FBNeo também o aceita se os CRC coincidirem)';
     if (!hasNeoBios) row.notes.push('falta a BIOS neogeo.zip (na pasta ou na app): sem ela os jogos Neo Geo não arrancam');
-    if (!files.some((n) => /-c\d+\.c\d+$|^\d{3}-c\d+\.bin$/.test(n))) row.notes.push('sem ficheiros de gráficos (c1, c2…): é um clone, precisa do jogo pai');
+    if (!files.some((n) => /-c\d+\.c\d+$|^\d{3}-c\d+[a-z]?\.(bin|rom)$/.test(n))) row.notes.push('sem ficheiros de gráficos (c1, c2…): é um clone, precisa do jogo pai');
   } else {
     row.systemId = 'mame'; row.system = 'Arcada (MAME / FBNeo)';
   }
-  if (/[^a-z0-9_]/.test(zipBase)) row.notes.push(`o nome «${file.name}» não parece um romset original (devem ser minúsculas e números, ex.: kof98.zip): os motores procuram o jogo pelo nome`);
+  const alias = romsetAlias(zipBase);
+  if (alias) row.notes.push(`nome alterado pelo pack: o romset original chama-se ${alias}.zip (a app usa esse nome sozinha)`);
+  else if (/[^a-z0-9_]/.test(zipBase)) row.notes.push(`o nome «${file.name}» não parece um romset original (devem ser minúsculas e números, ex.: kof98.zip): os motores procuram o jogo pelo nome`);
   // clone: outro zip da pasta é o pai (ex.: kof98 → kof98a)
   const parent = [...names].filter((n) => n !== zipBase && n.length >= 3 && zipBase.startsWith(n) && zipBase.length - n.length <= 3).sort((a, b) => b.length - a.length)[0];
   if (parent) row.notes.push(`parece clone de ${parent}.zip (pai na pasta: importa os dois)`);

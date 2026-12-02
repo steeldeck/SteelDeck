@@ -8,6 +8,7 @@ import { onGameCommand, reportGame } from '../gameRemote';
 import { usableShot } from './images';
 import { t as tr } from '@/i18n';
 import { IS_ARTIFACT } from '@/api/base44Client';
+import { romsetAlias, romsetBase, ARCADE_PARENT } from './arcadeNames';
 import './roms.css';
 
 export function mountRomPlayer(root, { rom, onExit = () => {} }) {
@@ -46,21 +47,30 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
   const cleanName = fileLc.replace(/^\d+[\s._-]+/, '').replace(/\s+/g, '');
   // os romsets do MAME e do FBNeo só têm minúsculas, números e "_": um nome com espaços ou "~" nunca é um jogo para eles
   const validRomset = (n) => /^[a-z0-9_]+\.zip$/.test(String(n).toLowerCase());
-  const NAMES = [rom.file, cleanName].filter((n, i, a) => validRomset(n) && a.findIndex((x) => String(x).toLowerCase() === String(n).toLowerCase()) === i);
+  // pack com nomes amigáveis (ex.: «metalslug1.zip»): tenta primeiro o nome original do romset («mslug.zip»)
+  const alias = romsetAlias(rom.file) || romsetAlias(cleanName);
+  const NAMES = (alias ? [`${alias}.zip`] : [rom.file, cleanName]).filter((n, i, a) => validRomset(n) && a.findIndex((x) => String(x).toLowerCase() === String(n).toLowerCase()) === i);
   const ATTEMPTS = NAMES.flatMap((n) => CORES.map((c) => ({ core: c, file: n })));
   let attempt = 0; const tries = []; let loadArgs = null;
   const romsetError = () => {
-    const known = tries.filter((x) => !x.unknown && x.missing?.length);
-    const best = known.sort((a, b) => a.missing.length - b.missing.length)[0];
     const lines = [];
-    if (!best && /~\d/.test(rom.file || '')) lines.push(tr('O nome do ficheiro está cortado («{n}»): os motores de arcada procuram o jogo pelo nome original do romset (ex.: jetpac.zip). Este pack só traz nomes curtos (8 letras); renomeia o .zip para o nome original ou usa outro pack.', { n: rom.file }));
-    else if (!best && !ATTEMPTS.length) lines.push(tr('«{n}» não é um nome de romset de arcada: os motores procuram o jogo pelo nome original do .zip, só com letras minúsculas e números (ex.: pssst.zip, kof98.zip). Renomeia o ficheiro para o nome original.', { n: rom.file }));
-    else if (!best) lines.push(tr('Nenhum motor de arcada conhece o jogo «{n}». O .zip tem de ter o nome original do romset (ex.: kof98.zip).', { n: rom.file }));
+    const hasMissing = tries.some((x) => x.missing?.length);
+    if (!hasMissing && /~\d/.test(rom.file || '')) lines.push(tr('O nome do ficheiro está cortado («{n}»): os motores de arcada procuram o jogo pelo nome original do romset (ex.: jetpac.zip). Este pack só traz nomes curtos (8 letras); renomeia o .zip para o nome original ou usa outro pack.', { n: rom.file }));
+    else if (!tries.length && !ATTEMPTS.length) lines.push(tr('«{n}» não é um nome de romset de arcada: os motores procuram o jogo pelo nome original do .zip, só com letras minúsculas e números (ex.: pssst.zip, kof98.zip). Renomeia o ficheiro para o nome original.', { n: rom.file }));
+    else if (!hasMissing && tries.every((x) => x.unknown)) lines.push(tr('Nenhum motor de arcada conhece o jogo «{n}». O .zip tem de ter o nome original do romset (ex.: kof98.zip).', { n: rom.file }));
     else {
-      const files = best.missing.filter((f) => !NEOGEO_BIOS.test(f));
-      if (files.length) lines.push(tr('Este romset não é compatível: no {c} faltam ou estão diferentes {k} ficheiro(s), por exemplo {ex}.', { c: CORE_NAME[best.core], k: files.length, ex: files.slice(0, 3).join(', ') }));
-      if (best.missing.some((f) => NEOGEO_BIOS.test(f))) lines.push(tr('Falta a BIOS neogeo.zip: importa-a no botão BIOS da Neo Geo.'));
-      lines.push(tr('Os .zip de arcada têm de ser da versão FBNeo ou MAME 0.78 (MAME 2003-Plus). Se for um clone, importa também o jogo pai.'));
+      // o que cada motor disse (o último resultado de cada um)
+      lines.push(tr('Este romset não abre nos motores da app:'));
+      const last = {}; tries.forEach((x) => { last[x.core] = x; });
+      CORES.filter((c) => last[c]).forEach((c) => {
+        const x = last[c]; const files = (x.missing || []).filter((f) => !NEOGEO_BIOS.test(f));
+        if (files.length) lines.push(`• ${tr('{c}: faltam ou estão diferentes {k} ficheiro(s), por exemplo {ex}', { c: CORE_NAME[c], k: files.length, ex: files.slice(0, 3).join(', ') })}`);
+        else if (x.unknown) lines.push(`• ${tr('{c}: não conhece um jogo com este nome', { c: CORE_NAME[c] })}`);
+        else if (x.noLoad) lines.push(`• ${tr('{c}: o motor não chegou a abrir', { c: CORE_NAME[c] })}`);
+        else if (!x.missing?.length) lines.push(`• ${tr('{c}: recusou o romset sem dizer porquê', { c: CORE_NAME[c] })}`);
+      });
+      if (tries.some((x) => x.missing?.some((f) => NEOGEO_BIOS.test(f)))) lines.push(tr('Falta a BIOS neogeo.zip: importa-a no botão BIOS da Neo Geo.'));
+      lines.push(tr('O .zip é de outra versão do jogo. Os .zip de arcada têm de ser da versão FBNeo ou MAME 0.78 (MAME 2003-Plus); se for um clone, importa também o jogo pai.'));
     }
     started = false; clearInterval(sramT); shotT.forEach(clearTimeout); shotT.length = 0;
     status.hidden = false; status.classList.add('err'); stTxt.style.whiteSpace = 'pre-line'; stTxt.textContent = lines.join('\n');
@@ -76,7 +86,7 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
         ? tr('A tentar com o nome «{f}» no {b}…', { f: next.file, b: CORE_NAME[next.core] })
         : tr('O romset não serve no {a}: a tentar com o {b}…', { a: CORE_NAME[m.core], b: CORE_NAME[next.core] });
       // pequena pausa: o núcleo que falhou termina antes de se abrir o seguinte
-      setTimeout(() => bridge.load({ ...loadArgs, core: next.core, file: next.file }).then(() => { if (bridge.frame) controls.attachWindow(bridge.frame.contentWindow); }).catch(() => romsetError()), 700);
+      setTimeout(() => bridge.load({ ...loadArgs, core: next.core, file: next.file }).then(() => { if (bridge.frame) controls.attachWindow(bridge.frame.contentWindow); }).catch(() => { tries.push({ core: next.core, noLoad: true }); romsetError(); }), 700);
       return;
     }
     romsetError();
@@ -176,10 +186,10 @@ export function mountRomPlayer(root, { rom, onExit = () => {} }) {
       // clone de arcada: procura o jogo "pai" na biblioteca (ex.: kof98.zip para kof98a.zip) e passa-o ao lado
       let parent = null; let parentName = null;
       if (ARCADE) {
-        const me = String(rom.file || '').toLowerCase().replace(/\.zip$/, '');
+        const me = romsetBase(ATTEMPTS[0]?.file || rom.file); const known = ARCADE_PARENT[me];
         const cands = (await listRoms().catch(() => [])).filter((r) => (r.system === 'mame' || r.system === 'neogeo') && r.id !== rom.id)
-          .map((r) => ({ r, b: String(r.file || '').toLowerCase().replace(/\.zip$/, '') }))
-          .filter((x) => x.b.length >= 3 && me.startsWith(x.b) && me.length - x.b.length <= 3)
+          .map((r) => ({ r, b: romsetBase(r.file) })) // nome original (o do .zip ou o traduzido de um nome amigável)
+          .filter((x) => (known ? x.b === known : x.b.length >= 3 && me.startsWith(x.b) && me.length - x.b.length <= 3))
           .sort((a, b) => b.b.length - a.b.length);
         if (cands[0]) { parent = await getRomFile(cands[0].r.id); parentName = `${cands[0].b}.zip`; }
       }
