@@ -10,6 +10,7 @@ import PERGUNTAS from '@/data/mrsteel/perguntas.json';
 import INICIAR from '@/data/mrsteel/iniciar.json';
 import CONVERSA from '@/data/mrsteel/conversa.json';
 import PIADAS from '@/data/mrsteel/piadas.json';
+import { currentMascot, isFemale } from '@/mascot';
 const list = (f, fallback) => (Array.isArray(f?.frases) && f.frases.length ? f.frases : fallback);
 
 const LAST = new Map();
@@ -228,7 +229,11 @@ export const IDENTITY = [
   'Sou o **Mr. Steel**, o assistente da SteelDeck. Consulto o Guia de Sobrevivência, os documentos que importares e os dados da app. Com internet e uma chave de IA, consigo também raciocinar sobre temas que não estão nos ficheiros.',
   'Chamo-me **Mr. Steel**. Cruzo o Guia, os teus ficheiros e os dados da app para te dar respostas com fonte, e mesmo sem rede continuo a funcionar com o que está guardado no telemóvel.',
 ];
-export const identity = () => pick('id', IDENTITY);
+// com a Mrs. Steel escolhida (Definições > Mascote) apresenta-se no feminino
+export const identity = () => {
+  const txt = pick('id', IDENTITY);
+  return isFemale(currentMascot()) ? txt.replace('Sou o **Mr. Steel**, o assistente', 'Sou a **Mrs. Steel**, a assistente').replace('**Mr. Steel**', '**Mrs. Steel**') : txt;
+};
 
 // ---------- Limpeza de texto de PDF/OCR ----------
 // Tira números de página soltos, cabeçalhos e rodapés repetidos do eBook e espaços a mais.

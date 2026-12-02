@@ -91,7 +91,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(networkFirst(req, null, 6000)); // notícias recolhidas de hora a hora: rede primeiro, cópia sem internet
     } else if (url.pathname.endsWith('/sw.js')) {
       return;
-    } else if (/\/(assets|icons)\//.test(url.pathname)) {
+    } else if (/\/(assets|icons|mascot|covers)\//.test(url.pathname)) {
       event.respondWith(cacheFirst(req, CACHE)); // nomes com hash ou que não mudam: cache primeiro
     } else {
       event.respondWith(networkFirst(req, null, 4000)); // app.js, app.css, manifest...: rede primeiro
@@ -145,13 +145,19 @@ self.addEventListener('push', (event) => {
     if (!on) return; // categoria desligada nas Definições
     await self.registration.showNotification(d.title || 'ALERTA', {
       // icon: miniatura da personagem à esquerda (muda com o tempo); badge: ícone pequeno da barra de estado
-      // a miniatura vem na cor escolhida na app: ./icons/tempo/rain.png -> ./icons/tempo/<cor>/rain.png
+      // a miniatura vem na cor e com a mascote escolhidas na app: ./icons/tempo/rain.png -> ./icons/tempo/<cor>[-mrs]/rain.png
       body: d.body || '', tag: d.tag || d.cat || 'alerta', badge: BASE + 'icons/icon-192.png',
-      icon: new URL((d.icon || './icons/tempo/base.png').replace('/tempo/', `/tempo/${/^(green|white|amber|blue|red|lilac)$/.test(st.theme) ? st.theme : 'green'}/`), BASE).href,
+      icon: new URL((d.icon || './icons/tempo/base.png').replace('/tempo/', `/tempo/${thumbDirOf(st)}/`), BASE).href,
       data: { url: new URL(d.url || './#/dashboard', BASE).href },
     });
   })());
 });
+// pasta das miniaturas: <cor>/ (Mr. Steel) ou <cor>-mrs/ (Mrs. Steel); estados antigos sem mascote: Lilás = Mrs. Steel
+function thumbDirOf(st) {
+  if (/^(green|white|amber|blue|red|lilac|beige|black)(-mrs)?$/.test(st.thumbDir || '')) return st.thumbDir;
+  const theme = /^(green|white|amber|blue|red|lilac|beige|black)$/.test(st.theme) ? st.theme : 'green';
+  return theme === 'lilac' ? 'lilac-mrs' : theme;
+}
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url || './#/greves', BASE).href;

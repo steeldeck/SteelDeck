@@ -13,7 +13,7 @@ export default function TabBar({ tabs, activeTab, onTabChange, compact = false }
   
   return (
     <div 
-      className="fixed bottom-0 left-0 right-0 flex overflow-x-auto no-scrollbar z-50" 
+      className="tabbar fixed bottom-0 left-0 right-0 flex overflow-x-auto no-scrollbar z-50" 
       style={{ 
         borderTop: '1px solid rgb(var(--c) / 0.2)',
         background: 'rgb(var(--cd) / 0.6)',
@@ -25,6 +25,8 @@ export default function TabBar({ tabs, activeTab, onTabChange, compact = false }
         <button
           key={tab.id}
           onClick={() => handleTabClick(tab.id)}
+          data-tabid={tab.id}
+          aria-current={activeTab === tab.id ? 'page' : undefined}
           className="relative px-3 py-3 text-xs uppercase tracking-wider whitespace-nowrap transition-all flex flex-col items-center gap-1 flex-1 shrink-0"
           aria-label={t(tab.label)}
           style={{

@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useRef } from 'react';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import HotBar, { TABS, useVisibleTabs } from './HotBar';
 import { useSettings } from './theme';
@@ -46,6 +46,11 @@ export default function App() {
   const handleBootComplete = useCallback(() => setBooting(false), []);
   const handleThreat = useCallback((v) => setThreatLevel(Number(v) || 0), []);
 
+  // separador ativo no <html>: o tema claro dá a cada separador a sua cor (títulos, ícones, estados ativos) — ver themeLight.css
+  // (antes do return do arranque: os hooks têm de correr sempre pela mesma ordem)
+  const tabNow = TABS.find((x) => x.path === location.pathname)?.id || 'dashboard';
+  useEffect(() => { document.documentElement.dataset.tab = tabNow; }, [tabNow]);
+
   if (booting) return <PipBoyStartup onComplete={handleBootComplete} />;
 
   const activeTab = TABS.find((t) => t.path === location.pathname)?.id || 'dashboard';
@@ -77,7 +82,7 @@ export default function App() {
         <StatusBar threatLevel={threatLevel} />
         {!IS_ARTIFACT && <StrikeBanner />}
         {IS_ARTIFACT && SIMULATED.includes(activeTab) && (
-          <div className="px-4 py-1.5 text-[10px] uppercase tracking-wider text-center" style={{ background: '#331a00', color: '#ffaa00', borderBottom: '1px solid #ffaa0044' }}>
+          <div className="sim-banner px-4 py-1.5 text-[10px] uppercase tracking-wider text-center" style={{ background: '#331a00', color: '#ffaa00', borderBottom: '1px solid #ffaa0044' }}>
             {t('Simulação — dados gerados por IA sem internet. Não são reais.')}
           </div>
         )}

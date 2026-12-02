@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 :root { --c: 0 255 65; --cd: 0 26 0; --cb: 0 10 0; }
+/* cores dos temas Bege e Black também aqui: o index.html marca data-pb antes do JS e o primeiro desenho já sai certo */
+html[data-pb="beige"] { --c: 30 41 59; --cd: 255 255 255; --cb: 255 255 255; }
+html[data-pb="black"] { --c: 232 234 220; --cd: 26 27 25; --cb: 18 19 18; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
@@ -20,6 +23,15 @@ body {
   background: repeating-linear-gradient(0deg, #00000033 0px, #00000033 1px, transparent 1px, transparent 3px);
 }
 .glow { text-shadow: 0 0 6px rgb(var(--c) / 0.53); }
+
+/* ---- Temas lisos (Bege e Black): sem riscas CRT, sem brilhos, cantos retos e linhas finas ---- */
+html[data-flat] .crt::before, html[data-flat] .scan-ov { display: none !important; }
+html[data-flat] *, html[data-flat] *::before, html[data-flat] *::after { text-shadow: none !important; }
+html[data-flat] :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl,
+  .rounded-t, .rounded-b, .rounded-t-lg, .rounded-b-lg, .rounded-t-xl, .rounded-b-xl,
+  .ai-card, .user-msg, .ai-chip, .ai-composer, .ai-side, .ai-side-new, .ai-side-item, .th-link, .rd-panel, .md pre, .md code) { border-radius: 2px !important; }
+html[data-flat] .ai-composer, html[data-flat] .rd-bar { backdrop-filter: none; background: rgb(var(--cb)); }
+html[data-flat] .tabbar { background: rgb(var(--cb)) !important; backdrop-filter: none !important; }
 
 /* ---- Painel "Alertas e clima": efeitos por estado do tempo (cortados pelos limites da caixa) ---- */
 .pb-fx { position: absolute; inset: 0; pointer-events: none; animation: pb-fade .5s ease-out both; }
@@ -49,11 +61,7 @@ body {
 @keyframes fx-pulse { 0%, 100% { opacity: .45; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.08); } }
 
 /* ---- Mascote: animações dos acessórios ---- */
-.mc .mc-sun, .mc .mc-ray, .mc .mc-glasses, .mc .mc-tail, .mc .mc-lamp { transform-box: fill-box; transform-origin: center; }
-.mc .mc-sun { animation: mc-sunpulse 2.6s ease-in-out infinite; }
-@keyframes mc-sunpulse { 0%, 100% { filter: drop-shadow(0 0 3px rgb(var(--c) / 0.5)); } 50% { filter: drop-shadow(0 0 14px rgb(var(--c))); } }
-.mc .mc-ray { animation: mc-ray 2.6s ease-in-out infinite; }
-@keyframes mc-ray { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.mc .mc-glasses, .mc .mc-tail, .mc .mc-lamp { transform-box: fill-box; transform-origin: center; }
 /* os óculos descem para o sítio e depois o explorador ajusta-os de vez em quando */
 .mc .mc-glasses { animation: mc-glasses-in .7s cubic-bezier(.3, 1.4, .5, 1) both, mc-glasses-adjust 5s ease-in-out 1.4s infinite; }
 @keyframes mc-glasses-in { from { transform: translateY(-46px) rotate(-10deg); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -67,8 +75,21 @@ body {
 .mc.mc-shiver { animation: pb-fade .45s ease-out both, mc-shiver .16s linear infinite; }
 @keyframes mc-shiver { 0%, 100% { transform: translateX(-0.7px); } 50% { transform: translateX(0.7px); } }
 
+/* ---- Sol da meteorologia (components/SunIcon.jsx): respira (mini-zoom), a auréola acende e os raios irradiam ----
+   Medidas em unidades do desenho (círculo de raio 19), por isso servem igual na mascote e no ícone pequeno.
+   A auréola usa a cor do sol (currentColor = cor do tema). Sem animação (ou com prefers-reduced-motion) fica parado, com a auréola média. */
+.sun-ico .sun-all, .sun-ico .sun-rays { transform-box: fill-box; transform-origin: center; }
+.sun-ico .sun-all { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 6px currentColor);
+  animation: sun-breathe 3.2s ease-in-out infinite; will-change: transform, filter; }
+@keyframes sun-breathe {
+  0%, 100% { transform: scale(.97); filter: drop-shadow(0 0 1px currentColor) drop-shadow(0 0 3px currentColor); }
+  50% { transform: scale(1.05); filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 13px currentColor); }
+}
+.sun-ico .sun-rays { animation: sun-radiate 3.2s ease-in-out infinite; will-change: transform, opacity; }
+@keyframes sun-radiate { 0%, 100% { transform: scale(.95) rotate(0deg); opacity: .8; } 50% { transform: scale(1.07) rotate(4deg); opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .pb-fx i, .mc, .mc * { animation: none !important; }
+  .pb-fx i, .mc, .mc *, .sun-ico * { animation: none !important; }
   .fx-drop { top: 30%; } .fx-gust { left: 30%; } .fx-fog { left: 5%; opacity: .8; } .fx-snow { top: 30%; }
 }
 

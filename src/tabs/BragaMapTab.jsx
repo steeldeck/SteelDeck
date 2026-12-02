@@ -446,7 +446,7 @@ export default function BragaMapTab() {
                 onChange={(e) => setPinName(e.target.value)}
                 placeholder={t('Nome do local...')}
                 className="w-full p-2 mb-2 rounded-sm text-xs outline-none"
-                style={{ background: '#0a0a0a', border: '1px solid rgb(var(--c) / 0.2)', color: 'rgb(var(--c))' }}
+                style={{ background: 'rgb(var(--cb))', border: '1px solid rgb(var(--c) / 0.2)', color: 'rgb(var(--c))' }}
                 autoFocus
               />
 
@@ -456,7 +456,7 @@ export default function BragaMapTab() {
                 placeholder={t('Descrição (opcional)...')}
                 rows={2}
                 className="w-full p-2 mb-3 rounded-sm text-xs outline-none resize-none"
-                style={{ background: '#0a0a0a', border: '1px solid rgb(var(--c) / 0.2)', color: 'rgb(var(--c))' }}
+                style={{ background: 'rgb(var(--cb))', border: '1px solid rgb(var(--c) / 0.2)', color: 'rgb(var(--c))' }}
               />
 
               <div className="mb-3">
@@ -546,7 +546,7 @@ export default function BragaMapTab() {
       {/* ROTA: aplicação de rota a pé 100% offline (ficheiro único src/map/rota-offline.html, em iframe isolado) */}
       <AnimatePresence>
         {tools.route && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] flex flex-col" style={{ background: '#0d0b08' }} role="dialog" aria-label={t('Rota a pé offline')}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] flex flex-col" style={{ background: 'rgb(var(--cb))' }} role="dialog" aria-label={t('Rota a pé offline')}>
             <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: '1px solid #f59e0b55', color: '#f59e0b' }}>
               <Footprints size={15} />
               <span className="flex-1 text-xs uppercase tracking-wider font-bold">{t('Rota a pé — offline')}</span>

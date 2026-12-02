@@ -63,11 +63,11 @@ export default function PipBoyStartup({ onComplete }) {
   }, [onComplete]);
 
   return (
-    <div className="fixed inset-0 z-[9999] overflow-hidden" style={{ background: '#000' }}>
+    <div className="boot-bg fixed inset-0 z-[9999] overflow-hidden" style={{ background: '#000' }}>
       {/* Arm raise animation */}
       {phase === 'arm-raise' && (
         <motion.div
-          className="absolute inset-0 flex items-end justify-center"
+          className="boot-bg absolute inset-0 flex items-end justify-center"
           initial={{ y: '100%' }}
           animate={{ y: '0%' }}
           transition={{ duration: 1.5, ease: 'easeOut' }}
@@ -132,10 +132,10 @@ export default function PipBoyStartup({ onComplete }) {
       {/* Screen turn on */}
       {phase === 'screen-on' && (
         <motion.div
-          className="absolute inset-0 flex items-center justify-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3 }}
+          className="boot-bg absolute inset-0 flex items-center justify-center"
           style={{ background: '#000' }}
         >
           {/* CRT turn-on effect */}
@@ -143,7 +143,7 @@ export default function PipBoyStartup({ onComplete }) {
             initial={{ scaleY: 0, scaleX: 0.95 }}
             animate={{ scaleY: 1, scaleX: 1 }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="w-full h-full flex items-center justify-center"
+            className="boot-bg w-full h-full flex items-center justify-center"
             style={{
               background: 'radial-gradient(ellipse at center, #0a0a0a 0%, #000 100%)',
             }}
@@ -168,7 +168,7 @@ export default function PipBoyStartup({ onComplete }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: [0, 0.3, 0] }}
               transition={{ duration: 0.4, times: [0, 0.5, 1] }}
-              className="absolute inset-0"
+              className="scan-ov absolute inset-0"
               style={{
                 background: `repeating-linear-gradient(
                   0deg,
@@ -185,7 +185,7 @@ export default function PipBoyStartup({ onComplete }) {
 
       {/* Scanline overlay always on */}
       <div 
-        className="pointer-events-none absolute inset-0"
+        className="scan-ov pointer-events-none absolute inset-0"
         style={{
           background: 'repeating-linear-gradient(0deg, rgb(var(--c) / 0.05) 0px, rgb(var(--c) / 0.05) 2px, transparent 2px, transparent 4px)',
           opacity: phase === 'screen-on' ? 1 : 0,

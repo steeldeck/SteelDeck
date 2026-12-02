@@ -914,9 +914,13 @@ function mountRadio(root, opts = {}) {
     dctx.clearRect(0, 0, W, H);
     const fmOn = state.band === 'FM';
     const small = W < 420;
-    const INK = 'rgb(var(--cb))';
+    // tema claro (html[data-tone=light]): vidro claro com marcas verde-azuladas; nos outros, vidro aceso na cor do tema e marcas escuras
+    const light = document.documentElement.dataset.tone === 'light';
+    const inkA = (a) => (light ? `rgb(13 148 136 / ${a})` : `rgb(var(--cb) / ${a})`);
+    const INK = inkA(1);
     const bg = dctx.createRadialGradient(W / 2, H * 0.45, 10, W / 2, H * 0.45, W * 0.7);
-    bg.addColorStop(0, 'rgb(var(--c) / 0.95)'); bg.addColorStop(1, 'rgb(var(--c) / 0.62)');
+    if (light) { bg.addColorStop(0, 'rgb(240 253 250)'); bg.addColorStop(1, 'rgb(204 251 241)'); }
+    else { bg.addColorStop(0, 'rgb(var(--c) / 0.95)'); bg.addColorStop(1, 'rgb(var(--c) / 0.62)'); }
     dctx.fillStyle = bg; dctx.fillRect(0, 0, W, H);
 
     const fmY = H * 0.2; const fmLine = H * 0.29; const trackY = H * 0.4; const trackH = H * 0.17; const amLine = H * 0.7; const amY = H * 0.87;
@@ -944,12 +948,12 @@ function mountRadio(root, opts = {}) {
 
     // Faixa de sintonia, marcas das emissoras e cursor preto
     const tx0 = xOf(band().min, state.band); const tx1 = xOf(band().max, state.band);
-    dctx.fillStyle = 'rgb(var(--cb) / 0.45)'; dctx.fillRect(12, trackY, W - 24, trackH);
-    dctx.fillStyle = 'rgb(var(--cb) / 0.8)';
+    dctx.fillStyle = inkA(light ? 0.12 : 0.45); dctx.fillRect(12, trackY, W - 24, trackH);
+    dctx.fillStyle = inkA(0.8);
     const markW = fmOn ? 2 : 1; // na AM as emissoras estão muito juntas: traços mais finos
     for (const st of stations()) if (st.band === state.band) dctx.fillRect(xOf(st.freq, st.band) - markW / 2, trackY + 3, markW, trackH - 6);
     const nx = clamp(xOf(state.freq[state.band], state.band), tx0, tx1);
-    dctx.fillStyle = 'rgb(var(--cb))';
+    dctx.fillStyle = INK;
     const tw = small ? 10 : 13;
     dctx.beginPath();
     if (dctx.roundRect) dctx.roundRect(nx - tw / 2, trackY - 4, tw, trackH + 8, 2); else dctx.rect(nx - tw / 2, trackY - 4, tw, trackH + 8);

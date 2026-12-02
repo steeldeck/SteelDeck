@@ -1,48 +1,53 @@
 import React, { useId } from 'react';
 import mascotPng from '../assets/mascote.png';
 import mascotFemPng from '../assets/mascote-fem.png';
-import { useSettings } from '../theme';
+import { useMascot, useSettings, THEMES } from '../theme';
+import { isFemale } from '../mascot';
 import { t } from '@/i18n';
+import { SunGlyph } from '../components/SunIcon';
 
 // Mascote da app: o explorador de chapéu escolhido pelo utilizador (src/assets/mascote.png).
 // A imagem é usada como máscara, por isso o boneco é pintado com a cor do tema ativo.
 // Os acessórios do tempo são desenhados por cima.
 // mode: 'base' | 'rain' | 'sun' | 'wind' | 'fog' | 'cold' | 'cloud'
-// fem: versão feminina (Easter egg do tema lilás); por omissão segue o tema escolhido
+// fem: força a versão (true = Mrs. Steel); por omissão segue a mascote escolhida em Definições > Mascote
 const INK = 'rgb(var(--cb))';
+// temas Bege e Black: o boneco é uma imagem desenhada (com guarda-chuva e óculos de sol já incluídos), em public/mascot/
+// (ficheiros à parte: só se descarregam os do tema ativo, e ficam guardados para usar sem internet)
+const spriteOf = (set, who, mode) => `./mascot/${set}-${who}-${mode}.webp`;
 const W = 260; const H = 429; // tamanho da imagem do boneco
 
 export default function Mascot({ mode = 'base', className = '', style, fem }) {
   const id = useId().replace(/:/g, '');
+  const mascot = useMascot();
   const { theme } = useSettings();
-  const female = fem ?? theme === 'lilac';
-  // na versão feminina a cara e o pescoço ficam um pouco mais abaixo: óculos e cachecol descem
-  const dy = female ? 18 : 0;
+  const female = fem ?? isFemale(mascot);
+  const set = THEMES.find((x) => x.id === theme)?.sprites;
+  const sprite = set ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null;
+  // na versão feminina a cara e o pescoço ficam um pouco mais abaixo: óculos e cachecol descem (nas imagens desenhadas, mais ainda)
+  const dy = sprite ? 30 : female ? 18 : 0;
   const rain = mode === 'rain'; const sun = mode === 'sun'; const wind = mode === 'wind';
   const fog = mode === 'fog'; const cold = mode === 'cold'; const cloud = mode === 'cloud';
   const acc = { fill: 'currentColor', stroke: INK, strokeWidth: 4, strokeLinejoin: 'round' };
   return (
-    <svg viewBox="-42 -64 344 497" className={`mc ${cold ? 'mc-shiver' : ''} ${wind ? 'mc-lean' : ''} ${className}`} style={{ color: 'rgb(var(--c))', filter: 'drop-shadow(0 0 6px rgb(var(--c) / 0.45))', ...style }} role="img" aria-label={female ? t('Mascote: a exploradora') : t('Mascote: o explorador')}>
+    <svg viewBox="-42 -64 344 497" className={`mc ${cold ? 'mc-shiver' : ''} ${wind ? 'mc-lean' : ''} ${className}`} style={{ overflow: 'visible', color: 'rgb(var(--c))', filter: 'drop-shadow(0 0 6px rgb(var(--c) / 0.45))', ...style }} role="img" aria-label={female ? t('Mascote: a exploradora') : t('Mascote: o explorador')}>
       <defs>
         <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
           <image href={female ? mascotFemPng : mascotPng} x="0" y="0" width={W} height={H} />
         </mask>
       </defs>
 
-      {sun && (
-        <g fill="currentColor" className="mc-sun">
-          <circle cx="262" cy="-18" r="24" />
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <rect key={a} className="mc-ray" x="259" y="-60" width="6" height="14" rx="3" transform={`rotate(${a} 262 -18)`} />)}
-        </g>
-      )}
+      {sun && <SunGlyph cx={258} cy={-16} />}
       {cloud && <path fill="currentColor" opacity=".85" d="M214-6a20 20 0 0 1 6-38 29 29 0 0 1 56 6 18 18 0 0 1-4 32z" />}
-      {rain && <rect x="222" y="-10" width="7" height="312" rx="3.500" fill="currentColor" />}
+      {rain && !sprite && <rect x="222" y="-10" width="7" height="312" rx="3.500" fill="currentColor" />}
 
       {/* o boneco */}
-      <rect x="0" y="0" width={W} height={H} fill="currentColor" mask={`url(#${id})`} />
+      {sprite
+        ? <image href={sprite} x="-42" y="-64" width="344" height="497" />
+        : <rect x="0" y="0" width={W} height={H} fill="currentColor" mask={`url(#${id})`} />}
 
-      {rain && <path {...acc} d="M-36-2a166 62 0 0 1 332 0q-28-18-55 0-28-18-56 0-27-18-55 0-28-18-56 0-27-18-55 0-28-18-55 0z" />}
-      {sun && (
+      {rain && !sprite && <path {...acc} d="M-36-2a166 62 0 0 1 332 0q-28-18-55 0-28-18-56 0-27-18-55 0-28-18-56 0-27-18-55 0-28-18-55 0z" />}
+      {sun && !sprite && (
         <g transform={dy ? `translate(0 ${dy})` : undefined}><g className="mc-glasses">
           <path fill={INK} d="M76 110h44v20a22 20 0 0 1-44 0zM142 110h44v20a22 20 0 0 1-44 0z" />
           <path stroke={INK} strokeWidth="6" strokeLinecap="round" d="M118 115h26M76 114l-22-8M186 114l22-8" />

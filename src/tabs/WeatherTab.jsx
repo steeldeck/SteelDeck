@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
-import { Cloud, RefreshCw, Loader2, Thermometer, Wind, Droplets, Eye, Sun, CloudRain, Waves, Anchor, Compass, SunMedium } from 'lucide-react';
+import { Cloud, RefreshCw, Loader2, Thermometer, Wind, Droplets, Eye, CloudRain, Waves, Anchor, Compass, SunMedium } from 'lucide-react';
+import SunIcon from '@/components/SunIcon';
 import { alpha } from '../theme';
 import { t, locale, tempVal, windVal, windUnit, tempUnit } from '@/i18n';
 import { useLoc } from '@/location';
@@ -156,11 +157,11 @@ Inclui:
   useEffect(() => onWeatherRefresh(() => refreshRef.current()), []);
 
   const getWeatherIcon = (condition) => {
-    if (!condition) return Sun;
+    if (!condition) return SunIcon; // sol creme animado, igual em todos os temas
     const c = condition.toLowerCase();
     if (c.includes('chuva') || c.includes('rain')) return CloudRain;
     if (c.includes('nublado') || c.includes('cloud') || c.includes('nuvens')) return Cloud;
-    return Sun;
+    return SunIcon;
   };
 
   if (!loc.ready) { // ainda a detetar o país: não mostra dados de um país errado

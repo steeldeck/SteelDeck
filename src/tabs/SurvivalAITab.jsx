@@ -11,6 +11,8 @@ import { requestOpen } from '@/lib/kb';
 import { aiSuggestions } from '@/data/survivalKnowledge';
 import Mascot from '../pipboy/Mascot';
 import { t, locale } from '@/i18n';
+import { useMascot } from '@/theme';
+import { mascotName } from '@/mascot';
 
 // As últimas 10 conversas ficam guardadas no dispositivo, para consulta mesmo sem rede
 const STORE = 'pb_ai_convs_v1';
@@ -80,6 +82,7 @@ function RefChip({ r }) {
 }
 
 function AiMessage({ m, streaming }) {
+  const mascot = useMascot(); // o assistente tem o nome da mascote escolhida (Mr. Steel / Mrs. Steel)
   const [copied, setCopied] = useState(false);
   const html = useMemo(() => renderMarkdown(m.text || ''), [m.text]);
   const pill = SOURCE_PILL[m.source];
@@ -89,7 +92,7 @@ function AiMessage({ m, streaming }) {
   return (
     <div className="ai-msg">
       <div className="flex items-center gap-2 mb-1.5 text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.55)' }}>
-        <span style={{ color: 'rgb(var(--c))' }}>{t('◆ Mr. Steel')}</span>
+        <span style={{ color: 'rgb(var(--c))' }}>◆ {mascotName(mascot)}</span>
         {pill && <span style={{ color: pill.color }}>· {pill.label}{m.source === 'online' && m.provider ? ` · ${m.provider}` : ''}</span>}
       </div>
       {m.notice && <p className="text-[11px] mb-2" style={{ color: '#ffaa00' }}>{m.notice}</p>}
@@ -111,6 +114,7 @@ function AiMessage({ m, streaming }) {
 }
 
 export default function SurvivalAITab() {
+  const mascot = useMascot();
   const navigate = useNavigate();
   const net = useNetwork();
   const cfg = useAiConfig(); // volta a desenhar quando a chave muda
@@ -241,7 +245,7 @@ export default function SurvivalAITab() {
     <div className="ai-tab px-4 pt-3 flex flex-col min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm uppercase tracking-wider font-bold">{t('Mr. Steel')}</h2>
+          <h2 className="text-sm uppercase tracking-wider font-bold">{mascotName(mascot)}</h2>
           <StatusBadge net={net} provider={provider} />
         </div>
         <div className="flex items-center gap-3 md:hidden">

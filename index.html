@@ -13,6 +13,15 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SteelDeck" />
     <title>SteelDeck</title>
+    <script>
+      // Aplica o tema guardado antes de a página aparecer (sem o verde a piscar no arranque nos temas Bege e Black).
+      try {
+        var th = (JSON.parse(localStorage.getItem('pb_settings')) || {}).theme;
+        if (th) document.documentElement.dataset.pb = th;
+        if (th === 'beige' || th === 'black') document.documentElement.dataset.flat = '1';
+        document.documentElement.dataset.tone = th === 'beige' ? 'light' : 'dark';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

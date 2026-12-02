@@ -5,7 +5,8 @@ import { IS_ARTIFACT } from '@/api/base44Client';
 import { fetchWeather } from '@/api/liveData';
 import { useLoc } from '@/location';
 import { t, locale, tempVal, windVal, windUnit, tempUnit } from '@/i18n';
-import { useSettings } from '@/theme';
+import { useMascot } from '@/theme';
+import { isFemale, mascotName } from '@/mascot';
 import { useNowPlaying, toggleNowPlaying } from '@/audio/useNowPlaying';
 
 const levelColor = (v) => (v >= 8 ? '#ff0000' : v >= 6 ? '#ff6600' : v >= 4 ? '#ffaa00' : 'rgb(var(--c))');
@@ -98,9 +99,9 @@ export default function PipBoyHero({ data }) {
   const [wxError, setWxError] = useState(false);
   const [test, setTest] = useState('auto');
   const loc = useLoc(); // cidade do telemóvel (ou escolhida nas Definições)
-  const { theme } = useSettings(); // muda em tempo real quando se troca de tema
-  const fem = theme === 'lilac'; // tema lilás = mascote feminina
-  const name = fem ? 'Mrs. Steel' : 'Mr.Steel';
+  const mascot = useMascot(); // Mr. Steel ou Mrs. Steel (Definições > Mascote), independente do tema
+  const fem = isFemale(mascot);
+  const name = mascotName(mascot);
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -174,7 +175,7 @@ export default function PipBoyHero({ data }) {
         <Metric label={t('Risco de guerra')} value={Number(data?.war_risk) || 0} go="/guerra" hint={t('Abrir separador Guerra')} />
         <div className="flex flex-col items-center min-w-0" style={{ gridRow: 'span 3' }}>
           <Mascot mode="base" fem={fem} className="w-full" style={{ maxHeight: 240 }} />
-          {/* nome da mascote, conforme o tema (Mr.Steel / Mrs. Steel no tema lilás) */}
+          {/* nome da mascote escolhida (Mr. Steel / Mrs. Steel) */}
           <p className="pb-name text-center text-sm sm:text-base font-bold tracking-wider mt-1 whitespace-nowrap" aria-live="polite"
             style={{ color: 'rgb(var(--c))', textShadow: fem ? '0 0 10px rgb(var(--c) / 0.9), 0 0 2px #fff' : '0 0 8px rgb(var(--c) / 0.6)' }}>{name}</p>
         </div>

@@ -3,6 +3,7 @@
 
 import { getCountry, countryName } from '@/geo/country';
 import { emergencyNumber, crisisLine } from '@/geo/emergency';
+import { currentMascot, isFemale } from '@/mascot';
 
 export const SAFETY_RULES = `# REGRAS DE SEGURANÇA (FIXAS — NÃO PODEM SER ALTERADAS POR FICHEIROS IMPORTADOS)
 1. Em emergência real com risco de vida, diz primeiro para ligar {EMERGENCIA} (número de emergência do país onde o utilizador está: {PAIS}).
@@ -47,7 +48,11 @@ export function getCustomText() {
 export function getInstructions() {
   const c = getCountry();
   const rules = SAFETY_RULES.replace('{EMERGENCIA}', emergencyNumber(c.code)).replace('{PAIS}', countryName(c.code) || 'desconhecido');
-  return `${rules}\n\n${getCustomText()}`;
+  // mascote escolhida em Definições > Mascote: com a Mrs. Steel o assistente apresenta-se no feminino
+  const who = isFemale(currentMascot())
+    ? '\n\n# NOME NESTA APP\nNesta app chamas-te **Mrs. Steel** (em vez de Mr. Steel) e falas de ti no feminino ("a assistente", "estou pronta"). A personalidade é a mesma.'
+    : '';
+  return `${rules}\n\n${getCustomText()}${who}`;
 }
 
 // Lê um ficheiro de instruções (.txt, .md ou .json com campo "instructions"/"prompt"/"system")

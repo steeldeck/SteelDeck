@@ -12,7 +12,6 @@ import { onGameCommand, reportGame, closeGamePanel, bumpSound, GAME_IDS, onEditC
 import ControlsConfig from '../game/roms/ControlsConfig';
 import { useGameRemote } from '../game/useGameRemote';
 import { mountPinball, runPreview as pinballPreview, BEST_KEY as PINBALL_BEST } from '../game/pinball';
-import { MESA_URL } from '../game/pinball/table';
 import RomLibrary, { IMPORT_EVT, ROM_PLAY_EVT } from '../game/roms/RomLibrary';
 import { mountRomPlayer } from '../game/roms/player';
 import { listRoms, clearLibrary } from '../game/roms/library';
@@ -35,16 +34,14 @@ const CARD = {
   pinball: { badge: t('Novo'), meta: t('Pinball · mesa'), text: t('Mesa pós-apocalíptica com rampas, túneis, o abrigo do mascote e modo noturno. Enche o núcleo para completar o bunker.'), foot: t('Missões · modo noturno · ecrã inteiro') },
 };
 const bestOf = (id) => (id === 'pinball' ? loadBest(PINBALL_BEST).toLocaleString() : id === 'erawar' ? null : String(loadBest(LCD_INFO[id].best)).padStart(LCD_INFO[id].digits, '0'));
-// capa do cartão: a mesa do pinball, um ecrã LCD para os retro e um emblema para a Guerra das Eras
-function GameCover({ id, icon: Icon }) {
-  const frame = { width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)' };
-  if (id === 'pinball') return <div className="shrink-0 rounded-sm overflow-hidden" style={frame}><img src={MESA_URL} alt="" className="w-full h-full object-cover" style={{ objectPosition: '50% 30%' }} /></div>;
-  const lcd = id === 'space' || id === 'snake';
+// capa do cartão: a capa de cada jogo da casa (public/covers/), com o ícone do jogo enquanto a imagem não chega
+const COVER = { erawar: 'eras', space: 'patrulha', snake: 'cobra', pinball: 'flipper' };
+function GameCover({ id, name, icon: Icon }) {
+  const frame = { width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)', background: 'rgb(var(--cb))' };
   return (
-    <div className="shrink-0 rounded-sm overflow-hidden flex flex-col items-center justify-center gap-2 relative" style={{ ...frame, background: lcd ? 'linear-gradient(180deg, #9fc4a3, #6f9a76)' : 'radial-gradient(circle at 50% 35%, rgb(var(--c) / 0.35), rgb(var(--cb)) 75%)' }}>
-      <Icon size={34} style={{ color: lcd ? '#1d2b1f' : 'rgb(var(--c))', filter: lcd ? 'none' : 'drop-shadow(0 0 6px rgb(var(--c) / 0.7))' }} />
-      <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: lcd ? '#1d2b1f' : '#ffb000' }}>{lcd ? 'LCD' : '8-BIT'}</span>
-      <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.08) 0 1px, transparent 1px 3px)' }} />
+    <div className="shrink-0 rounded-sm overflow-hidden relative flex items-center justify-center" style={frame}>
+      <Icon size={30} style={{ color: 'rgb(var(--c) / 0.4)' }} aria-hidden />
+      {COVER[id] && <img src={`./covers/${COVER[id]}.webp`} alt={name} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />}
     </div>
   );
 }
@@ -416,7 +413,7 @@ export default function MiniGameTab() {
             <li key={gm.id}>
               <button type="button" role="tab" aria-selected={on} onClick={() => pickGame(gm.id)} className="w-full flex gap-3 p-2.5 rounded-md text-left rd-card"
                 style={{ background: on ? 'linear-gradient(180deg, rgb(var(--c) / 0.14), rgb(var(--cb) / 0.85))' : 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: `1px solid rgb(var(--c) / ${on ? 0.9 : 0.3})`, boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' }}>
-                <GameCover id={gm.id} icon={gm.icon} />
+                <GameCover id={gm.id} name={gm.name} icon={gm.icon} />
                 <span className="flex-1 min-w-0 flex flex-col">
                   <span className="self-start text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: on ? '#ffb000' : 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{on ? t('◆ Escolhido') : c.badge}</span>
                   <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))' }}>{gm.name}</span>
@@ -486,7 +483,7 @@ export default function MiniGameTab() {
       <section className="rounded-md overflow-hidden" style={box}>
         <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)' }}>
           <Preview />
-          <div className="absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px)' }} />
+          <div className="scan-ov absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px)' }} />
         </div>
         <div className="p-4">
           <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>{t('GUERRA DAS ERAS')}</h3>

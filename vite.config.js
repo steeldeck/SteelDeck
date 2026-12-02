@@ -21,7 +21,7 @@ function serviceWorker() {
         }
       };
       walk(outDir);
-      const precache = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('icons/tempo/') && f !== 'guia-steeldeck.pdf') /* o guia fica guardado no IndexedDB da estante */ /* miniaturas das notificações: só se descarregam quando chega uma */.sort()];
+      const precache = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('icons/tempo/') && !f.startsWith('mascot/') && f !== 'guia-steeldeck.pdf') /* o guia fica guardado no IndexedDB da estante */ /* miniaturas das notificações: só se descarregam quando chega uma */.sort()];
       // Versão = impressão digital do conteúdo da app (não a hora): a publicação de hora a hora das notícias reconstrói o site,
       // mas se o código não mudou o sw.js fica igual e o telemóvel não mostra "NOVA VERSÃO INSTALADA". As notícias (data/)
       // ficam de fora porque já são pedidas à rede primeiro; a lista de emissoras só conta quando muda de facto.

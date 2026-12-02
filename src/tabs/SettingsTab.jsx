@@ -1,6 +1,8 @@
 import React from 'react';
-import { Settings, Languages, MapPin, LocateFixed, Palette, LayoutGrid, ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw, Bell, Info, ChevronDown } from 'lucide-react';
-import { THEMES, useSettings, setSettings, resetSettings, orderTabs } from '../theme';
+import { Settings, Languages, MapPin, LocateFixed, Palette, LayoutGrid, ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw, Bell, Info, ChevronDown, Smile } from 'lucide-react';
+import { THEMES, useSettings, setSettings, resetSettings, orderTabs, useMascot, useIsLight } from '../theme';
+import { MASCOTS, isFemale } from '../mascot';
+import Mascot from '../pipboy/Mascot';
 import { TABS } from '../HotBar';
 import NotificationsTab from './NotificationsTab';
 import AiSettings from '../pipboy/AiSettings';
@@ -27,6 +29,39 @@ export function switchLang(id) {
 
 const box = { background: 'rgb(var(--cd) / 0.4)', border: '1px solid rgb(var(--c) / 0.2)' };
 const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' };
+
+// Escolha da mascote (painel, clima, assistente e miniaturas das notificações), independente do tema de cores
+function MascotSection() {
+  const mascot = useMascot();
+  return (
+    <section className="p-3 rounded-sm mb-4" style={box}>
+      <Title icon={Smile}>{t('Mascote')}</Title>
+      <p className="text-[10px] mb-3" style={{ color: 'rgb(var(--c) / 0.6)' }}>
+        {t('Escolhe quem aparece no painel, no clima, no assistente e nas notificações. Funciona com qualquer tema de cores.')}
+      </p>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Mascote')}>
+        {MASCOTS.map((m) => {
+          const on = mascot === m.id;
+          return (
+            <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setSettings({ mascot: m.id })}
+              className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-sm text-xs"
+              style={{ ...btn, border: `1px solid rgb(var(--c) / ${on ? 1 : 0.3})`, boxShadow: on ? '0 0 10px rgb(var(--c) / 0.5)' : 'none' }}>
+              <Mascot mode="base" fem={isFemale(m.id)} style={{ height: 96, width: 'auto', opacity: on ? 1 : 0.6 }} />
+              <span className="font-bold uppercase tracking-wider">{m.name}{on ? ' ✓' : ''}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// cor de um tema legível em fundo branco: os quase brancos (Branco, Black) escurecem; os outros ficam como são
+function readableOnWhite(c) {
+  const [r, g, b] = c.split(' ').map(Number);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum > 0.8 ? `rgb(${Math.round(r * 0.45)} ${Math.round(g * 0.45)} ${Math.round(b * 0.45)})` : `rgb(${c})`;
+}
 
 function Title({ icon: Icon, children }) {
   return (
@@ -147,6 +182,7 @@ function ConfirmReset({ onCancel, onConfirm }) {
 
 export default function SettingsTab() {
   const s = useSettings();
+  const light = useIsLight(); // tema claro: a escolha de tema mostra caixas sem fundo
   const lang = useLang();
   const tabs = orderTabs(TABS, s.order);
   const [aboutOpen, setAboutOpen] = React.useState(false);
@@ -221,17 +257,25 @@ export default function SettingsTab() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {THEMES.map((th) => {
             const on = s.theme === th.id;
+            // tema claro ativo: caixas sem fundo, cada nome na cor do seu tema (os quase brancos escurecem para se lerem)
+            const ink = light ? readableOnWhite(th.c) : `rgb(${th.c})`;
             return (
               <button key={th.id} type="button" onClick={() => setSettings({ theme: th.id })} aria-pressed={on}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-sm text-xs text-left"
-                style={{ background: `rgb(${th.cd})`, border: `1px solid rgb(${th.c} / ${on ? 1 : 0.35})`, color: `rgb(${th.c})`, boxShadow: on ? `0 0 10px rgb(${th.c} / 0.5)` : 'none' }}>
-                <span className="w-3 h-3 rounded-full shrink-0" style={{ background: `rgb(${th.c})`, boxShadow: `0 0 6px rgb(${th.c})` }} />
+                className="pb-swatch flex items-center gap-2 px-3 py-2.5 rounded-sm text-xs text-left"
+                style={light
+                  ? { '--sw': ink, background: 'transparent', border: `1px solid ${on ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.2)'}`, color: 'var(--sw)', fontWeight: on ? 700 : 400 }
+                  : { '--sw': ink, background: `rgb(${th.cd})`, border: `1px solid rgb(${th.c} / ${on ? 1 : 0.35})`, color: 'var(--sw)', boxShadow: on ? `0 0 10px rgb(${th.c} / 0.5)` : 'none' }}>
+                {/* bolinha na cor do tema, com um anel preto fino à volta */}
+                <span className="w-3 h-3 rounded-full shrink-0" style={{ background: `rgb(${th.dot || th.c})`, border: '1px solid #000', boxShadow: light ? 'none' : `0 0 6px rgb(${th.dot || th.c})` }} />
                 <span className="min-w-0">{t(th.label)}{on ? ' ✓' : ''}</span>
               </button>
             );
           })}
         </div>
       </section>
+
+      {/* Mascote: Mr. Steel ou Mrs. Steel, com qualquer tema */}
+      <MascotSection />
 
       {/* Barra de navegação */}
       <section className="p-3 rounded-sm mb-4" style={box}>

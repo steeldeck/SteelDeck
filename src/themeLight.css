@@ -1,0 +1,190 @@
+/* Tema "Claro / Beje limpo" (theme.js: id 'beige', light: true). Tokens e regras num só sítio, só com html[data-tone="light"].
+   O tema define --cb/--cd brancos e --c ardósia escura; aqui ficam: a cor de cada separador (--ac), o fim das riscas e
+   brilhos, os títulos e ícones coloridos, as cores fortes legíveis em branco, os estados ativos e a barra de baixo.
+   Não muda lógica nenhuma: só aparência. */
+html[data-tone="light"] {
+  color-scheme: light;
+  --ac: 37 99 235;                 /* cor do separador ativo (muda com html[data-tab]) */
+  --l-border: 226 232 240;         /* bordas finas (#E2E8F0) */
+  --l-muted: 100 116 139;          /* texto secundário / itens inativos */
+  --l-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
+}
+/* ---- cor de cada separador: no <html> (aba ativa) e em cada botão da barra de baixo ---- */
+html[data-tone="light"][data-tab="dashboard"], html[data-tone="light"] [data-tabid="dashboard"] { --ac: 37 99 235; }
+html[data-tone="light"][data-tab="guerra"], html[data-tone="light"] [data-tabid="guerra"] { --ac: 220 38 38; }
+html[data-tone="light"][data-tab="economia"], html[data-tone="light"] [data-tabid="economia"] { --ac: 5 150 105; }
+html[data-tone="light"][data-tab="ciber"], html[data-tone="light"] [data-tabid="ciber"] { --ac: 79 70 229; }
+html[data-tone="light"][data-tab="greves"], html[data-tone="light"] [data-tabid="greves"] { --ac: 234 88 12; }
+html[data-tone="light"][data-tab="catastrofes"], html[data-tone="light"] [data-tabid="catastrofes"] { --ac: 225 29 72; }
+html[data-tone="light"][data-tab="meteo"], html[data-tone="light"] [data-tabid="meteo"] { --ac: 2 132 199; }
+html[data-tone="light"][data-tab="radio"], html[data-tone="light"] [data-tabid="radio"] { --ac: 13 148 136; }
+html[data-tone="light"][data-tab="musica"], html[data-tone="light"] [data-tabid="musica"] { --ac: 147 51 234; }
+html[data-tone="light"][data-tab="minijogo"], html[data-tone="light"] [data-tabid="minijogo"] { --ac: 22 163 74; }
+html[data-tone="light"][data-tab="pizza"], html[data-tone="light"] [data-tabid="pizza"] { --ac: 217 119 6; }
+html[data-tone="light"][data-tab="assistente"], html[data-tone="light"] [data-tabid="assistente"] { --ac: 124 58 237; }
+html[data-tone="light"][data-tab="conhecimento"], html[data-tone="light"] [data-tabid="conhecimento"] { --ac: 8 145 178; }
+html[data-tone="light"][data-tab="manual"], html[data-tone="light"] [data-tabid="manual"] { --ac: 101 163 13; }
+html[data-tone="light"][data-tab="mapa"], html[data-tone="light"] [data-tabid="mapa"] { --ac: 15 118 110; }
+html[data-tone="light"][data-tab="idu"], html[data-tone="light"] [data-tabid="idu"] { --ac: 190 24 93; }
+html[data-tone="light"][data-tab="definicoes"], html[data-tone="light"] [data-tabid="definicoes"] { --ac: 71 85 105; }
+
+/* ---- superfícies lisas: sem riscas CRT, sem texturas, sem brilhos ---- */
+html[data-tone="light"] .crt::before, html[data-tone="light"] .scan-ov { display: none !important; }
+html[data-tone="light"] body, html[data-tone="light"] .crt { background: #fff; }
+html[data-tone="light"] body * { text-shadow: none !important; }
+html[data-tone="light"] .boot-bg { background: #fff !important; }
+html[data-tone="light"] svg.mc { filter: none !important; }                     /* mascote sem auréola escura */
+html[data-tone="light"] .sun-ico { color: #f59e0b; }                             /* sol: âmbar vivo */
+html[data-tone="light"] [style*="box-shadow: 0 0"][style*="rgb(var(--c)"] { box-shadow: 0 0 0 1px rgb(var(--ac) / 0.55), var(--l-shadow) !important; }
+
+/* ---- barra de estado e avisos: brancos, borda fina, texto legível ---- */
+html[data-tone="light"] .sim-banner, html[data-tone="light"] .warn-box { background: #fffbeb !important; color: #b45309 !important; border-color: #fde68a !important; }
+html[data-tone="light"] .warn-box p { color: #b45309 !important; }
+
+/* ---- títulos coloridos: cabeçalhos das abas e das secções na cor do separador ---- */
+html[data-tone="light"] main :is(h1, h2, h3):not([style*="color: rgb("]), html[data-tone="light"] main :is(h1, h2, h3)[style*="color: rgb(var(--c)"],
+html[data-tone="light"] [role="dialog"] :is(h2, h3):not([style*="color: rgb("]), html[data-tone="light"] [role="dialog"] :is(h2, h3)[style*="color: rgb(var(--c)"] { color: rgb(var(--ac)) !important; }
+
+/* ---- estados ativos (botões escolhidos, barras de progresso, indicador da aba): na cor do separador ---- */
+html[data-tone="light"] [style*="background: rgb(var(--c))"] { background: rgb(var(--ac)) !important; }
+
+/* ---- ícones coloridos: os que usam a cor do tema passam para a cor do separador; alguns têm cor própria ---- */
+html[data-tone="light"] svg.lucide:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide[style*="color: rgb(var(--c)"] { color: rgb(var(--ac)) !important; }
+html[data-tone="light"] svg.lucide-refresh-cw:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-refresh-cw[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-rotate-ccw:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-rotate-ccw[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-loader-circle:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-loader-circle[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-download:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-download[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-upload:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-upload[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-cloud-download:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cloud-download[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-share-2:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-share-2[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-external-link:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-external-link[style*="color: rgb(var(--c)"] { color: #0284c7 !important; }
+html[data-tone="light"] svg.lucide-cloud:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cloud[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-cloud-rain:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cloud-rain[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-cloud-drizzle:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cloud-drizzle[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-cloud-snow:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cloud-snow[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-droplets:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-droplets[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-droplet:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-droplet[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-waves:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-waves[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-umbrella:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-umbrella[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-snowflake:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-snowflake[style*="color: rgb(var(--c)"] { color: #0ea5e9 !important; }
+html[data-tone="light"] svg.lucide-sun:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-sun[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-sun-medium:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-sun-medium[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-zap:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-zap[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-bell:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-bell[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-bell-ring:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-bell-ring[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-lightbulb:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-lightbulb[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-star:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-star[style*="color: rgb(var(--c)"] { color: #f59e0b !important; }
+html[data-tone="light"] svg.lucide-triangle-alert:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-triangle-alert[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-circle-alert:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-circle-alert[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-octagon-alert:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-octagon-alert[style*="color: rgb(var(--c)"] { color: #d97706 !important; }
+html[data-tone="light"] svg.lucide-thermometer:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-thermometer[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-trash-2:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-trash-2[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-skull:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-skull[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-heart-pulse:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-heart-pulse[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-flame:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-flame[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-map-pin:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-map-pin[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-siren:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-siren[style*="color: rgb(var(--c)"] { color: #dc2626 !important; }
+html[data-tone="light"] svg.lucide-wind:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-wind[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-radio:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-radio[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-antenna:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-antenna[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-compass:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-compass[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-anchor:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-anchor[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-navigation:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-navigation[style*="color: rgb(var(--c)"] { color: #0d9488 !important; }
+html[data-tone="light"] svg.lucide-music:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-music[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-disc-3:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-disc-3[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-headphones:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-headphones[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-volume-2:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-volume-2[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-volume-1:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-volume-1[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-mic:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-mic[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-bot:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-bot[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-brain-circuit:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-brain-circuit[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-sparkles:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-sparkles[style*="color: rgb(var(--c)"] { color: #9333ea !important; }
+html[data-tone="light"] svg.lucide-gamepad-2:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-gamepad-2[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-play:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-play[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-circle-check:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-circle-check[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-check:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-check[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-trending-up:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-trending-up[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-shield-check:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-shield-check[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-battery-charging:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-battery-charging[style*="color: rgb(var(--c)"] { color: #16a34a !important; }
+html[data-tone="light"] svg.lucide-folder:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-folder[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-folder-open:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-folder-open[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-file:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-file[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-file-text:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-file-text[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-files:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-files[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-book:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-book[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-book-open:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-book-open[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-library:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-library[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-id-card:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-id-card[style*="color: rgb(var(--c)"] { color: #ca8a04 !important; }
+html[data-tone="light"] svg.lucide-trending-down:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-trending-down[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-heart:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-heart[style*="color: rgb(var(--c)"] { color: #e11d48 !important; }
+html[data-tone="light"] svg.lucide-shield:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-shield[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-shield-alert:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-shield-alert[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-lock:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-lock[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-wifi:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-wifi[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-globe:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-globe[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-cpu:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-cpu[style*="color: rgb(var(--c)"] { color: #4f46e5 !important; }
+html[data-tone="light"] svg.lucide-megaphone:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-megaphone[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-pizza:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-pizza[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-utensils:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-utensils[style*="color: rgb(var(--c)"] { color: #ea580c !important; }
+html[data-tone="light"] svg.lucide-x:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-x[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-chevron-down:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-chevron-down[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-chevron-up:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-chevron-up[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-chevron-left:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-chevron-left[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-chevron-right:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-chevron-right[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-more-horizontal:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-more-horizontal[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-grip-vertical:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-grip-vertical[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-settings:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-settings[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-eye:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-eye[style*="color: rgb(var(--c)"], html[data-tone="light"] svg.lucide-eye-off:not([style*="color: rgb("]), html[data-tone="light"] svg.lucide-eye-off[style*="color: rgb(var(--c)"] { color: #64748b !important; }
+/* ícones dentro de um botão ativo (fundo na cor do separador, texto branco): ficam brancos como o texto */
+html[data-tone="light"] [style*="background: rgb(var(--c))"] svg.lucide { color: inherit !important; }
+
+/* ---- cores fortes dos temas escuros -> tons legíveis em branco (texto e ícones com cor própria) ---- */
+html[data-tone="light"] [style^="color: rgb(255, 170, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 170, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 170, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 170, 0,"],
+html[data-tone="light"] [style^="color: rgb(255, 176, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 176, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 176, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 176, 0,"],
+html[data-tone="light"] [style^="color: rgb(245, 158, 11)"],
+html[data-tone="light"] [style^="color: rgba(245, 158, 11,"],
+html[data-tone="light"] [style*="; color: rgb(245, 158, 11)"],
+html[data-tone="light"] [style*="; color: rgba(245, 158, 11,"],
+html[data-tone="light"] [style^="color: rgb(255, 153, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 153, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 153, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 153, 0,"],
+html[data-tone="light"] [style^="color: rgb(245, 184, 46)"],
+html[data-tone="light"] [style^="color: rgba(245, 184, 46,"],
+html[data-tone="light"] [style*="; color: rgb(245, 184, 46)"],
+html[data-tone="light"] [style*="; color: rgba(245, 184, 46,"],
+html[data-tone="light"] [style^="color: rgb(255, 204, 51)"],
+html[data-tone="light"] [style^="color: rgba(255, 204, 51,"],
+html[data-tone="light"] [style*="; color: rgb(255, 204, 51)"],
+html[data-tone="light"] [style*="; color: rgba(255, 204, 51,"] { color: #b45309 !important; }
+html[data-tone="light"] [style^="color: rgb(255, 102, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 102, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 102, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 102, 0,"],
+html[data-tone="light"] [style^="color: rgb(255, 153, 68)"],
+html[data-tone="light"] [style^="color: rgba(255, 153, 68,"],
+html[data-tone="light"] [style*="; color: rgb(255, 153, 68)"],
+html[data-tone="light"] [style*="; color: rgba(255, 153, 68,"],
+html[data-tone="light"] [style^="color: rgb(255, 138, 106)"],
+html[data-tone="light"] [style^="color: rgba(255, 138, 106,"],
+html[data-tone="light"] [style*="; color: rgb(255, 138, 106)"],
+html[data-tone="light"] [style*="; color: rgba(255, 138, 106,"] { color: #c2410c !important; }
+html[data-tone="light"] [style^="color: rgb(255, 0, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 0, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 0, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 0, 0,"],
+html[data-tone="light"] [style^="color: rgb(239, 68, 68)"],
+html[data-tone="light"] [style^="color: rgba(239, 68, 68,"],
+html[data-tone="light"] [style*="; color: rgb(239, 68, 68)"],
+html[data-tone="light"] [style*="; color: rgba(239, 68, 68,"],
+html[data-tone="light"] [style^="color: rgb(255, 102, 102)"],
+html[data-tone="light"] [style^="color: rgba(255, 102, 102,"],
+html[data-tone="light"] [style*="; color: rgb(255, 102, 102)"],
+html[data-tone="light"] [style*="; color: rgba(255, 102, 102,"],
+html[data-tone="light"] [style^="color: rgb(255, 136, 136)"],
+html[data-tone="light"] [style^="color: rgba(255, 136, 136,"],
+html[data-tone="light"] [style*="; color: rgb(255, 136, 136)"],
+html[data-tone="light"] [style*="; color: rgba(255, 136, 136,"],
+html[data-tone="light"] [style^="color: rgb(255, 106, 74)"],
+html[data-tone="light"] [style^="color: rgba(255, 106, 74,"],
+html[data-tone="light"] [style*="; color: rgb(255, 106, 74)"],
+html[data-tone="light"] [style*="; color: rgba(255, 106, 74,"],
+html[data-tone="light"] [style^="color: rgb(255, 85, 85)"],
+html[data-tone="light"] [style^="color: rgba(255, 85, 85,"],
+html[data-tone="light"] [style*="; color: rgb(255, 85, 85)"],
+html[data-tone="light"] [style*="; color: rgba(255, 85, 85,"],
+html[data-tone="light"] [style^="color: rgb(255, 42, 42)"],
+html[data-tone="light"] [style^="color: rgba(255, 42, 42,"],
+html[data-tone="light"] [style*="; color: rgb(255, 42, 42)"],
+html[data-tone="light"] [style*="; color: rgba(255, 42, 42,"] { color: #dc2626 !important; }
+html[data-tone="light"] [style^="color: rgb(0, 170, 255)"],
+html[data-tone="light"] [style^="color: rgba(0, 170, 255,"],
+html[data-tone="light"] [style*="; color: rgb(0, 170, 255)"],
+html[data-tone="light"] [style*="; color: rgba(0, 170, 255,"],
+html[data-tone="light"] [style^="color: rgb(51, 204, 255)"],
+html[data-tone="light"] [style^="color: rgba(51, 204, 255,"],
+html[data-tone="light"] [style*="; color: rgb(51, 204, 255)"],
+html[data-tone="light"] [style*="; color: rgba(51, 204, 255,"] { color: #0284c7 !important; }
+html[data-tone="light"] [style^="color: rgb(255, 204, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 204, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 204, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 204, 0,"],
+html[data-tone="light"] [style^="color: rgb(255, 208, 0)"],
+html[data-tone="light"] [style^="color: rgba(255, 208, 0,"],
+html[data-tone="light"] [style*="; color: rgb(255, 208, 0)"],
+html[data-tone="light"] [style*="; color: rgba(255, 208, 0,"] { color: #a16207 !important; }
+html[data-tone="light"] [style^="color: rgb(34, 197, 94)"],
+html[data-tone="light"] [style^="color: rgba(34, 197, 94,"],
+html[data-tone="light"] [style*="; color: rgb(34, 197, 94)"],
+html[data-tone="light"] [style*="; color: rgba(34, 197, 94,"],
+html[data-tone="light"] [style^="color: rgb(0, 255, 65)"],
+html[data-tone="light"] [style^="color: rgba(0, 255, 65,"],
+html[data-tone="light"] [style*="; color: rgb(0, 255, 65)"],
+html[data-tone="light"] [style*="; color: rgba(0, 255, 65,"],
+html[data-tone="light"] [style^="color: rgb(0, 255, 136)"],
+html[data-tone="light"] [style^="color: rgba(0, 255, 136,"],
+html[data-tone="light"] [style*="; color: rgb(0, 255, 136)"],
+html[data-tone="light"] [style*="; color: rgba(0, 255, 136,"] { color: #15803d !important; }
+html[data-tone="light"] [style^="color: rgb(204, 51, 255)"],
+html[data-tone="light"] [style^="color: rgba(204, 51, 255,"],
+html[data-tone="light"] [style*="; color: rgb(204, 51, 255)"],
+html[data-tone="light"] [style*="; color: rgba(204, 51, 255,"] { color: #9333ea !important; }
+
+/* ---- barra de navegação de baixo: branca, cada ícone na cor do seu separador, o ativo destacado ---- */
+html[data-tone="light"] .tabbar { background: #fff !important; border-top: 1px solid rgb(var(--l-border)) !important; backdrop-filter: none !important; box-shadow: 0 -1px 3px rgb(15 23 42 / 0.04); }
+html[data-tone="light"] .tabbar [data-tabid] { color: rgb(var(--l-muted)) !important; background: transparent !important; }
+html[data-tone="light"] .tabbar [data-tabid] svg.lucide { color: rgb(var(--ac)) !important; opacity: .85; }
+html[data-tone="light"] .tabbar [data-tabid][aria-current="page"] { color: rgb(var(--ac)) !important; background: rgb(var(--ac) / 0.08) !important; font-weight: 700; }
+html[data-tone="light"] .tabbar [data-tabid][aria-current="page"] svg.lucide { opacity: 1; }
+
+
+/* ---- Painel: cartão "Alertas e clima" branco (sem o degradê cinzento) ---- */
+html[data-tone="light"] .pb-wx { background: #fff !important; border: 1px solid rgb(var(--l-border)) !important; }
+
+/* ---- Rádio: aparelho claro e legível (sem o corpo escuro, sem sombras pretas, sem riscas no ecrã) ---- */
+html[data-tone="light"] .rf-root { --rf-green: rgb(var(--ac)); --rf-green2: rgb(var(--ac)); --rf-dim: rgb(var(--l-muted)); --rf-ring: rgb(var(--l-border));
+  --rf-amber: #b45309; --rf-needle: #dc2626; }
+html[data-tone="light"] .rf-chassis { background: #f8fafc !important; border: 1px solid rgb(var(--l-border)) !important; box-shadow: none !important; }
+html[data-tone="light"] .rf-panelbox, html[data-tone="light"] .rf-screen { box-shadow: inset 0 0 0 1px rgb(var(--l-border)) !important; }
+html[data-tone="light"] :is(.rf-title, .rf-artsvg) { filter: none !important; }
+html[data-tone="light"] .rf-knobwrap { color: rgb(var(--l-muted)) !important; }
+html[data-tone="light"] .rf-off :is(.rf-artsvg, .rf-screen canvas) { opacity: .4 !important; }   /* desligado, mas legível */
+html[data-flat] :is(.rf-artsvg, .rf-screen)::after { display: none !important; }                 /* riscas do ecrã do rádio */
+
+/* ---- Jogo: cartões da lista lisos (o escolhido com um toque da cor do separador, sem degradê) ---- */
+html[data-tone="light"] .rd-card { background: #fff !important; }
+html[data-tone="light"] .rd-card[aria-selected="true"] { background: rgb(var(--ac) / 0.06) !important; border-color: rgb(var(--ac)) !important; }

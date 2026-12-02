@@ -11,6 +11,7 @@ import { syncPush } from './push';
 import { getLoc } from '@/location';
 import { t, isEn } from '@/i18n';
 import { isValidStrikeNotice } from '../lib/strikeFilter';
+import { currentMascot, thumbDir } from '@/mascot';
 
 export const ANTECEDENCIA_DIAS = 2;
 const STATE_CACHE = 'pipboy-avisos';
@@ -63,9 +64,9 @@ function readPrefs() {
 function enabledInSettings() { return readPrefs().greves_enabled !== false; }
 
 // ---------- entrega ----------
-// cor da app escolhida (as miniaturas das notificações existem nas 5 cores)
-const themeId = () => { try { const t = JSON.parse(localStorage.getItem('pb_settings') || '{}').theme; return /^(green|white|amber|blue|red|lilac)$/.test(t) ? t : 'green'; } catch { return 'green'; } };
-const thumb = (mode = 'base') => `./icons/tempo/${themeId()}/${mode}.png`;
+// cor da app e mascote escolhidas: as miniaturas existem nas 6 cores, com o Mr. Steel (<cor>/) e a Mrs. Steel (<cor>-mrs/)
+const themeId = () => { try { return JSON.parse(localStorage.getItem('pb_settings') || '{}').theme || 'green'; } catch { return 'green'; } };
+const thumb = (mode = 'base') => `./icons/tempo/${thumbDir(themeId(), currentMascot())}/${mode}.png`;
 
 async function systemNotify({ title, body, icon, url }, tag) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -148,8 +149,8 @@ export async function checkStrikeAlerts() {
     const st = await readState();
     st.enabled = enabled;
     st.prefs = readPrefs();
-    // cor da app escolhida neste telemóvel: as miniaturas das notificações usam a mesma (public/icons/tempo/<cor>/)
-    try { st.theme = JSON.parse(localStorage.getItem('pb_settings') || '{}').theme || 'green'; } catch { st.theme = 'green'; }
+    // cor e mascote escolhidas neste telemóvel: as miniaturas das notificações usam as mesmas (public/icons/tempo/<pasta>/)
+    st.theme = themeId(); st.mascot = currentMascot(); st.thumbDir = thumbDir(st.theme, st.mascot);
     if (enabled) {
       // greves do país detetado (ficheiro de notícias desse país; já vêm filtradas na língua certa)
       invalidateNews();

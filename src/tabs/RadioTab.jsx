@@ -50,7 +50,7 @@ export default function RadioTab() {
   return (
     <div>
       {IS_ARTIFACT && (
-        <div className="mx-3 mt-3 p-3 rounded-sm text-center" style={{ background: '#331a00', border: '1px solid #ffaa0066' }}>
+        <div className="warn-box mx-3 mt-3 p-3 rounded-sm text-center" style={{ background: '#331a00', border: '1px solid #ffaa0066' }}>
           <p className="text-xs" style={{ color: '#ffaa00' }}>
             {t('Dentro do claude.ai o som das emissoras está bloqueado. Aqui só se ouve a estática.')}
           </p>
