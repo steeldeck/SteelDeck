@@ -252,3 +252,7 @@ html[data-tone="light"] .rp-dev-in { background: #fff !important; box-shadow: in
 html[data-tone="light"] .rp-dev > div:last-child { color: rgb(var(--l-muted)) !important; }
 /* ícones dentro de botões com fundo na cor do separador (separador ativo, botão principal): brancos */
 html[data-tone="light"] :is(.ccfg-tabs button.on, .ccfg-btn.is-main, .rf-actions button[aria-expanded="true"]) svg.lucide { color: #fff !important; }
+
+/* ---- Ecrã inteiro dos jogos: fundo branco (não preto) ---- */
+html[data-tone="light"] :is(.ew.ew-fs, .pbl.is-fs, .pbl:fullscreen, .emp.emp-fs, .lcd.is-fs) { background: #fff !important; }
+html[data-tone="light"] .ew-fs .ew-screen { box-shadow: 0 0 0 2px #1f2937 !important; }

@@ -33,10 +33,9 @@ const TEMPLATE = `
   <span class="ew-label">${tr('TREINO')}</span>
   <div class="ew-queue" data-ew="queue"></div>
   <span class="ew-era" data-ew="eras"></span>
-  <span class="ew-audio"><button type="button" data-ew="mus" aria-pressed="true">${tr('&#9835; MÚSICA')}</button><button type="button" data-ew="snd" aria-pressed="true">${tr('&#9836; EFEITOS')}</button></span>
+  <span class="ew-audio"><button type="button" data-ew="mus" aria-pressed="true">${tr('&#9835; MÚSICA')}</button><button type="button" data-ew="snd" aria-pressed="true">${tr('&#9836; EFEITOS')}</button><button type="button" class="ew-fsb" data-ew="fs" aria-pressed="false" aria-label="${tr('Ecrã inteiro')}">⛶ ${tr('ECRÃ')}</button></span>
 </div>
 <div class="ew-screen" data-ew="screen">
-  <button type="button" class="ew-fsbtn" data-ew="fs" aria-pressed="false">${tr('&#10530; ECRÃ INTEIRO')}</button>
   <canvas data-ew="canvas" width="${CANVAS.w}" height="${CANVAS.h}" aria-label="${tr('Campo de batalha')}"></canvas>
   <span class="ew-hp l" data-ew="hp0">500 HP</span><span class="ew-hp r" data-ew="hp1">500 HP</span>
   <div class="ew-banner" data-ew="banner" hidden></div>
@@ -201,7 +200,7 @@ export function mountEraWar(root, { difficulty = 'medium', onExit = () => {} } =
   let fsOn = false;
   const setFs = (on) => {
     fsOn = on; root.classList.toggle('ew-fs', on);
-    el.fs.setAttribute('aria-pressed', String(on)); reportGame({ fullscreen: on }); el.fs.innerHTML = on ? tr('&#10529; SAIR DO ECRÃ INTEIRO') : tr('&#10530; ECRÃ INTEIRO');
+    el.fs.setAttribute('aria-pressed', String(on)); reportGame({ fullscreen: on }); // o botão ⛶ ECRÃ fica aceso enquanto está em ecrã inteiro
     document.documentElement.style.overflow = on ? 'hidden' : '';
   };
   on(el.fs, 'click', async () => {

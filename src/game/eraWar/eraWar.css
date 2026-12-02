@@ -100,7 +100,7 @@
 .ew-audio { display: inline-flex; gap: 4px; }
 .ew-audio button { font: inherit; font-size: 9px; letter-spacing: .1em; padding: 2px 7px; cursor: pointer; color: var(--ew-dim); background: rgb(var(--cb)); border: 1px solid var(--ew-line); border-radius: 2px; }
 .ew-audio button[aria-pressed="true"] { color: var(--ew); border-color: var(--ew); }
-.ew-audio button[aria-pressed="false"] { text-decoration: line-through; }
+.ew-audio button[aria-pressed="false"]:not(.ew-fsb) { text-decoration: line-through; } /* som desligado (o ⛶ ECRÃ não) */
 
 /* Caricas: ícone da moeda */
 .ew-caps > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -167,9 +167,6 @@
 .ew, .ew * { touch-action: manipulation; }
 
 /* ===== Ecrã inteiro ===== */
-.ew-fsbtn { position: absolute; top: 6px; right: 6px; z-index: 6; font: inherit; font-size: clamp(9px, 1.2vw, 12px); letter-spacing: .1em; padding: 4px 8px; cursor: pointer;
-  color: rgb(var(--c)); background: rgb(0 0 0 / .6); border: 1.5px solid rgb(var(--c) / .5); border-radius: 3px; }
-.ew-fsbtn:hover, .ew-fsbtn:focus-visible { border-color: rgb(var(--c)); outline: none; }
 .ew.ew-fs { position: fixed; inset: 0; z-index: 2000; max-width: none; margin: 0; background: #020802; display: grid; gap: 6px; overflow: hidden;
   padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   grid-template-columns: minmax(118px, 15.5%) 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: 'side screen' 'side tabs' 'side panel'; align-items: stretch; }
