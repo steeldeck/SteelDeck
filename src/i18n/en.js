@@ -77,6 +77,8 @@ export default {
   "Escolher cidade": "Choose city",
   "Mascote: a exploradora": "Mascot: the explorer",
   "Lilás": "Lilac",
+  "Bege (organizador)": "Beige (organizer)",
+  "Preto (organizador)": "Black (organizer)",
   "&#10529; SAIR DO ECRÃ INTEIRO": "&#10529; EXIT FULL SCREEN",
   "Pilota a nave pelo espaço, abate as vagas de inimigos que chegam pela direita, desvia-te das montanhas e enfrenta o chefe no fim de cada nível.": "Fly your ship through space, shoot down the waves of enemies coming from the right, dodge the mountains and face the boss at the end of each level.",
   "Come os pontos para crescer e somar pontos. Não batas nas paredes nem no teu corpo. De vez em quando aparece um bicho de bónus por pouco tempo.": "Eat the dots to grow and score points. Don't hit the walls or your own body. Every now and then a bonus bug shows up for a short time.",

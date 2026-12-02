@@ -2,7 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { --c: 0 255 65; --cd: 0 26 0; --cb: 0 10 0; }
+:root { --c: 0 255 65; --cd: 0 26 0; --cb: 0 10 0; --dim: 0.33; }
+/* Cores dos temas lisos também em CSS, para o primeiro desenho já sair certo (index.html marca data-pb antes do JS) */
+html[data-pb="beige"] { --c: 17 17 17; --cd: 244 242 234; --cb: 234 231 220; }
+html[data-pb="black"] { --c: 232 234 220; --cd: 26 27 25; --cb: 18 19 18; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
@@ -20,6 +23,40 @@ body {
   background: repeating-linear-gradient(0deg, #00000033 0px, #00000033 1px, transparent 1px, transparent 3px);
 }
 .glow { text-shadow: 0 0 6px rgb(var(--c) / 0.53); }
+
+/* ---- Temas lisos "organizador retro" (beige / black): sem riscas CRT, sem brilhos, cantos retos ---- */
+html[data-flat] { --dim: 0.62; } /* texto secundário legível (nunca deslavado) */
+html[data-flat] .crt::before { display: none; }
+html[data-flat] *, html[data-flat] *::before, html[data-flat] *::after { text-shadow: none !important; box-shadow: none !important; }
+html[data-flat] .mc { filter: none !important; } /* mascote sem halo */
+html[data-flat] :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl,
+  .rounded-t, .rounded-b, .rounded-t-lg, .rounded-b-lg, .rounded-t-xl, .rounded-b-xl,
+  .ai-card, .user-msg, .ai-chip, .ai-composer, .ai-side, .ai-side-new, .ai-side-item, .th-link, .rd-panel, .md pre, .md code) { border-radius: 2px !important; }
+html[data-flat] :is(.ai-composer, .ai-send) { border-radius: 2px !important; }
+html[data-flat] .ai-composer, html[data-flat] .rd-bar { backdrop-filter: none; background: rgb(var(--cb)); }
+html[data-flat] .pb-tabbar { background: rgb(var(--cb)) !important; backdrop-filter: none !important; border-top: 1px solid rgb(var(--c)) !important; }
+html[data-flat] .sd-flash { animation: none; outline: 2px solid rgb(var(--c)); outline-offset: 2px; }
+html[data-flat] .th-link:active { filter: none; }
+html[data-light] ::selection { background: rgb(17 17 17); color: rgb(234 231 220); }
+
+/* Tema claro: as cores de estado (avisos, perigo, ok) foram pensadas para fundo escuro.
+   No bege passam a tons escuros equivalentes, para o texto continuar legível (contraste >= 4.5:1). */
+html[data-light] :is([style^="color: rgb(255, 170, 0)"], [style*="; color: rgb(255, 170, 0)"],
+  [style^="color: rgb(255, 176, 0)"], [style*="; color: rgb(255, 176, 0)"],
+  [style^="color: rgb(245, 158, 11)"], [style*="; color: rgb(245, 158, 11)"],
+  [style^="color: rgb(255, 224, 102)"], [style*="; color: rgb(255, 224, 102)"]):not(.pb-swatch) { color: #8a5300 !important; }
+html[data-light] :is([style^="color: rgb(255, 102, 0)"], [style*="; color: rgb(255, 102, 0)"],
+  [style^="color: rgb(255, 106, 74)"], [style*="; color: rgb(255, 106, 74)"]):not(.pb-swatch) { color: #a83a00 !important; }
+html[data-light] :is([style^="color: rgb(239, 68, 68)"], [style*="; color: rgb(239, 68, 68)"],
+  [style^="color: rgb(255, 0, 0)"], [style*="; color: rgb(255, 0, 0)"],
+  [style^="color: rgb(255, 102, 102)"], [style*="; color: rgb(255, 102, 102)"],
+  [style^="color: rgb(255, 136, 136)"], [style*="; color: rgb(255, 136, 136)"],
+  [style^="color: rgb(255, 59, 59)"], [style*="; color: rgb(255, 59, 59)"]):not(.pb-swatch) { color: #b3261e !important; }
+html[data-light] :is([style^="color: rgb(93, 255, 138)"], [style*="; color: rgb(93, 255, 138)"],
+  [style^="color: rgb(34, 197, 94)"], [style*="; color: rgb(34, 197, 94)"]):not(.pb-swatch) { color: #1e7d3a !important; }
+html[data-light] :is([style^="color: rgb(0, 170, 255)"], [style*="; color: rgb(0, 170, 255)"],
+  [style^="color: rgb(63, 169, 255)"], [style*="; color: rgb(63, 169, 255)"]):not(.pb-swatch) { color: #0b5fa5 !important; }
+html[data-light] .ai-side-del { color: #b3261e; }
 
 /* ---- Painel "Alertas e clima": efeitos por estado do tempo (cortados pelos limites da caixa) ---- */
 .pb-fx { position: absolute; inset: 0; pointer-events: none; animation: pb-fade .5s ease-out both; }

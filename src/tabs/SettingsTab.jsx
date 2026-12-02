@@ -203,7 +203,7 @@ export default function SettingsTab() {
             const on = lang === l.id;
             return (
               <button key={l.id} type="button" onClick={() => { if (lang !== l.id) switchLang(l.id); }} aria-pressed={on}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-sm text-xs text-left"
+                className="pb-swatch flex items-center gap-2 px-3 py-2.5 rounded-sm text-xs text-left"
                 style={{ ...btn, border: `1px solid rgb(var(--c) / ${on ? 1 : 0.3})`, boxShadow: on ? '0 0 10px rgb(var(--c) / 0.5)' : 'none' }}>
                 <span className="text-base leading-none">{l.flag}</span>
                 <span className="min-w-0">{l.label}{on ? ' ✓' : ''}</span>

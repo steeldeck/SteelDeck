@@ -64,7 +64,8 @@ function enabledInSettings() { return readPrefs().greves_enabled !== false; }
 
 // ---------- entrega ----------
 // cor da app escolhida (as miniaturas das notificações existem nas 5 cores)
-const themeId = () => { try { const t = JSON.parse(localStorage.getItem('pb_settings') || '{}').theme; return /^(green|white|amber|blue|red|lilac)$/.test(t) ? t : 'green'; } catch { return 'green'; } };
+// os temas lisos (bege / preto) usam as miniaturas brancas, as mais próximas desses temas
+const themeId = () => { try { let t = JSON.parse(localStorage.getItem('pb_settings') || '{}').theme; if (t === 'beige' || t === 'black') t = 'white'; return /^(green|white|amber|blue|red|lilac)$/.test(t) ? t : 'green'; } catch { return 'green'; } };
 const thumb = (mode = 'base') => `./icons/tempo/${themeId()}/${mode}.png`;
 
 async function systemNotify({ title, body, icon, url }, tag) {

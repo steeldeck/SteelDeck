@@ -147,7 +147,7 @@ self.addEventListener('push', (event) => {
       // icon: miniatura da personagem à esquerda (muda com o tempo); badge: ícone pequeno da barra de estado
       // a miniatura vem na cor escolhida na app: ./icons/tempo/rain.png -> ./icons/tempo/<cor>/rain.png
       body: d.body || '', tag: d.tag || d.cat || 'alerta', badge: BASE + 'icons/icon-192.png',
-      icon: new URL((d.icon || './icons/tempo/base.png').replace('/tempo/', `/tempo/${/^(green|white|amber|blue|red|lilac)$/.test(st.theme) ? st.theme : 'green'}/`), BASE).href,
+      icon: new URL((d.icon || './icons/tempo/base.png').replace('/tempo/', `/tempo/${/^(beige|black)$/.test(st.theme) ? 'white' : /^(green|white|amber|blue|red|lilac)$/.test(st.theme) ? st.theme : 'green'}/`), BASE).href,
       data: { url: new URL(d.url || './#/dashboard', BASE).href },
     });
   })());

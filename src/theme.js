@@ -12,7 +12,25 @@ export const THEMES = [
   { id: 'red', label: 'Vermelho', c: '255 70 56', cd: '30 5 3', cb: '11 2 1' },
   // Easter egg: no lilás a mascote passa à versão feminina (painel, clima e miniaturas das notificações)
   { id: 'lilac', label: 'Lilás', c: '226 152 255', cd: '26 9 32', cb: '10 3 14' },
+  // Temas "organizador retro" (lisos: sem riscas CRT, sem brilhos, cantos retos e linhas finas de 1px).
+  // beige = modo claro: fundo bege claro, texto preto, ícones dos separadores coloridos.
+  // black = modo escuro: fundo carvão, texto e ícones creme claro (monocromáticos).
+  { id: 'beige', label: 'Bege (organizador)', c: '17 17 17', cd: '244 242 234', cb: '234 231 220', flat: true, light: true, iconColors: true },
+  { id: 'black', label: 'Preto (organizador)', c: '232 234 220', cd: '26 27 25', cb: '18 19 18', flat: true },
 ];
+
+// Cor do ícone de cada separador no tema bege (estilo ícones pixel coloridos dos anos 90).
+// Tons escuros o suficiente para se lerem sobre o bege; o texto por baixo continua preto.
+const TAB_ICON_COLORS = {
+  dashboard: '#1f5fbf', guerra: '#b3261e', economia: '#1e7d3a', ciber: '#6a35b8', greves: '#b86a00',
+  catastrofes: '#c2410c', meteo: '#0e7490', radio: '#a8327a', musica: '#7c3aed', minijogo: '#15803d',
+  pizza: '#a16207', assistente: '#1d4ed8', conhecimento: '#7c2d12', manual: '#4d7c0f', mapa: '#0f766e',
+  idu: '#be123c', definicoes: '#475569',
+};
+export function tabIconColor(tabId, themeId = state.theme) {
+  const t = THEMES.find((x) => x.id === themeId);
+  return t?.iconColors ? TAB_ICON_COLORS[tabId] || 'rgb(var(--c))' : undefined;
+}
 
 const KEY = 'pb_settings';
 const DEFAULTS = { theme: 'green', order: [], hidden: [], compact: false, lang: null }; // lang: 'pt' | 'en' | null (segue o telemóvel)
@@ -27,7 +45,14 @@ export function applyTheme(id = state.theme) {
   const t = THEMES.find((x) => x.id === id) || THEMES[0];
   const s = document.documentElement.style;
   s.setProperty('--c', t.c); s.setProperty('--cd', t.cd); s.setProperty('--cb', t.cb);
-  document.documentElement.dataset.pb = t.id;
+  const root = document.documentElement;
+  root.dataset.pb = t.id;
+  // data-flat: tira o efeito CRT (riscas e brilhos) e endireita os cantos; data-light: tema claro
+  if (t.flat) root.dataset.flat = '1'; else delete root.dataset.flat;
+  if (t.light) root.dataset.light = '1'; else delete root.dataset.light;
+  root.style.colorScheme = t.light ? 'light' : 'dark';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', `rgb(${t.cb.replace(/ /g, ',')})`);
 }
 
 export function getSettings() { return state; }
