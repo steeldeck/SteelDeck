@@ -9,6 +9,7 @@ import { usableShot } from './images';
 import { applyTheme } from '../../theme';
 import { t as tr, getLang } from '@/i18n';
 import './roms.css';
+import '../../themeLight.css'; // tema claro (Bege): os mesmos comandos brancos com linhas pretas da app
 
 applyTheme();
 document.documentElement.lang = getLang();

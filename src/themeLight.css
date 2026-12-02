@@ -188,3 +188,27 @@ html[data-flat] :is(.rf-artsvg, .rf-screen)::after { display: none !important; }
 /* ---- Jogo: cartões da lista lisos (o escolhido com um toque da cor do separador, sem degradê) ---- */
 html[data-tone="light"] .rd-card { background: #fff !important; }
 html[data-tone="light"] .rd-card[aria-selected="true"] { background: rgb(var(--ac) / 0.06) !important; border-color: rgb(var(--ac)) !important; }
+html[data-tone="light"] :is(.rf-actions button, .rf-list input) { background: #fff !important; border: 2px solid #1f2937 !important; }
+html[data-tone="light"] .rf-actions button[aria-expanded="true"] { background: rgb(13 148 136) !important; color: #fff !important; }
+html[data-tone="light"] .rf-presets button { border-color: #1f2937 !important; }
+
+/* ---- Jogos ROM (ecrã de jogo e comandos): fundo branco, linhas pretas, letras verde-azuladas (como o rádio);
+        START/SELECT a vermelho, SAIR/PAUSA/SOM e o joystick em castanho âmbar, L/R verde-azulados ---- */
+html[data-tone="light"] .emp { --ec: 13 148 136; --emp-line: #1f2937; --emp-amber: 180 83 9; background: #fff; border: 2px solid var(--emp-line); }
+html[data-tone="light"] .emp::after, html[data-tone="light"] .emp-edit::before { display: none; }          /* sem riscas */
+html[data-tone="light"] .emp-screen { border: 2px solid var(--emp-line); }                                 /* o vídeo do jogo continua como é */
+html[data-tone="light"] .emc button { color: rgb(var(--ec)); background: #fff !important; border: 2.5px solid var(--emp-line) !important; box-shadow: none !important; }
+html[data-tone="light"] .emc-round button { border-width: 3px !important; }
+html[data-tone="light"] .emc[data-id="START"] button, html[data-tone="light"] .emc[data-id="SELECT"] button { color: #dc2626; }
+html[data-tone="light"] .emc-sys button { color: rgb(var(--emp-amber)); }
+html[data-tone="light"] .emc[data-id="L"] button, html[data-tone="light"] .emc[data-id="R"] button { color: rgb(var(--ec)); }
+html[data-tone="light"] .emc-ring { background: #fff; border: 2.5px solid var(--emp-line); box-shadow: none; }
+html[data-tone="light"] .emc-thumb { background: rgb(var(--emp-amber)); box-shadow: none; }
+html[data-tone="light"] .emc-down button { background: rgb(var(--ec) / 0.18) !important; }
+html[data-tone="light"] .emc-down .emc-thumb { background: rgb(var(--emp-amber) / 0.8) !important; }
+html[data-tone="light"] .emc small, html[data-tone="light"] .emc-legend { color: rgb(var(--l-muted)); text-shadow: none; }
+html[data-tone="light"] :is(.emc-panel, .emc-kbd, .emp-toast) { background: #fff !important; color: rgb(30 41 59) !important; border: 2px solid var(--emp-line) !important; box-shadow: none !important; }
+html[data-tone="light"] .emc-kbd button { background: #fff; border: 1.5px solid var(--emp-line); color: rgb(var(--ec)); }
+html[data-tone="light"] .emc-kbd button.down { background: rgb(var(--ec) / 0.2); }
+html[data-tone="light"] .emc-panel button { color: rgb(var(--ec)); border-color: var(--emp-line); }
+html[data-tone="light"] .emc-editing .emc { outline-color: var(--emp-line); }
