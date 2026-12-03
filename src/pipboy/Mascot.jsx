@@ -17,13 +17,13 @@ const INK = 'rgb(var(--cb))';
 const spriteOf = (set, who, mode) => `./mascot/${set}-${who}-${mode}.webp`;
 const W = 260; const H = 429; // tamanho da imagem do boneco
 
-export default function Mascot({ mode = 'base', className = '', style, fem }) {
+export default function Mascot({ mode = 'base', className = '', style, fem, mono }) { // mono: sempre a versão pintada (sem as imagens desenhadas)
   const id = useId().replace(/:/g, '');
   const mascot = useMascot();
   const { theme } = useSettings();
   const female = fem ?? isFemale(mascot);
   const set = THEMES.find((x) => x.id === theme)?.sprites;
-  const sprite = set ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null;
+  const sprite = set && !mono ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null;
   // na versão feminina a cara e o pescoço ficam um pouco mais abaixo: óculos e cachecol descem (nas imagens desenhadas, mais ainda)
   const dy = sprite ? 30 : female ? 18 : 0;
   const rain = mode === 'rain'; const sun = mode === 'sun'; const wind = mode === 'wind';

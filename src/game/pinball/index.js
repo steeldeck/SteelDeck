@@ -4,7 +4,7 @@
 // Desenho em 2 camadas: a arte da mesa (mesa.webp, na resolução original) + camada dinâmica por frame
 // (luzes da arte a acender/apagar, flippers, mola, bola, partículas). Unidades = píxeis da imagem (1080 x 1934).
 import { createMusic } from './music';
-import { MESA_URL, W, H, LANE_X, BALL_R, RAIL, WALLS, SLINGS, BUMPERS, REACTORS, TARGETS, CORE, FLIPPERS, SENSORS, PLUNGER, PATHS, ENTRIES, STUDS, OUTER_RING, INNER_RING, CAPSULES, MULT_LAMPS, ARROWS, INSERTS, FIREWALL_PANEL, NIGHT_LIGHTS, SCREENS } from './table';
+import { MESA_URL, W, H, LANE_X, BALL_R, RAIL, WALLS, SLINGS, BUMPERS, REACTORS, TARGETS, CORE, FLIPPERS, SENSORS, PLUNGER, PATHS, ENTRIES, STUDS, OUTER_RING, INNER_RING, CAPSULES, MULT_LAMPS, ARROWS, INSERTS, FIREWALL_PANEL, NIGHT_LIGHTS, SCREENS, MASCOT_SCREEN } from './table';
 import { getSound, setSound, loadBest, saveBest } from '../lcd/engine';
 import { onGameCommand, reportGame } from '../gameRemote';
 import { t as tr } from '../../i18n';
@@ -21,6 +21,7 @@ const FLICK_LEN = 0.85; // duração de cada falha da barra de luz (s)          
 const WALL_E = 0.45;       // ressalto das calhas
 const FLIP_E = 0.28;
 const BALLS = 3;           // bolas no início (+1 por cada 1000 pontos)
+const REACTOR_CD = 0.35; // pausa mínima (s) entre dois toques no mesmo reator
 const PTS = 3;             // pontos base de cada peça x3 (bumper 30, rampa 225...)
 const STEP = 1000;         // cada 1000 pontos: 1 bolinha no anel externo + bola extra
 const SAVE_T = 10;         // segundos de "bola salva" depois do lançamento
@@ -189,7 +190,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
 
   function newGame() {
     g = {
-      mode: 'play', paused: false, score: 0, ball: 1, extra: 0, mult: 1, bonus: 0, tilt: false, tiltLvl: 0,
+      mode: 'play', paused: false, score: 0, ball: 1, extra: 0, mult: 1, reactorHits: 0, reactorCd: [], bonus: 0, tilt: false, tiltLvl: 0,
       lanes: [false, false, false], targets: [false, false, false], missionsDone: 0, rank: 0,
       balls: BALLS, alertT: 0, nextK: STEP, jarNext: 2000, jarIdx: 0, jarI: 0, jarT: 0, outer: 0, inner: 0, night: false, nightK: 0, won: false, show: null, nextShow: 1e9, trail: [], flickT: -1, nextFlick: 20, flickK: 5000,
       mission: 0, prog: 0, inLane: true, charge: 0, saveT: 0, launched: false,
@@ -371,6 +372,18 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
   const PL = Object.fromEntries(Object.entries(PATHS).map(([k, p]) => [k, lens(p.pts)]));
   const near = (L, pts, marks) => (marks || []).map(([mx, my]) => { let bi = 0; let bd = 1e9; pts.forEach(([x, y], i) => { const d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; bi = i; } }); return L[bi]; });
   const PMARK = Object.fromEntries(Object.entries(PATHS).map(([k, p]) => [k, { jumps: near(PL[k], p.pts, p.jumps), hide: (p.hide || []).map(([a, b]) => near(PL[k], p.pts, [a, b]).sort((u, v) => u - v)) }]));
+  // Launch Bumpers (nº 15): devolve a bola com impulso (acelera e ressalta para fora do centro), acende, faz som, dá pontos
+  // e conta para a missão; a cada 6 toques o multiplicador sobe 1X (até 5X)
+  function reactorHit(c, k, nx, ny) {
+    if (g.tilt) return;
+    g.reactorCd[k] = g.time; const R = g.ramp;
+    if (R) { R.v = Math.min(2600, R.v + 450 + Math.random() * 250); R.jolt = { x: nx * (10 + Math.random() * 8), y: ny * (10 + Math.random() * 8), t: 0.14 }; }
+    fx.flash[`reactor${k}`] = 0.3; S.reactor(); add(5, c.x, c.y - 44); progress('reactor'); sparks(c.x + nx * c.hit, c.y + ny * c.hit, col.orange, 8);
+    g.reactorHits += 1;
+    if (g.reactorHits % 6 === 0) {
+      if (g.mult < 5) { g.mult += 1; say(tr('REATORES: MULTIPLICADOR {m}X', { m: g.mult }), 2); S.mult(); } else say(tr('REATORES NO MÁXIMO!'), 1.4);
+    }
+  }
   function startPath(kind, speed, wait = 0) {
     // o caminho começa onde a bola está (sem saltos/teleporte até ao primeiro ponto)
     const P0 = PATHS[kind].pts; const off = Math.hypot(ball.x - P0[0][0], ball.y - P0[0][1]);
@@ -408,7 +421,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     const bonus = g.tilt ? 0 : g.bonus * g.mult;
     if (bonus) { g.score += bonus; say(tr('BÓNUS {b} ({m}X)', { b: bonus.toLocaleString(), m: g.mult }), 2.4); }
     if (!demo && g.score > best) { best = g.score; g.newBest = true; }
-    g.bonus = 0; g.mult = 1;
+    g.bonus = 0; g.mult = 1; g.reactorHits = 0;
     while (g.score >= g.nextK && g.mode === 'play') { g.nextK += STEP; ringStep(); } // o bónus também conta para o anel
     if (g.mode === 'over') return;
     g.balls -= 1;
@@ -504,7 +517,11 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
         let i = 1; while (L[i] < R.d) i++;
         const [ax, ay] = P[i - 1]; const [bx, by] = P[i]; const u = (R.d - L[i - 1]) / (L[i] - L[i - 1]);
         ball.x = ax + (bx - ax) * u; ball.y = ay + (by - ay) * u; ball.vx = 0; ball.vy = 0;
-        if (R.kind === 'yellow') REACTORS.forEach((c, k) => { if (!R.hit[k] && Math.hypot(ball.x - c.x, ball.y - c.y) < c.r + 18) { R.hit[k] = 1; fx.flash[`reactor${k}`] = 0.3; S.reactor(); add(5, c.x, c.y - 44); progress('reactor'); sparks(c.x, c.y, col.orange, 6); } });
+        if (R.kind === 'yellow') REACTORS.forEach((c, k) => { // Launch Bumpers: cada um conta à parte, com uma pausa curta (sem toques em série)
+          const dx = ball.x - c.x; const dy = ball.y - c.y; const dd = Math.hypot(dx, dy);
+          if (dd < c.hit + BALL_R + 1 && g.time - (g.reactorCd[k] || -9) > REACTOR_CD) reactorHit(c, k, dx / (dd || 1), dy / (dd || 1));
+        });
+        if (R.jolt) { const k = Math.max(0, R.jolt.t / 0.14); ball.x += R.jolt.x * k; ball.y += R.jolt.y * k; R.jolt.t -= dt * TS; if (R.jolt.t <= 0) R.jolt = null; }
       }
       fl.forEach((f) => stepFlipper(f, dt * TS));
     } else {
@@ -525,6 +542,8 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
   };
+  // desenha só dentro do vidro do painel do mascote (a luz não passa para a moldura nem para o campo)
+  const inScreen = (fn) => { const m = MASCOT_SCREEN; ctx.save(); ctx.beginPath(); ctx.rect(m.x, m.y, m.w, m.h); ctx.clip(); fn(); ctx.restore(); };
   const lighter = (fn) => { ctx.globalCompositeOperation = 'lighter'; fn(); ctx.globalCompositeOperation = 'source-over'; };
   // ---- camadas fixas de iluminação (calculadas uma vez) ----
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
@@ -593,7 +612,7 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
       CAPSULES.forEach(([x, y], i) => glow(x, y, 120, '#5dff8a', nk * (0.42 + 0.12 * Math.sin(tm * 2.1 + i * 1.7))));
       const p = 0.5 + 0.5 * Math.sin(tm * 3);
       glow(548, 1185, 150, '#5dff8a', nk * (0.25 + 0.25 * p)); glow(548, 1185, 90, '#ffe066', nk * (0.15 + 0.3 * (1 - p)));
-      glow(850, 816, 95, '#5dff8a', nk * 0.35); glow(362, 1330, 70, '#5dff8a', nk * 0.3); glow(733, 1330, 70, '#5dff8a', nk * 0.3);
+      inScreen(() => glow(850, 816, 95, '#5dff8a', nk * 0.35)); glow(362, 1330, 70, '#5dff8a', nk * 0.3); glow(733, 1330, 70, '#5dff8a', nk * 0.3);
       [[503, 408], [541, 404], [579, 408]].forEach(([x, y]) => glow(x, y, 34, '#ffffff', nk * 0.55));
     });
   }
@@ -700,23 +719,29 @@ export function createPinball(canvas, { demo = false, onEvent = () => {} } = {})
     if (mascot && g.alertT > 0 && mascotRed) { // alerta: boneco e seta a vermelho a piscar
       const on = Math.floor(g.alertT * 6) % 2 === 0;
       ctx.drawImage(mascotRed, 815, 760);
-      if (on) { lighter(() => { ctx.drawImage(mascotRed, 815, 760); glow(855, 815, 110, '#ff2a2a', 0.7); glow(832, 972, 60, '#ff2a2a', 0.9); }); }
+      if (on) { lighter(() => { ctx.drawImage(mascotRed, 815, 760); glow(832, 972, 60, '#ff2a2a', 0.9); }); inScreen(() => lighter(() => glow(855, 815, 110, '#ff2a2a', 0.7))); }
       ctx.beginPath(); ctx.moveTo(832, 958); ctx.lineTo(846, 984); ctx.lineTo(818, 984); ctx.closePath(); ctx.fillStyle = on ? '#ff4040' : '#7a1010'; ctx.fill();
     } else if (mascot) {
       const k = (0.6 + 0.4 * nk) * (0.88 + 0.12 * Math.sin(g.time * 2.4));
       ctx.globalAlpha = k; lighter(() => { ctx.drawImage(mascot, 815, 760); if (nk > 0.3) ctx.drawImage(mascot, 815, 760); }); ctx.globalAlpha = 1;
-      lighter(() => glow(855, 815, 70, '#5dff8a', 0.18 + 0.27 * nk));
+      inScreen(() => lighter(() => glow(855, 815, 70, '#5dff8a', 0.18 + 0.27 * nk))); // luz contida no vidro do painel
     }
     drawMarquee(); drawMonitors();
     // ecrãs das caixas: verde luminescente a piscar (sempre)
     SCREENS.forEach((q, i) => {
       const ph = g.time * 2.6 + i * 2.1; const k = (Math.sin(ph) > -0.2 ? 1 : 0.25) * (0.75 + 0.25 * Math.sin(g.time * 31 + i)); // pisca + tremeluz
       const cx = q.reduce((s2, p) => s2 + p[0], 0) / 4; const cy = q.reduce((s2, p) => s2 + p[1], 0) / 4;
+      // vidro do ecrã (encolhido 8% para o centro: a moldura da arte fica de fora) — a luz nunca sai daqui
+      const glass = q.map(([x, y]) => [cx + (x - cx) * 0.92, cy + (y - cy) * 0.92]);
+      ctx.save(); ctx.beginPath(); glass.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
       lighter(() => {
-        ctx.beginPath(); q.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
-        ctx.fillStyle = `rgba(93,255,138,${0.55 * k})`; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(190,255,205,${0.7 * k})`; ctx.stroke();
-        glow(cx, cy, 55, '#5dff8a', 0.55 * k);
+        const rmax = Math.max(...glass.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+        const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, rmax);
+        gr.addColorStop(0, `rgba(150,255,180,${0.6 * k})`); gr.addColorStop(0.65, `rgba(93,255,138,${0.42 * k})`); gr.addColorStop(1, `rgba(40,160,80,${0.12 * k})`);
+        ctx.fillStyle = gr; ctx.fillRect(cx - rmax, cy - rmax, rmax * 2, rmax * 2);
       });
+      ctx.globalAlpha = 0.25; ctx.fillStyle = '#021208'; for (let yy = cy - 40; yy < cy + 40; yy += 3) ctx.fillRect(cx - 50, yy, 100, 1); // linhas do CRT
+      ctx.restore();
     });
     // espetáculo de luzes (de vez em quando e nos grandes momentos)
     const sh = lit ? g.show : null; const st = sh ? sh.t / 1.2 : 0;

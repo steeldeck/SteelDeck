@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import HotBar, { TABS, useVisibleTabs } from './HotBar';
 import { useSettings } from './theme';
 import { useCountry } from './geo/country';
-import PipBoyStartup from './PipBoyStartup';
+import BootScreen from './boot/BootScreen';
 import StatusBar from './pipboy/StatusBar';
 import TabBar from './pipboy/TabBar';
 import { IS_ARTIFACT } from '@/api/base44Client';
@@ -39,7 +39,7 @@ export default function App() {
   const { compact } = useSettings();
   const lang = useLang(); // ao mudar de idioma, os separadores voltam a abrir já no idioma novo
   const [threatLevel, setThreatLevel] = useState(0);
-  // useCallback: o efeito do PipBoyStartup depende de onComplete,
+  // useCallback: o efeito do BootScreen depende de onComplete,
   // por isso a função tem de ser estável para a animação não reiniciar.
   // Rádio e Música ficam montados depois da primeira visita, para o som continuar ao mudar de separador
   const kept = useRef(new Set());
@@ -51,7 +51,7 @@ export default function App() {
   const tabNow = TABS.find((x) => x.path === location.pathname)?.id || 'dashboard';
   useEffect(() => { document.documentElement.dataset.tab = tabNow; }, [tabNow]);
 
-  if (booting) return <PipBoyStartup onComplete={handleBootComplete} />;
+  if (booting) return <BootScreen onComplete={handleBootComplete} />;
 
   const activeTab = TABS.find((t) => t.path === location.pathname)?.id || 'dashboard';
   const KEEP = ['radio', 'musica'];

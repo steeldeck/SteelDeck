@@ -1,0 +1,37 @@
+/* Ecrã de arranque CHRONO-WRIST OS: terminal CRT de fósforo verde (riscas, vinheta curva, oscilação) */
+.boot { --ph: 20 254 23; position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #050805; color: rgb(var(--ph));
+  font-family: 'VT323', 'Share Tech Mono', 'Courier New', ui-monospace, monospace; cursor: default; user-select: none; -webkit-user-select: none;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
+.boot-tube { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 18px 18px 14px; text-shadow: 0 0 4px rgb(var(--ph) / .75), 0 0 12px rgb(var(--ph) / .35);
+  transform-origin: center; animation: boot-on .65s cubic-bezier(.2, .9, .3, 1) both, boot-flicker 4s steps(1) .7s infinite; }
+@keyframes boot-on { 0% { transform: scale(1, .004); filter: brightness(6); } 45% { transform: scale(1, .004); filter: brightness(4); } 100% { transform: scale(1, 1); filter: brightness(1); } }
+@keyframes boot-flicker { 0%, 100% { opacity: 1; } 47% { opacity: .93; } 48% { opacity: 1; } 81% { opacity: .96; } }
+.boot::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / .28) 0 1px, transparent 1px 3px); }
+.boot::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(ellipse 120% 100% at 50% 50%, transparent 58%, rgb(0 0 0 / .55) 85%, #000 100%); box-shadow: inset 0 0 90px rgb(var(--ph) / .08); }
+.boot-dump { flex: 1; min-height: 0; overflow: hidden; font-size: 11px; line-height: 1.15; white-space: pre; opacity: .8; display: flex; flex-direction: column; justify-content: flex-end; }
+.boot-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; font-size: clamp(13px, 3.5vw, 19px); line-height: 1.25; }
+.boot-head { border-bottom: 1px solid rgb(var(--ph) / .5); padding-bottom: 6px; margin-bottom: 4px; letter-spacing: .06em; }
+.boot-head b { display: block; font-size: 1.35em; font-weight: normal; letter-spacing: .1em; }
+.boot-head span { opacity: .75; font-size: .8em; }
+.boot-line { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
+.boot-line i { font-style: normal; opacity: .6; }
+.boot-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.boot-line em { font-style: normal; }
+.boot-hero { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.boot-hero .boot-mascot { width: min(34vw, 150px); filter: drop-shadow(0 0 8px rgb(var(--ph) / .5)); }
+.boot-bar { font-size: clamp(14px, 4vw, 20px); letter-spacing: .02em; white-space: nowrap; }
+.boot-ready { letter-spacing: .3em; animation: boot-blink 1s steps(1) infinite; }
+@keyframes boot-blink { 50% { opacity: .2; } }
+.boot-cursor::after { content: '█'; animation: boot-blink 1s steps(1) infinite; margin-left: 2px; }
+.boot-foot { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 14px; }
+.boot-foot button { font: inherit; font-size: 15px; letter-spacing: .12em; color: rgb(var(--ph)); background: rgb(var(--ph) / .06); border: 1px solid rgb(var(--ph) / .6);
+  padding: 6px 12px; cursor: pointer; text-shadow: inherit; }
+.boot-foot button:focus-visible { outline: 2px solid rgb(var(--ph)); outline-offset: 2px; }
+.boot-audio { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 4; font-size: 13px; letter-spacing: .14em; opacity: .85; animation: boot-blink 1.4s steps(1) infinite; white-space: nowrap; }
+.boot-out { animation: boot-off .45s ease-in forwards; }
+@keyframes boot-off { to { opacity: 0; filter: brightness(2); } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-tube { animation: none; } .boot-ready, .boot-cursor::after, .boot-audio { animation: none; } .boot-out { animation: boot-off .2s linear forwards; }
+}

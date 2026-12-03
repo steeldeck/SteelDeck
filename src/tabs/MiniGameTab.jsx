@@ -189,6 +189,7 @@ const HELP = {
     [t('Lançar'), t('Segura LANÇAR (ou ↓ / Espaço) para carregar a mola e solta para disparar. A bola dá a volta à mesa, salta por cima dos frascos e sai pela garrafa rosa. Com meia força: SKILL SHOT.')],
     [t('Nudge e TILT'), t('Botões ⇠ ⇡ ⇢ ou Z, W, X abanam a mesa. Abanar demais dá TILT: perdes os flippers até a bola cair.')],
     [t('Multiplicador'), t('Acende as 3 pistas do topo para subir o multiplicador até 5X. O bónus no fim da bola é multiplicado.')],
+    [t('Reatores de lançamento'), t('Os 3 reatores laranja do bolso da esquerda são batentes independentes: cada toque devolve a bola com impulso, acende o reator e dá pontos; a cada 6 toques o multiplicador sobe 1X.')],
     [t('Missões'), t('Segue a missão no topo: dá pontos, acende as cápsulas verdes e, a cada 4 missões, sobes de patente.')],
     [t('Firewall e rampas'), t('3 alvos à direita rompem a Firewall. Rampa rosa: desce pelos reatores até ao buraco e volta pela pista interior. Rampa do relâmpago: leva a bola ao topo. Boca ao lado do painel: abrigo do mascote. Cuidado com a órbita da esquerda: acaba no outlane.')],
     [t('Bola salva'), t('Nos primeiros 10 s depois do lançamento, a bola volta se cair (luz SAVE).')],

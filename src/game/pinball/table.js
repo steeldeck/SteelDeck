@@ -39,7 +39,8 @@ export const PATHS = {
     jumps: [[773, 385], [695, 335], [386, 325], [318, 375]], hide: [[[232, 665], [285, 770]]], exit: [40, 380], // túnel por baixo da rampa rosa
   },
   yellow: { // rampa rosa: entra no pé direito, passa por cima do arco e desce pelo bolso dos reatores até ao buraco
-    pts: [[452, 905], [432, 830], [395, 760], [340, 720], [275, 715], [222, 755], [190, 830], [178, 920], [182, 1010], [200, 1100], [222, 1180], [244, 1200], [236, 1232]],
+    // no bolso a bola bate nos 3 reatores, um de cada vez (pontos de contacto à volta de cada centro): ressalta da esquerda para a direita e volta
+    pts: [[452, 905], [432, 830], [395, 760], [340, 720], [275, 715], [222, 755], [190, 830], [178, 900], [175, 950], [229, 995], [216, 1042], [205, 1100], [222, 1180], [244, 1200], [236, 1232]],
     hide: [[[244, 1200], [236, 1232]]], // cai no buraco (some no risco de cima)
   },
   purple: { // sai do buraco no risco de baixo e segue pela calha até ao flipper esquerdo
@@ -81,10 +82,11 @@ export const BUMPERS = [
   { x: 607, y: 490, r: 42 },
   { x: 543, y: 605, r: 42 },
 ];
+// Launch Bumpers (nº 15): 3 batentes independentes no bolso da esquerda. hit: raio da zona de colisão (o centro aceso da peça)
 export const REACTORS = [ // reatores laranja no bolso da esquerda
-  { x: 167, y: 983, r: 30 },
-  { x: 259, y: 1009, r: 30 },
-  { x: 193, y: 1062, r: 30 },
+  { x: 167, y: 983, r: 30, hit: 16 },
+  { x: 259, y: 1009, r: 30, hit: 16 },
+  { x: 193, y: 1062, r: 30, hit: 16 },
 ];
 export const TARGETS = [ // alvos da Firewall (barra verde à direita)
   { x: 737, y: 876, h: 26 },
@@ -143,7 +145,8 @@ export const NIGHT_LIGHTS = [
   [193, 1220, 45, O], [310, 1221, 45, O], [249, 1317, 45, O], [778, 1220, 45, O], [833, 1221, 45, O], // luzes das pistas interiores
   [955, 1600, 60, G], // ponta da mola
 ];
-// ecrãs das caixas (a piscar em verde luminescente, de dia e de noite)
+// ecrãs das caixas (a piscar em verde luminescente, de dia e de noite): o vidro de cada um, sem a moldura
+export const MASCOT_SCREEN = { x: 800, y: 758, w: 110, h: 134 }; // vidro do painel do mascote (a luz fica lá dentro)
 export const SCREENS = [
   [[623, 642], [680, 662], [672, 694], [615, 676]], // caixa verde de cima
   [[596, 743], [640, 745], [639, 770], [595, 768]], // caixa verde de baixo
