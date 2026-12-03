@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { APP_VERSION } from './src/version.js';
+
+// Põe a versão da app (src/version.js) no início do terminal de arranque que já vem no index.html
+function appVersion() {
+  return { name: 'app-version', transformIndexHtml: (html) => html.replace(/__APP_VERSION__/g, APP_VERSION) };
+}
 
 // Gera dist/sw.js com a lista de todos os ficheiros da app e uma versão que só muda quando a app muda.
 function serviceWorker() {
@@ -50,7 +56,7 @@ function standaloneRoute() {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), standaloneRoute(), serviceWorker()],
+  plugins: [react(), appVersion(), standaloneRoute(), serviceWorker()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   build: {
     assetsInlineLimit: 100000,

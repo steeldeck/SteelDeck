@@ -24,6 +24,19 @@
     </script>
   </head>
   <body>
+    <!-- Início do terminal de arranque já no HTML: aparece com o primeiro desenho da página (o Android tira logo a imagem de abertura)
+         e o BootScreen (src/boot) continua a partir daqui, à mesma hora. O texto transparente só serve para o browser dar a página
+         como "com conteúdo" no primeiro desenho. Versão posta pelo vite.config.js (src/version.js). -->
+    <div id="preboot" class="boot" aria-hidden="true">
+      <div class="boot-tube">
+        <div class="boot-main">
+          <div class="boot-head"><b>SteelDeck __APP_VERSION__</b><span>(C) VANGUARD ATOMIC SYSTEMS · PERSONAL FIELD TERMINAL</span></div>
+          <div style="position: absolute; top: 0; left: 0; width: 100%; height: 1px; overflow: hidden; color: transparent; text-shadow: none">MEMORY / RAM CHECK · BIOMETRIC &amp; MOTION SENSORS · LOCAL NAV / OFFLINE MAP MODULE · AUDIO TRANSCEIVER · FM BAND · THREAT INDEX · NEWS UPLINK · WEATHER &amp; ALERT RECEIVER · FIELD MANUAL · ARCHIVE INDEX · ASSISTANT CORE · LOCAL ENGINE · RECREATION MODULE · CARTRIDGES</div>
+        </div>
+        <div class="boot-foot"><button type="button" class="boot-skip" tabindex="-1">[ SKIP ]</button></div>
+      </div>
+    </div>
+    <script>window.__bootT0 = performance.now();</script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

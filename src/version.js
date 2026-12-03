@@ -2,7 +2,7 @@
 // Versão mostrada no arranque: tira-se o último algarismo e lê-se como número decimal com 2 casas:
 //   125 → v0.12 · 133 → v0.13 · 140 → v0.14 · 1000–1009 → v1.0 · 1100 → v1.1 · 1250 → v1.25
 // Atualizado com `node scripts/bump-build.mjs` (sobe 1) ou `node scripts/bump-build.mjs 140` (fixa).
-export const BUILD = 136;
+export const BUILD = 139;
 export function versionOf(build) {
   const v = Math.floor(build / 10); // sem o último algarismo
   const major = Math.floor(v / 100); const minor = v % 100;

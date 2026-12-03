@@ -1,5 +1,5 @@
 /* Ecrã de arranque SteelDeck: terminal CRT de fósforo verde (riscas, vinheta curva, oscilação) */
-.boot { --ph: 20 254 23; position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #050805; color: rgb(var(--ph));
+.boot { --ph: 20 254 23; position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #000a00; color: rgb(var(--ph));
   font-family: 'VT323', 'Share Tech Mono', 'Courier New', ui-monospace, monospace; cursor: default; user-select: none; -webkit-user-select: none;
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
 .boot-tube { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 18px 18px 14px; text-shadow: 0 0 4px rgb(var(--ph) / .75), 0 0 12px rgb(var(--ph) / .35);
@@ -70,4 +70,5 @@
 .boot-flick { animation: boot-flick-in .33s steps(1) both; }
 @keyframes boot-flick-in { 0% { opacity: .18; } 10% { opacity: .12; } 20% { opacity: .2; } 30% { opacity: .55; } 40% { opacity: .22; } 55% { opacity: .62; } 65% { opacity: .3; } 75% { opacity: .35; } 88% { opacity: .42; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boot-collapse, .boot-flick, .boot-flooding .boot-stack .boot-dump { animation: none; } }
+.boot-tube.boot-cont:not(.boot-collapse):not(.boot-after) { animation: boot-flicker 4s steps(1) .7s infinite; } /* o tubo já ligou no início do index.html */
 .boot-tube.boot-after { animation: none; } /* depois do apagão não volta a "ligar" o tubo: o explorador entra direto no preto */

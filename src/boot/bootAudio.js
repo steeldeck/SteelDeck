@@ -26,10 +26,8 @@ export function createBootAudio({ enabled = true } = {}) {
     /** true se o browser está a bloquear o som (falta um toque) */
     get blocked() { return !!ctx && on && ctx.state !== 'running'; },
     get enabled() { return on; },
-    /** chama fn sempre que o som passa a estar disponível (o contexto de áudio arranca) */
-    onRunning(fn) { ctx?.addEventListener('statechange', () => { if (ctx.state === 'running') fn(); }); },
     async unlock() { try { if (ctx && ctx.state !== 'running') await ctx.resume(); } catch { /* sem som */ } return ready(); },
-    setEnabled(v) { on = v; if (master) master.gain.value = v ? 0.5 : 0; },
+    setEnabled(v) { on = v; if (master) master.gain.value = v ? 0.5 : 0; if (this._el) this._el.volume = v ? 0.5 : 0; },
     powerOn() { tone(55, 0.9, { type: 'sawtooth', vol: 0.05, slide: 110 }); tone(880, 0.25, { type: 'sine', vol: 0.03, at: 0.05, slide: 2400 }); noise(0.6, 0.04, 0.1); },
     click() { tone(1800 + Math.random() * 600, 0.018, { vol: 0.025 }); },
     tick(step) { tone(440 + step * 22, 0.03, { type: 'square', vol: 0.02 }); },
@@ -72,15 +70,27 @@ export function createBootAudio({ enabled = true } = {}) {
     },
     // 4) loading: ping eletrónico grave que sobe de tom a cada bloco + tique de relógio digital
     ping(step) { tone(170 + step * 18, 0.16, { type: 'sine', vol: 0.09 }); tone((170 + step * 18) * 2, 0.06, { type: 'triangle', vol: 0.02 }); tone(2600, 0.008, { type: 'square', vol: 0.01, at: 0.075 }); },
-    // faixa de áudio do vídeo de arranque (public/boot/boot.mp3): carrega e toca a partir de `offset` s, para ficar em sincronia
+    // faixa de áudio do vídeo de arranque (public/boot/boot.mp3), num elemento <audio> para poder acelerar/abrandar sem mudar o tom
+    // (preservesPitch): assim acompanha as partes do arranque mesmo com outras durações. Fica num blob para se poder saltar no tempo.
     async loadTrack(url) {
-      if (!ctx) return false;
-      try { const r = await fetch(url); if (!r.ok) return false; this._track = await ctx.decodeAudioData(await r.arrayBuffer()); return true; } catch { return false; }
+      try {
+        const r = await fetch(url); if (!r.ok) return false;
+        const el = new Audio(); el.preload = 'auto'; el.src = URL.createObjectURL(await r.blob());
+        el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; el.volume = on ? 0.5 : 0;
+        await new Promise((ok, ko) => { el.oncanplaythrough = ok; el.onloadedmetadata = () => setTimeout(ok, 400); el.onerror = ko; setTimeout(ok, 2500); });
+        this._el = el; return true;
+      } catch { return false; }
     },
-    playTrack(offset = 0) {
-      if (!ready() || !this._track || this._trackSrc || offset >= this._track.duration) return false;
-      const s = ctx.createBufferSource(); s.buffer = this._track; s.connect(master); s.start(0, Math.max(0, offset)); this._trackSrc = s; return true;
+    /** toca (ou acerta) a faixa no ponto `media` (s) à velocidade `rate`; devolve false se o browser ainda não deixar tocar */
+    playTrack(media = 0, rate = 1) {
+      const el = this._el; if (!el || !on) return false;
+      if (Number.isFinite(el.duration) && media >= el.duration - 0.05) return false;
+      el.playbackRate = rate;
+      if (Math.abs(el.currentTime - media) > 0.12) { try { el.currentTime = Math.max(0, media); } catch { /* ainda sem dados */ } }
+      if (el.paused) { el.play().then(() => { this.trackBlocked = false; }).catch(() => { this.trackBlocked = true; }); }
+      return true;
     },
-    close() { try { ctx?.close(); } catch { /* já fechado */ } },
+    trackBlocked: false,
+    close() { try { ctx?.close(); } catch { /* já fechado */ } if (this._el) { this._el.pause(); URL.revokeObjectURL(this._el.src); this._el = null; } },
   };
 }
