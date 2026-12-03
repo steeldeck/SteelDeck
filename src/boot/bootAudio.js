@@ -32,6 +32,22 @@ export function createBootAudio({ enabled = true } = {}) {
     click() { tone(1800 + Math.random() * 600, 0.018, { vol: 0.025 }); },
     tick(step) { tone(440 + step * 22, 0.03, { type: 'square', vol: 0.02 }); },
     done() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.06, at: i * 0.09 })); tone(1046.5, 0.4, { type: 'sine', vol: 0.05, at: 0.27 }); },
+    // modem a marcar (tons duplos) + cliques de impressora matricial (0–1 s)
+    dial() {
+      const pairs = [[697, 1209], [770, 1336], [852, 1477], [941, 1336], [697, 1477], [770, 1209]];
+      pairs.forEach(([a, b], i) => { tone(a, 0.07, { type: 'sine', vol: 0.03, at: i * 0.1 }); tone(b, 0.07, { type: 'sine', vol: 0.03, at: i * 0.1 }); });
+      for (let i = 0; i < 14; i++) noise(0.012, 0.05, 0.05 + i * 0.065, 3000);
+    },
+    // leitura de cassete de dados: chilreio que acelera (dur s)
+    tape(dur = 3.5) {
+      if (!ready()) return;
+      const n = Math.floor(dur * 14);
+      for (let i = 0; i < n; i++) { const at = (i / n) ** 0.8 * dur; tone(i % 2 ? 1200 : 2400, 0.03, { type: 'square', vol: 0.012 + 0.01 * (i / n), at }); }
+    },
+    // conclusão: grave ressonante com chiado estático
+    thud() { tone(70, 0.9, { type: 'sine', vol: 0.12, slide: 40 }); tone(140, 0.5, { type: 'triangle', vol: 0.04, slide: 90 }); noise(0.7, 0.05, 0, 600); },
+    beep() { tone(1000, 0.12, { type: 'square', vol: 0.04 }); },
+    ping(step) { tone(660 + step * 40, 0.08, { type: 'sine', vol: 0.05 }); },
     close() { try { ctx?.close(); } catch { /* já fechado */ } },
   };
 }

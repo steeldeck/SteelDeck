@@ -1,4 +1,4 @@
-/* Ecrã de arranque CHRONO-WRIST OS: terminal CRT de fósforo verde (riscas, vinheta curva, oscilação) */
+/* Ecrã de arranque SteelDeck: terminal CRT de fósforo verde (riscas, vinheta curva, oscilação) */
 .boot { --ph: 20 254 23; position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #050805; color: rgb(var(--ph));
   font-family: 'VT323', 'Share Tech Mono', 'Courier New', ui-monospace, monospace; cursor: default; user-select: none; -webkit-user-select: none;
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
@@ -35,3 +35,23 @@
 @media (prefers-reduced-motion: reduce) {
   .boot-tube { animation: none; } .boot-ready, .boot-cursor::after, .boot-audio { animation: none; } .boot-out { animation: boot-off .2s linear forwards; }
 }
+/* personagem a "respirar" enquanto carrega: a luz sobe e desce (brilho, opacidade e auréola verde), sem mexer na posição nem no tamanho */
+.boot-breathe { animation: boot-breathe 2.8s ease-in-out infinite; will-change: filter, opacity; }
+@keyframes boot-breathe {
+  0%, 100% { opacity: .78; filter: brightness(.85) drop-shadow(0 0 3px rgb(var(--ph) / .35)); }
+  50% { opacity: 1; filter: brightness(1.25) drop-shadow(0 0 16px rgb(var(--ph) / .85)) drop-shadow(0 0 4px rgb(var(--ph) / .9)); }
+}
+@media (prefers-reduced-motion: reduce) { .boot-breathe { animation: none; } }
+/* linha do tempo do vídeo: lista por cima dos dados, enchente, tubo a desligar e explorador a piscar no preto */
+.boot-stack { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.boot-stack .boot-dump { flex: 1; min-height: 0; margin-top: 6px; opacity: .55; font-size: 11px; transition: opacity .3s; }
+.boot-stack .boot-dump.boot-dump-full { opacity: .85; }
+.boot-list { position: relative; }
+.boot-caret { font-weight: normal; animation: boot-blink .5s steps(1) infinite; }
+.boot-collapse { animation: boot-collapse .5s cubic-bezier(.6, 0, .9, .4) forwards; }
+@keyframes boot-collapse { 0% { transform: scale(1, 1); filter: brightness(1); } 70% { transform: scale(1, .006); filter: brightness(5); } 100% { transform: scale(0, .004); filter: brightness(8); opacity: 0; } }
+.boot-hero-solo { flex: 1; justify-content: center; margin-top: 0; }
+.boot-hero-solo .boot-mascot { width: min(42vw, 190px); }
+.boot-flick { animation: boot-flick-in .6s steps(6) both; }
+@keyframes boot-flick-in { 0% { opacity: 0; } 20% { opacity: .5; } 35% { opacity: .1; } 55% { opacity: .8; } 70% { opacity: .3; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boot-collapse, .boot-flick, .boot-caret { animation: none; } }
