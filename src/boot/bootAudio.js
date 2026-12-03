@@ -26,28 +26,61 @@ export function createBootAudio({ enabled = true } = {}) {
     /** true se o browser está a bloquear o som (falta um toque) */
     get blocked() { return !!ctx && on && ctx.state !== 'running'; },
     get enabled() { return on; },
+    /** chama fn sempre que o som passa a estar disponível (o contexto de áudio arranca) */
+    onRunning(fn) { ctx?.addEventListener('statechange', () => { if (ctx.state === 'running') fn(); }); },
     async unlock() { try { if (ctx && ctx.state !== 'running') await ctx.resume(); } catch { /* sem som */ } return ready(); },
-    setEnabled(v) { on = v; },
+    setEnabled(v) { on = v; if (master) master.gain.value = v ? 0.5 : 0; },
     powerOn() { tone(55, 0.9, { type: 'sawtooth', vol: 0.05, slide: 110 }); tone(880, 0.25, { type: 'sine', vol: 0.03, at: 0.05, slide: 2400 }); noise(0.6, 0.04, 0.1); },
     click() { tone(1800 + Math.random() * 600, 0.018, { vol: 0.025 }); },
     tick(step) { tone(440 + step * 22, 0.03, { type: 'square', vol: 0.02 }); },
     done() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.06, at: i * 0.09 })); tone(1046.5, 0.4, { type: 'sine', vol: 0.05, at: 0.27 }); },
-    // modem a marcar (tons duplos) + cliques de impressora matricial (0–1 s)
+    // 1) terminal clássico (~1 s): modem a marcar (tons duplos agudos) + impressora matricial rítmica
     dial() {
-      const pairs = [[697, 1209], [770, 1336], [852, 1477], [941, 1336], [697, 1477], [770, 1209]];
-      pairs.forEach(([a, b], i) => { tone(a, 0.07, { type: 'sine', vol: 0.03, at: i * 0.1 }); tone(b, 0.07, { type: 'sine', vol: 0.03, at: i * 0.1 }); });
-      for (let i = 0; i < 14; i++) noise(0.012, 0.05, 0.05 + i * 0.065, 3000);
-    },
-    // leitura de cassete de dados: chilreio que acelera (dur s)
-    tape(dur = 3.5) {
       if (!ready()) return;
-      const n = Math.floor(dur * 14);
-      for (let i = 0; i < n; i++) { const at = (i / n) ** 0.8 * dur; tone(i % 2 ? 1200 : 2400, 0.03, { type: 'square', vol: 0.012 + 0.01 * (i / n), at }); }
+      const pairs = [[697, 1209], [770, 1336], [852, 1477], [941, 1633], [697, 1477], [852, 1209]];
+      pairs.forEach(([a, b], i) => { tone(a, 0.06, { type: 'sine', vol: 0.035, at: i * 0.085 }); tone(b, 0.06, { type: 'sine', vol: 0.035, at: i * 0.085 }); });
+      tone(2100, 0.18, { type: 'sawtooth', vol: 0.012, at: 0.55, slide: 1300 }); // guincho curto da ligação
+      for (let i = 0; i < 16; i++) { const at = 0.05 + i * 0.058; noise(0.014, i % 4 === 3 ? 0.09 : 0.055, at, 2600); tone(180, 0.012, { type: 'square', vol: 0.02, at }); }
     },
-    // conclusão: grave ressonante com chiado estático
-    thud() { tone(70, 0.9, { type: 'sine', vol: 0.12, slide: 40 }); tone(140, 0.5, { type: 'triangle', vol: 0.04, slide: 90 }); noise(0.7, 0.05, 0, 600); },
-    beep() { tone(1000, 0.12, { type: 'square', vol: 0.04 }); },
-    ping(step) { tone(660 + step * 40, 0.08, { type: 'sine', vol: 0.05 }); },
+    // 2) dados a passar (contínuo, granulado e oscilante, como fita de dados a ser lida); acelera até parar; devolve stop()
+    tape(dur = 3) {
+      if (!ready()) return () => {};
+      const t = ctx.currentTime; const end = t + dur + 0.5;
+      const len = Math.floor(ctx.sampleRate * (dur + 0.6)); const buf = ctx.createBuffer(1, len, ctx.sampleRate); const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6; bp.frequency.value = 1800;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.setValueAtTime(7, t); lfo.frequency.linearRampToValueAtTime(22, t + dur);
+      const lfoG = ctx.createGain(); lfoG.gain.value = 900; lfo.connect(lfoG); lfoG.connect(bp.frequency);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.15); g.gain.linearRampToValueAtTime(0.16, t + dur);
+      src.connect(bp); bp.connect(g); g.connect(master);
+      const fsk = ctx.createOscillator(); fsk.type = 'square'; fsk.frequency.value = 1200; // chilreio dos dados (alterna 1200/2400 Hz)
+      const fm = ctx.createOscillator(); fm.type = 'square'; fm.frequency.setValueAtTime(9, t); fm.frequency.linearRampToValueAtTime(30, t + dur);
+      const fmG = ctx.createGain(); fmG.gain.value = 600; fm.connect(fmG); fmG.connect(fsk.frequency);
+      const fg = ctx.createGain(); fg.gain.setValueAtTime(0.0001, t); fg.gain.exponentialRampToValueAtTime(0.014, t + 0.2);
+      fsk.connect(fg); fg.connect(master);
+      [src, lfo, fsk, fm].forEach((n) => { n.start(t); n.stop(end); });
+      let stopped = false;
+      return () => { if (stopped) return; stopped = true; const n = ctx.currentTime; [g, fg].forEach((x) => { x.gain.cancelScheduledValues(n); x.gain.setValueAtTime(x.gain.value, n); x.gain.exponentialRampToValueAtTime(0.0001, n + 0.06); }); [src, lfo, fsk, fm].forEach((x) => { try { x.stop(n + 0.08); } catch { /* já parado */ } }); };
+    },
+    tick() { tone(3200, 0.01, { type: 'square', vol: 0.012 }); }, // tique de cada linha (por cima da fita)
+    // 3) conclusão: grave e ressonante com chiado estático, a acabar num bip distinto
+    conclude() {
+      tone(62, 1.0, { type: 'sine', vol: 0.16, slide: 38 }); tone(124, 0.7, { type: 'triangle', vol: 0.05, slide: 80 }); tone(93, 0.8, { type: 'sine', vol: 0.05 });
+      noise(0.75, 0.06, 0, 500); noise(0.4, 0.03, 0.1, 3500);
+      tone(1180, 0.14, { type: 'square', vol: 0.05, at: 0.5 }); // bip final
+    },
+    // 4) loading: ping eletrónico grave que sobe de tom a cada bloco + tique de relógio digital
+    ping(step) { tone(170 + step * 18, 0.16, { type: 'sine', vol: 0.09 }); tone((170 + step * 18) * 2, 0.06, { type: 'triangle', vol: 0.02 }); tone(2600, 0.008, { type: 'square', vol: 0.01, at: 0.075 }); },
+    // faixa de áudio do vídeo de arranque (public/boot/boot.mp3): carrega e toca a partir de `offset` s, para ficar em sincronia
+    async loadTrack(url) {
+      if (!ctx) return false;
+      try { const r = await fetch(url); if (!r.ok) return false; this._track = await ctx.decodeAudioData(await r.arrayBuffer()); return true; } catch { return false; }
+    },
+    playTrack(offset = 0) {
+      if (!ready() || !this._track || this._trackSrc || offset >= this._track.duration) return false;
+      const s = ctx.createBufferSource(); s.buffer = this._track; s.connect(master); s.start(0, Math.max(0, offset)); this._trackSrc = s; return true;
+    },
     close() { try { ctx?.close(); } catch { /* já fechado */ } },
   };
 }

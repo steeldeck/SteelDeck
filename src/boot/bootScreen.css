@@ -25,15 +25,14 @@
 .boot-ready { letter-spacing: .3em; animation: boot-blink 1s steps(1) infinite; }
 @keyframes boot-blink { 50% { opacity: .2; } }
 .boot-cursor::after { content: '█'; animation: boot-blink 1s steps(1) infinite; margin-left: 2px; }
-.boot-foot { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 14px; }
+.boot-foot { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; font-size: 14px; }
 .boot-foot button { font: inherit; font-size: 15px; letter-spacing: .12em; color: rgb(var(--ph)); background: rgb(var(--ph) / .06); border: 1px solid rgb(var(--ph) / .6);
   padding: 6px 12px; cursor: pointer; text-shadow: inherit; }
 .boot-foot button:focus-visible { outline: 2px solid rgb(var(--ph)); outline-offset: 2px; }
-.boot-audio { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 4; font-size: 13px; letter-spacing: .14em; opacity: .85; animation: boot-blink 1.4s steps(1) infinite; white-space: nowrap; }
 .boot-out { animation: boot-off .45s ease-in forwards; }
 @keyframes boot-off { to { opacity: 0; filter: brightness(2); } }
 @media (prefers-reduced-motion: reduce) {
-  .boot-tube { animation: none; } .boot-ready, .boot-cursor::after, .boot-audio { animation: none; } .boot-out { animation: boot-off .2s linear forwards; }
+  .boot-tube { animation: none; } .boot-ready, .boot-cursor::after { animation: none; } .boot-out { animation: boot-off .2s linear forwards; }
 }
 /* personagem a "respirar" enquanto carrega: a luz sobe e desce (brilho, opacidade e auréola verde), sem mexer na posição nem no tamanho */
 .boot-breathe { animation: boot-breathe 2.8s ease-in-out infinite; will-change: filter, opacity; }
@@ -48,10 +47,27 @@
 .boot-stack .boot-dump.boot-dump-full { opacity: .85; }
 .boot-list { position: relative; }
 .boot-caret { font-weight: normal; animation: boot-blink .5s steps(1) infinite; }
-.boot-collapse { animation: boot-collapse .5s cubic-bezier(.6, 0, .9, .4) forwards; }
-@keyframes boot-collapse { 0% { transform: scale(1, 1); filter: brightness(1); } 70% { transform: scale(1, .006); filter: brightness(5); } 100% { transform: scale(0, .004); filter: brightness(8); opacity: 0; } }
 .boot-hero-solo { flex: 1; justify-content: center; margin-top: 0; }
 .boot-hero-solo .boot-mascot { width: min(42vw, 190px); }
-.boot-flick { animation: boot-flick-in .6s steps(6) both; }
-@keyframes boot-flick-in { 0% { opacity: 0; } 20% { opacity: .5; } 35% { opacity: .1; } 55% { opacity: .8; } 70% { opacity: .3; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boot-collapse, .boot-flick, .boot-caret { animation: none; } }
+/* 4,95–5,2 s: os dados sobem e cobrem a lista (verde vivo) */
+.boot-flooding .boot-stack .boot-dump { position: absolute; inset: 0; z-index: 2; margin: 0; background: #050805; opacity: 1;
+  text-shadow: 0 0 6px rgb(var(--ph) / .9); animation: boot-flood .25s steps(8) both; }
+@keyframes boot-flood { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* 5,2–5,42 s: tubo a desligar (como no vídeo, imagem a imagem): desbota para cinzento, encolhe, faixa, linha larga, linha curta, preto */
+.boot-collapse { background: #050805; animation: boot-collapse .22s linear forwards; }
+.boot-collapse::after { content: ''; position: absolute; inset: 0; background: rgb(205 215 205 / .5); pointer-events: none; }
+@keyframes boot-collapse {
+  0%   { transform: scale(1, 1); filter: grayscale(0) brightness(1); }
+  10%  { transform: scale(.8, .8); filter: grayscale(.75) brightness(1.5); }
+  25%  { transform: scale(.5, .45); filter: grayscale(.8) brightness(1.6); }
+  45%  { transform: scale(.45, .1); filter: grayscale(.8) brightness(1.7); }
+  62%  { transform: scale(.72, .006); filter: grayscale(.6) brightness(2.2); }
+  80%  { transform: scale(.35, .006); filter: grayscale(.6) brightness(2); }
+  100% { transform: scale(0, 0); opacity: 0; }
+}
+/* 5,45–5,75 s: o explorador tremeluz (fraco, forte, fraco…) até acender por completo */
+.boot-flick { animation: boot-flick-in .33s steps(1) both; }
+@keyframes boot-flick-in { 0% { opacity: .18; } 10% { opacity: .12; } 20% { opacity: .2; } 30% { opacity: .55; } 40% { opacity: .22; } 55% { opacity: .62; } 65% { opacity: .3; } 75% { opacity: .35; } 88% { opacity: .42; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boot-collapse, .boot-flick, .boot-flooding .boot-stack .boot-dump { animation: none; } }
+.boot-tube.boot-after { animation: none; } /* depois do apagão não volta a "ligar" o tubo: o explorador entra direto no preto */
