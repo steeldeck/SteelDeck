@@ -7,7 +7,7 @@ export function createView(canvas) {
   const ctx = canvas.getContext('2d');
   let scale = 1;
   const resize = () => {
-    const r = canvas.getBoundingClientRect();
+    const r = { width: canvas.clientWidth }; // tamanho sem a rotação do ad-rot
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.round(r.width * dpr)); const h = Math.max(1, Math.round((r.width * dpr * H) / W));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -20,7 +20,12 @@ export function createView(canvas) {
     /** prepara o desenho de um frame em coordenadas lógicas */
     begin() { ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.imageSmoothingQuality = 'high'; },
     /** coordenadas lógicas (0..960, 0..540) de um evento de ponteiro */
-    toGame(e) { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; },
+    toGame(e) {
+      const r = canvas.getBoundingClientRect();
+      // jogo rodado 90° pelo CSS (ad-rot): o eixo x do jogo segue o y do ecrã e o y do jogo o x (da direita para a esquerda)
+      if (canvas.closest('.ad-rot')) return { x: ((e.clientY - r.top) / r.height) * W, y: ((r.right - e.clientX) / r.width) * H };
+      return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    },
     destroy() { ro.disconnect(); },
   };
 }

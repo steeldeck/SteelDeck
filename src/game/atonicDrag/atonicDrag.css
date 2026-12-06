@@ -37,28 +37,33 @@
   background: radial-gradient(circle at 40% 34%, #0d4152, #052029); border: 2px solid #00d2ff; box-shadow: 0 0 12px rgb(0 210 255 / .45), inset 0 0 8px rgb(0 210 255 / .25); }
 
 /* ECRÃ: ecrã inteiro (Fullscreen API) ou, sem ela, a janela toda */
-.ad:fullscreen { max-width: none; width: 100%; height: 100%; }
-.ad:-webkit-full-screen { max-width: none; width: 100%; height: 100%; }
+.ad-shell { width: 100%; height: 100%; min-height: 0; }
+.ad-shell:fullscreen { background: #000; }
+.ad-shell:-webkit-full-screen { background: #000; width: 100%; height: 100%; }
+.ad.ad-fs { max-width: none; width: 100%; height: 100%; }
 .ad.ad-fake-fs { position: fixed; inset: 0; z-index: 2147483000; max-width: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
-.ad:fullscreen .ad-viewport, .ad.ad-fake-fs .ad-viewport { width: min(100%, calc((100dvh - 250px) * 16 / 9)); align-self: center; }
+.ad.ad-fs .ad-viewport { width: min(100%, calc((100dvh - 250px) * 16 / 9)); align-self: center; }
 /* ecrã inteiro na horizontal (como a imagem de referência): ecrã do jogo grande em cima, fundo preto;
-   por baixo, direcional à esquerda, SAIR / PAUSA / SOM / ECRÃ pequenos em linha ao centro e +, − e N2O à direita */
-@media (orientation: landscape) {
-  .ad:fullscreen, .ad.ad-fake-fs { background: #000; padding: 3dvh 3vw 0; box-sizing: border-box; }
-  .ad:-webkit-full-screen { background: #000; padding: 3dvh 3vw 0; box-sizing: border-box; }
-  .ad:fullscreen .ad-viewport, .ad.ad-fake-fs .ad-viewport, .ad:-webkit-full-screen .ad-viewport { width: min(100%, calc(69dvh * 16 / 9)); border: 1px solid #3a3a3a; border-radius: 2px; }
-  .ad:fullscreen .ad-console, .ad.ad-fake-fs .ad-console, .ad:-webkit-full-screen .ad-console { min-height: 0; background: transparent; padding: 1.5dvh 4vw calc(2dvh + env(safe-area-inset-bottom, 0px));
-    grid-template-columns: 1fr auto 1fr; align-items: center; }
-  .ad:fullscreen .ad-col-l, .ad.ad-fake-fs .ad-col-l, .ad:-webkit-full-screen .ad-col-l { justify-content: flex-start; }
-  .ad:fullscreen .ad-col-r, .ad.ad-fake-fs .ad-col-r, .ad:-webkit-full-screen .ad-col-r { justify-content: flex-end; }
-  .ad:fullscreen .ad-col-c, .ad.ad-fake-fs .ad-col-c, .ad:-webkit-full-screen .ad-col-c { flex-direction: row; align-self: start; gap: 2.2vw; }
-  .ad:fullscreen .ad-pill, .ad.ad-fake-fs .ad-pill, .ad:-webkit-full-screen .ad-pill { min-width: 0; padding: 3px 9px; font-size: 9px; letter-spacing: .08em; gap: 4px; background: #0a0a0a; border-width: 1px; }
-  .ad:fullscreen .ad-pill svg, .ad.ad-fake-fs .ad-pill svg, .ad:-webkit-full-screen .ad-pill svg { width: 9px; height: 9px; }
-  .ad:fullscreen .ad-stick, .ad.ad-fake-fs .ad-stick, .ad:-webkit-full-screen .ad-stick { width: min(100%, 23dvh); }
-  .ad:fullscreen .ad-pad, .ad.ad-fake-fs .ad-pad, .ad:-webkit-full-screen .ad-pad { width: min(100%, 25dvh); }
-  .ad:fullscreen .ad-plus, .ad:fullscreen .ad-minus, .ad.ad-fake-fs .ad-plus, .ad.ad-fake-fs .ad-minus { font-size: 5dvh; }
-  .ad:fullscreen .ad-n2o, .ad.ad-fake-fs .ad-n2o { font-size: 2dvh; }
-}
+   por baixo, direcional à esquerda, SAIR / PAUSA / SOM / ECRÃ pequenos em linha ao centro e +, − e N2O à direita.
+   ad-land: ecrã inteiro com o aparelho na horizontal OU rodado pelo próprio jogo (ad-rot, quando o browser não deixa
+   rodar o ecrã — ex.: dentro de outra página ou iPhone). --lh / --lw = 1 % da altura / largura do ecrã do jogo
+   (trocam quando o jogo está rodado 90°). */
+.ad { --lh: 1dvh; --lw: 1vw; }
+.ad.ad-rot { --lh: 1vw; --lw: 1dvh; position: fixed; top: 0; left: 0; right: auto; bottom: auto; inset: 0 auto auto 0; z-index: 2147483000;
+  width: 100dvh; height: 100vw; max-width: none; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+.ad.ad-land { background: #000; padding: calc(3 * var(--lh)) calc(3 * var(--lw)) 0; box-sizing: border-box; }
+.ad.ad-land .ad-viewport { width: min(100%, calc(69 * var(--lh) * 16 / 9)); border: 1px solid #3a3a3a; border-radius: 2px; align-self: center; }
+.ad.ad-land .ad-console { min-height: 0; background: transparent; padding: calc(1.5 * var(--lh)) calc(4 * var(--lw)) calc(2 * var(--lh) + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: 1fr auto 1fr; align-items: center; }
+.ad.ad-land .ad-col-l { justify-content: flex-start; }
+.ad.ad-land .ad-col-r { justify-content: flex-end; }
+.ad.ad-land .ad-col-c { flex-direction: row; align-self: start; gap: calc(2.2 * var(--lw)); }
+.ad.ad-land .ad-pill { min-width: 0; padding: 3px 9px; font-size: 9px; letter-spacing: .08em; gap: 4px; background: #0a0a0a; border-width: 1px; }
+.ad.ad-land .ad-pill svg { width: 9px; height: 9px; }
+.ad.ad-land .ad-stick { width: min(100%, calc(23 * var(--lh))); }
+.ad.ad-land .ad-pad { width: min(100%, calc(25 * var(--lh))); }
+.ad.ad-land .ad-plus, .ad.ad-land .ad-minus { font-size: calc(5 * var(--lh)); }
+.ad.ad-land .ad-n2o { font-size: calc(2 * var(--lh)); }
 
 /* menu do botão SOM (MÚSICA / SOM DE CARRO) por cima da consola, logo abaixo do ecrã do jogo */
 .ad-sound { position: absolute; z-index: 5; top: 6px; left: 50%; transform: translateX(-50%); width: min(94%, 400px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; touch-action: auto; }

@@ -59,7 +59,9 @@ export function buildConsole(emit) {
   };
   const move = (e) => {
     const r = stick.getBoundingClientRect(); const R = r.width / 2;
-    let x = (e.clientX - (r.left + R)) / R; let y = (e.clientY - (r.top + R)) / R;
+    const dx = (e.clientX - (r.left + R)) / R; const dy = (e.clientY - (r.top + R)) / R;
+    // consola rodada 90° (ad-rot): o direcional roda com ela
+    let x = dx; let y = dy; if (stick.closest('.ad-rot')) { x = dy; y = -dx; }
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
     knob.style.transform = `translate(calc(-50% + ${(x * R * 0.55).toFixed(1)}px), calc(-50% + ${(y * R * 0.55).toFixed(1)}px))`;
     stick.axis = { x, y };

@@ -32,7 +32,10 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   const root = document.createElement('div');
   root.className = 'ad';
   root.innerHTML = '<div class="ad-viewport"><canvas class="ad-canvas" aria-label="AtonicDrag"></canvas></div>';
-  host.appendChild(root);
+  // o ecrã inteiro é pedido para esta caixa (e não para .ad): o browser bloqueia transform no elemento em ecrã inteiro,
+  // e o .ad tem de poder rodar 90° (ad-rot)
+  const shell = document.createElement('div'); shell.className = 'ad-shell'; shell.appendChild(root);
+  host.appendChild(shell);
   const canvas = root.querySelector('.ad-canvas');
   const view = createView(canvas);
   const store = createStore({ testMoney });
@@ -63,21 +66,21 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
     shown = s.currentScreen; setRaceMode(shown === 'RACE'); if (shown !== 'RACE') stopCarSound(); screens[shown]?.enter?.(); // música: menus ↔ corrida
   });
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
-  const isFs = () => fsEl() === root || root.classList.contains('ad-fake-fs');
+  const isFs = () => fsEl() === shell || root.classList.contains('ad-fake-fs');
 
   function toggleFullscreen() {
     if (isFs()) {
       try { window.screen.orientation?.unlock?.(); } catch { /* sem rotação */ }
-      if (fsEl() === root) { try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); p?.catch?.(() => {}); } catch { /* já saiu */ } }
+      if (fsEl() === shell) { try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); p?.catch?.(() => {}); } catch { /* já saiu */ } }
       root.classList.remove('ad-fake-fs'); sync(); return;
     }
     const fake = () => { root.classList.add('ad-fake-fs'); sync(); }; // sem Fullscreen API (ex.: iPhone): ocupa a janela toda
-    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    const req = shell.requestFullscreen || shell.webkitRequestFullscreen;
     if (!req) { fake(); return; }
     // em ecrã inteiro roda para a horizontal quando o aparelho deixa (Android); senão fica como está
     // (window.screen: aqui "screen" é a função do ecrã do jogo em uso)
     const land = () => { try { window.screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sem rotação */ } };
-    try { const p = req.call(root, { navigationUI: 'hide' }); if (p && p.then) p.then(land, fake); else land(); } catch { fake(); }
+    try { const p = req.call(shell, { navigationUI: 'hide' }); if (p && p.then) p.then(land, fake); else land(); } catch { fake(); }
   }
 
   /** todas as ações passam por aqui (teclado, consola e toques no ecrã) */
@@ -106,7 +109,16 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   root.appendChild(con.el);
   const soundPanel = createSoundPanel({ get: getLevels, set: setLevels, save: () => { saveLevels(); setTimeout(() => sync()); }, blip: (k) => blip(k) });
   con.el.appendChild(soundPanel.el);
-  const sync = () => con.setState({ paused: session.isPaused, muted: session.isMuted, sound: soundPanel.isOpen, fullscreen: isFs() });
+  // horizontal em ecrã inteiro: se o aparelho continuar ao alto (o browser não deixou rodar), o jogo roda-se 90° (ad-rot);
+  // espera um pouco depois de entrar para dar tempo à rotação verdadeira
+  let rotOk = false; let rotTimer = 0;
+  const layout = () => {
+    const fs = isFs(); const portrait = window.innerHeight > window.innerWidth;
+    if (!fs) { rotOk = false; clearTimeout(rotTimer); rotTimer = 0; } else if (!rotOk && !rotTimer) rotTimer = setTimeout(() => { rotOk = true; rotTimer = 0; layout(); }, 700);
+    const rot = fs && portrait && rotOk;
+    root.classList.toggle('ad-fs', fs); root.classList.toggle('ad-rot', rot); root.classList.toggle('ad-land', fs && (rot || !portrait));
+  };
+  const sync = () => { layout(); con.setState({ paused: session.isPaused, muted: session.isMuted, sound: soundPanel.isOpen, fullscreen: isFs() }); };
   sync();
 
   // toques/cliques diretamente nos botões do ecrã do jogo
@@ -124,6 +136,7 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   const unbindKeys = bindKeyboard(emit, () => root.isConnected, held);
   const audioDbg = devTune ? createAudioDebug(root) : null; // painel de afinação do som (só no artefacto de testes)
   const onFs = () => sync();
+  window.addEventListener('resize', layout);
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
 
@@ -142,7 +155,8 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
     canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('click', onClick);
     ['pointerup', 'pointercancel'].forEach((ev) => canvas.removeEventListener(ev, onUp));
     document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
-    if (fsEl() === root) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch { /* já saiu */ } }
-    root.remove();
+    window.removeEventListener('resize', layout); clearTimeout(rotTimer);
+    if (fsEl() === shell) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch { /* já saiu */ } }
+    shell.remove();
   };
 }
