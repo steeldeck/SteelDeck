@@ -51,19 +51,25 @@
 .ad { --lh: 1dvh; --lw: 1vw; }
 .ad.ad-rot { --lh: 1vw; --lw: 1dvh; position: fixed; top: 0; left: 0; right: auto; bottom: auto; inset: 0 auto auto 0; z-index: 2147483000;
   width: 100dvh; height: 100vw; max-width: none; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
-.ad.ad-land { background: #000; padding: calc(3 * var(--lh)) calc(3 * var(--lw)) 0; box-sizing: border-box; }
-.ad.ad-land .ad-viewport { width: min(100%, calc(69 * var(--lh) * 16 / 9)); border: 1px solid #3a3a3a; border-radius: 2px; align-self: center; }
-.ad.ad-land .ad-console { min-height: 0; background: transparent; padding: calc(1.5 * var(--lh)) calc(4 * var(--lw)) calc(2 * var(--lh) + env(safe-area-inset-bottom, 0px));
-  grid-template-columns: 1fr auto 1fr; align-items: center; }
-.ad.ad-land .ad-col-l { justify-content: flex-start; }
-.ad.ad-land .ad-col-r { justify-content: flex-end; }
-.ad.ad-land .ad-col-c { flex-direction: row; align-self: start; gap: calc(2.2 * var(--lw)); }
+/* composição como o modo "Clássico" das ROMs do SteelDeck: ecrã do jogo em cima (69 % da altura, a moldura é o limite do jogo);
+   direcional em 14 % / 86 %, botões pequenos em linha ao centro por baixo do ecrã, +, − e N2O à direita (88 % / 86 %) */
+.ad.ad-land { background: #000; padding: 0; box-sizing: border-box; display: block; overflow: hidden; }
+/* a moldura é o limite do jogo: 16:9, 69 % da altura, centrada */
+.ad.ad-land .ad-viewport { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: min(94%, calc(69 * var(--lh) * 16 / 9)); aspect-ratio: 16 / 9;
+  border: 1px solid #3a3a3a; border-radius: 2px; background: #000; box-sizing: border-box; }
+.ad.ad-land .ad-console { position: absolute; left: 0; right: 0; top: 72%; bottom: 0; display: block; min-height: 0; padding: 0; background: transparent; }
+.ad.ad-land .ad-col { position: absolute; transform: translate(-50%, -50%); }
+.ad.ad-land .ad-col-l { left: 14%; top: 50%; }
+.ad.ad-land .ad-col-c { left: 50%; top: 16%; flex-direction: row; gap: calc(2.2 * var(--lw)); }
+.ad.ad-land .ad-col-r { left: 87%; top: 47%; }
+.ad.ad-land .ad-sound { top: auto; bottom: calc(100% + 4px); }
 .ad.ad-land .ad-pill { min-width: 0; padding: 3px 9px; font-size: 9px; letter-spacing: .08em; gap: 4px; background: #0a0a0a; border-width: 1px; }
 .ad.ad-land .ad-pill svg { width: 9px; height: 9px; }
-.ad.ad-land .ad-stick { width: min(100%, calc(23 * var(--lh))); }
-.ad.ad-land .ad-pad { width: min(100%, calc(25 * var(--lh))); }
-.ad.ad-land .ad-plus, .ad.ad-land .ad-minus { font-size: calc(5 * var(--lh)); }
-.ad.ad-land .ad-n2o { font-size: calc(2 * var(--lh)); }
+.ad.ad-land .ad-stick { width: calc(26 * var(--lh)); }
+.ad.ad-land .ad-pad { width: calc(34 * var(--lh)); aspect-ratio: 1.3 / 1; }
+.ad.ad-land .ad-plus { width: 34%; top: 34%; left: 2%; font-size: calc(6 * var(--lh)); }
+.ad.ad-land .ad-minus { width: 34%; top: 4%; right: 2%; font-size: calc(6 * var(--lh)); }
+.ad.ad-land .ad-n2o { width: 30%; right: 22%; bottom: 2%; font-size: calc(2.4 * var(--lh)); }
 
 /* menu do botão SOM (MÚSICA / SOM DE CARRO) por cima da consola, logo abaixo do ecrã do jogo */
 .ad-sound { position: absolute; z-index: 5; top: 6px; left: 50%; transform: translateX(-50%); width: min(94%, 400px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; touch-action: auto; }
