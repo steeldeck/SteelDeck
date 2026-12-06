@@ -5,13 +5,15 @@
 .ad-viewport { position: relative; flex: none; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 2px solid #4b4b4b; border-radius: 8px; overflow: hidden; }
 .ad-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
 
-.ad-console { flex: 1 1 auto; min-height: 250px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .85fr) minmax(0, 1.1fr); align-items: center; gap: 6px;
-  padding: 18px 10px calc(18px + env(safe-area-inset-bottom, 0px)); background: #121212; touch-action: none; position: relative; }
+/* direcional e +/−/N2O juntos aos botões do meio (SAIR/PAUSA/SOM/ECRÃ); por cima, à direita, o lugar do ≡ (encostado ao ecrã) */
+.ad-console { flex: 1 1 auto; min-height: 250px; display: grid; grid-template-columns: auto auto auto; justify-content: center; align-items: center;
+  column-gap: clamp(8px, 4cqw, 22px); container-type: inline-size;
+  padding: 58px 10px calc(18px + env(safe-area-inset-bottom, 0px)); background: #121212; touch-action: none; position: relative; }
 .ad-col { display: flex; align-items: center; justify-content: center; min-width: 0; }
 .ad-col-c { flex-direction: column; gap: 11px; }
 
 /* direcional */
-.ad-stick { position: relative; width: min(100%, 150px); aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none;
+.ad-stick { position: relative; width: min(150px, 31cqw); aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none;
   background: radial-gradient(circle at 50% 42%, #2e2e2e, #1a1a1a 72%); border: 3px solid #3c3c3c; box-shadow: inset 0 5px 16px rgb(0 0 0 / .75), 0 1px 0 rgb(255 255 255 / .05); }
 .ad-stick-ring { position: absolute; inset: 15%; border-radius: 50%; border: 1px solid rgb(255 255 255 / .06); pointer-events: none; }
 .ad-stick-knob { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
@@ -27,7 +29,7 @@
 .ad-pill.is-off { color: #777; border-color: #444; text-decoration: line-through; }
 
 /* +, − e N2O em triângulo */
-.ad-pad { position: relative; width: min(100%, 172px); aspect-ratio: 1 / 1.05; }
+.ad-pad { position: relative; width: min(172px, 36cqw); aspect-ratio: 1 / 1.05; }
 .ad-round { position: absolute; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: 0; border-radius: 50%; font: inherit; line-height: 1;
   color: #fff; cursor: pointer; touch-action: none; transition: transform .06s, filter .06s; }
 .ad-round.is-down { transform: scale(.92); filter: brightness(1.25); }
@@ -87,6 +89,6 @@
   background: linear-gradient(180deg, #2fa04a, #1f7a35); border: 1px solid #ff8a1f; border-radius: 3px; cursor: pointer; }
 .ad-pill[data-act="sound"][aria-pressed="true"] { border-color: #ff6b00; color: #ff9a4d; }
 
-/* lugar do botão ≡ da app em cima do − (a app põe lá o botão enquanto se joga); CONFIG. › ECRÃ TÁTIL deixa mudá-lo */
-.ad-fabslot { position: absolute; right: 0; bottom: 100%; width: 41%; aspect-ratio: 1; margin-bottom: -12px; pointer-events: none; }
+/* lugar do botão ≡ da app no canto da consola, logo abaixo do ecrã do jogo (a app põe lá o botão enquanto se joga); CONFIG. › ECRÃ TÁTIL deixa mudá-lo */
+.ad-fabslot { position: absolute; right: 8px; top: 6px; width: 48px; height: 48px; pointer-events: none; }
 .ad.ad-land .ad-fabslot { display: none; }
