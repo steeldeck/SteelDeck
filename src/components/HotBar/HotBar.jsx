@@ -17,6 +17,31 @@ export { TABS, useVisibleTabs };
 
 const noContext = () => null;
 
+// dentro de um jogo com lugar próprio para o ≡ (ex.: AtonicDrag, por cima do −), o botão passa para lá e segue-o
+// (a página a deslizar, o ajuste dos botões no ecrã); sem lugar visível fica no canto de sempre
+const FAB = 48;
+function useFabSlot() {
+  const [pos, setPos] = useState(null);
+  useEffect(() => {
+    let last = '';
+    const check = () => {
+      const el = document.querySelector('[data-sd-fab-slot]');
+      let next = null;
+      if (el && !el.closest('.ad-land')) {
+        const r = el.getBoundingClientRect();
+        if (el.closest('.sd-tedit')) next = { hidden: true }; // a ajustar os botões: o lugar do ≡ é que se arrasta
+        else if (r.width > 0 && r.bottom > 0 && r.top < window.innerHeight) next = { left: Math.round(r.left + r.width / 2 - FAB / 2), top: Math.round(r.top + r.height / 2 - FAB / 2) };
+      }
+      const k = JSON.stringify(next); if (k !== last) { last = k; setPos(next); }
+    };
+    let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; check(); }); };
+    const id = setInterval(check, 250); const evs = [['scroll', true], ['resize', false], ['steeldeck:touch-changed', false], ['pointermove', true]];
+    evs.forEach(([ev, cap]) => window.addEventListener(ev, soon, cap)); check();
+    return () => { clearInterval(id); cancelAnimationFrame(raf); evs.forEach(([ev, cap]) => window.removeEventListener(ev, soon, cap)); };
+  }, []);
+  return pos;
+}
+
 // Abas sem ferramentas (ex.: Painel): o menu ≡ navega entre os separadores visíveis
 const navItems = (tabs, activeId) => tabs.map((tab) => ({
   id: tab.id, label: tab.label, icon: tab.icon,
@@ -32,6 +57,8 @@ function TabScope({ config, open, onToggle, api, tabs, globalAlert }) {
   const items = useMemo(() => config.items || navItems(tabs, config.tab.id), [config, tabs]);
   const title = !config.items ? null : config.title ? t(config.title) : `${t('Ferramentas')} · ${t(config.tab.label)}`;
   const alert = globalAlert || !!config.fabAlert?.(ctx);
+  const slot = useFabSlot();
+  const place = slot?.hidden ? { display: 'none' } : slot ? { left: `${slot.left}px`, top: `${slot.top}px` } : { right: '16px', bottom: '80px' };
 
   return (
     <>
@@ -44,7 +71,7 @@ function TabScope({ config, open, onToggle, api, tabs, globalAlert }) {
         aria-label={t(config.ariaLabel)}
         aria-expanded={open}
         className="fixed z-50 flex items-center justify-center"
-        style={{ right: '16px', bottom: '80px', width: '48px', height: '48px', borderRadius: '50%', background: 'rgb(var(--cd) / 0.87)', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))', backdropFilter: 'blur(10px)', boxShadow: '0 0 14px rgb(var(--c) / 0.27)' }}
+        style={{ ...place, width: `${FAB}px`, height: `${FAB}px`, borderRadius: '50%', background: 'rgb(var(--cd) / 0.87)', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))', backdropFilter: 'blur(10px)', boxShadow: '0 0 14px rgb(var(--c) / 0.27)' }}
       >
         {alert && !open && <span className="absolute top-1 right-1 w-2 h-2 rounded-full animate-pulse" style={{ background: '#ff0000' }} />}
         <AnimatePresence mode="wait">

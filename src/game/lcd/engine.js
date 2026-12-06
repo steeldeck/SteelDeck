@@ -1,4 +1,5 @@
 import { t as tr } from '../../i18n';
+import { createTouchAdjust } from '../touchAdjust';
 // Motor dos jogos LCD retro: ecrã de 84x48 píxeis a preto sobre verde, letra de 3x5, bips e
 // um comando no ecrã (analógico + botões A/B, toque e rato) mais o teclado do computador. JavaScript puro, offline.
 
@@ -118,7 +119,7 @@ const KEYMAP = {
 };
 
 // opts: { title, help, a: {k, label}, b: {k, label}, mids: [{k, label}], stick: 'free' | 'dominant' }
-export function mountShell(root, { title, help, a, b, mids = [], stick = 'free' }) {
+export function mountShell(root, { id, title, help, a, b, mids = [], stick = 'free' }) {
   root.innerHTML = `
 <div class="lcd" tabindex="-1">
   <div class="lcd-console">
@@ -227,11 +228,20 @@ export function mountShell(root, { title, help, a, b, mids = [], stick = 'free' 
   fsBtn?.addEventListener('click', (e) => { e.preventDefault(); toggleFs(); });
   document.addEventListener('fullscreenchange', syncFs);
 
+  // botões e ecrã ajustáveis (CONFIG. › ECRÃ TÁTIL); o ecrã é pixel art nítida a qualquer tamanho
+  const touch = id ? createTouchAdjust({
+    game: id, root: el,
+    items: [{ id: 'stick', label: tr('ANALÓGICO'), sel: '.lcd-stick' }, { id: 'mid', label: mids.map((m) => m.label).concat(tr('ECRÃ')).join(' · '), sel: '.lcd-mid' },
+      { id: 'b', label: `B · ${b.label}`, sel: '.lcd-abw:nth-child(1)' }, { id: 'a', label: `A · ${a.label}`, sel: '.lcd-abw:nth-child(2)' }],
+    screen: { sel: '.lcd-screen' }, toggleFs, isFs,
+  }) : null;
+
   return {
     el, canvas, keys, axis, toggleFs,
     take() { return presses.splice(0); },
     onSwipe(f) { swipeFns.push(f); },
     destroy() {
+      touch?.destroy();
       document.removeEventListener('fullscreenchange', syncFs);
       if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
       window.removeEventListener('keydown', onKeyDown);

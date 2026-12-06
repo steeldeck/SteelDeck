@@ -166,3 +166,10 @@
   border: 1px solid rgb(var(--k) / .55); border-radius: 3px; max-width: 260px; }
 .ccfg-row.is-own .ccfg-label { color: #ffe39a; }
 .ccfg-own { display: inline-flex; align-items: center; gap: 1px; margin-right: 6px; padding: 0 3px; font-size: 9px; line-height: 14px; color: #120c00; background: rgb(var(--k)); border: 0; border-radius: 3px; cursor: pointer; vertical-align: middle; }
+/* aba ECRÃ TÁTIL */
+.ccfg-range { display: flex; flex-direction: column; gap: 4px; min-width: 180px; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+.ccfg-range b { color: rgb(var(--k)); font-weight: 700; }
+.ccfg-range input { width: 100%; accent-color: rgb(var(--k)); }
+@media (max-width: 520px) { .ccfg-tabs { margin: 0 10px; } .ccfg-tabs button { padding: 8px 7px; font-size: 10px; letter-spacing: .06em; gap: 4px; flex: 1 1 auto; justify-content: center; } }
+.ccfg-games { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.ccfg-games .ccfg-btn { padding: 5px 9px; font-size: 10px; }

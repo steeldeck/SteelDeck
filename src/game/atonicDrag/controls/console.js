@@ -24,6 +24,7 @@ export function buildConsole(emit) {
     </div>
     <div class="ad-col ad-col-r">
       <div class="ad-pad">
+        <div class="ad-fabslot" data-sd-fab-slot="" aria-hidden="true"></div>
         <button type="button" class="ad-round ad-plus" data-act="plus" aria-label="+ (subir marcha / confirmar)">+</button>
         <button type="button" class="ad-round ad-minus" data-act="minus" aria-label="− (descer marcha / voltar)">−</button>
         <button type="button" class="ad-round ad-n2o" data-act="n2o" aria-label="N2O (nitro)">N2O</button>

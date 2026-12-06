@@ -5,10 +5,12 @@
 // modos SEGURAR/ALTERNAR, aviso de conflitos (com substituição), teclas reservadas bloqueadas, importar/exportar JSON,
 // repor o padrão, desfazer e guardar. Grava em localStorage (bindings.js) e os jogos abertos passam a usar logo as teclas novas.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, RotateCcw, Upload, Download, Save, Undo2, Keyboard, Gamepad2, AlertTriangle, ChevronLeft, ChevronRight, Move, Undo } from 'lucide-react';
-import { SECTIONS, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_MODES, PAD_ACTIONS, sameContext, getAllBindings, saveBindings, keyLabel, padLabel, reservedReason } from './bindings';
+import { X, RotateCcw, Upload, Download, Save, Undo2, Keyboard, Gamepad2, AlertTriangle, ChevronLeft, ChevronRight, Move, Undo, Smartphone } from 'lucide-react';
+import { CONTROLS_KEY, CONTROLS_CHANGED, loadControlsCfg, SECTIONS, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_MODES, PAD_ACTIONS, sameContext, getAllBindings, saveBindings, keyLabel, padLabel, reservedReason } from './bindings';
 import { SYSTEMS, SYSTEM } from './systems';
 import { t } from '@/i18n';
+import { getGame } from '../gameRemote';
+import { getTouch, saveTouch, resetTouch, TOUCH_EDIT, TOUCH_GAMES } from '../touchAdjust';
 
 const clone = (b) => JSON.parse(JSON.stringify(b));
 const defaults = () => ({ keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, modes: { ...DEFAULT_MODES }, sys: {} });
@@ -43,7 +45,11 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
   const [profile, setProfile] = useState(() => (system && SYSTEM[system] ? system : 'general')); // 'general' ou id do sistema
   const S = profile !== 'general' ? SYSTEM[profile] : null;
   const [draft, setDraft] = useState(() => clone(saved.current));
-  const [tab, setTab] = useState('kb'); // 'kb' teclado e rato | 'pad' comando
+  const [tab, setTab] = useState('kb'); // 'kb' teclado e rato | 'pad' comando | 'touch' botões no ecrã tátil
+  // ECRÃ TÁTIL: jogo escolhido (por omissão o que está aberto); fica guardado logo (não precisa de GUARDAR)
+  const [tgame, setTgame] = useState(() => (inRom ? 'rom' : getGame().inMatch && TOUCH_GAMES.some(([g]) => g === getGame().game) ? getGame().game : 'atomicdrag'));
+  const romTouch = () => { const c = loadControlsCfg(); return { opacity: c.opacity ?? 1, scale: c.scale ?? 1, screen: c.screen ?? 1 }; };
+  const [touch, setTouch] = useState(() => (tgame === 'rom' ? romTouch() : getTouch(tgame)));
   const [listen, setListen] = useState(null); // { id, slot } (teclado) ou { id, pad: true }
   const [conflict, setConflict] = useState(null); // { id, slot?, code?, idx?, other, pad? }
   const [warn, setWarn] = useState('');
@@ -173,6 +179,51 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
     const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return;
     try { setDraft(sanitize(JSON.parse(await f.text()))); say(t('Configuração importada. Carrega em GUARDAR para ficar.')); } catch { say(t('Ficheiro de configuração inválido.'), false); }
   };
+  // ---------- ECRÃ TÁTIL ----------
+  const isRomT = tgame === 'rom';
+  const tOpen = isRomT ? !!(inRom && onEditLayout) : getGame().game === tgame && getGame().inMatch;
+  const pickT = (g) => { setTgame(g); setTouch(g === 'rom' ? romTouch() : getTouch(g)); };
+  const setTouchK = (k, v) => {
+    if (!isRomT) { setTouch(saveTouch(tgame, { ...touch, [k]: v })); return; }
+    try { localStorage.setItem(CONTROLS_KEY, JSON.stringify({ ...loadControlsCfg(), [k]: v })); window.dispatchEvent(new Event(CONTROLS_CHANGED)); } catch { /* sem armazenamento */ }
+    setTouch(romTouch());
+  };
+  const resetT = () => {
+    if (isRomT) { ['opacity', 'scale', 'screen'].forEach((k) => setTouchK(k, 1)); } else setTouch(resetTouch(tgame));
+    say(t('Botões no ecrã repostos.'));
+  };
+  const editOnScreen = () => {
+    if (dirty) { setLeaving(true); return; }
+    if (isRomT) { onEditLayout?.(); return; }
+    onClose(); setTimeout(() => window.dispatchEvent(new CustomEvent(TOUCH_EDIT, { detail: { game: tgame } })), 60);
+  };
+  const tName = isRomT ? 'ROM' : t(TOUCH_GAMES.find(([g]) => g === tgame)?.[1] || '');
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  const renderTouch = () => (
+    <div className="ccfg-body">
+      <div className="ccfg-head">
+        <div>
+          <p className="ccfg-cur">{t('Botões no ecrã tátil')}</p>
+          <p className="ccfg-name">{tName}</p>
+        </div>
+        <div className="ccfg-games" role="group" aria-label={t('Jogo')}>
+          {[...TOUCH_GAMES, ['rom', 'ROM']].map(([g, l]) => <button key={g} type="button" className={`ccfg-btn ${tgame === g ? 'is-main' : ''}`} aria-pressed={tgame === g} onClick={() => pickT(g)}>{g === 'rom' ? l : t(l)}</button>)}
+        </div>
+        <label className="ccfg-range"><span>{t('Opacidade dos botões')} <b>{pct(touch.opacity)}</b></span>
+          <input type="range" min="0.15" max="1" step="0.05" value={touch.opacity} onChange={(e) => setTouchK('opacity', Number(e.target.value))} /></label>
+        <label className="ccfg-range"><span>{t('Tamanho dos botões')} <b>{pct(touch.scale)}</b></span>
+          <input type="range" min="0.6" max="1.8" step="0.05" value={touch.scale} onChange={(e) => setTouchK('scale', Number(e.target.value))} /></label>
+        <label className="ccfg-range"><span>{t('Tamanho do ecrã do jogo')} <b>{pct(touch.screen)}</b></span>
+          <input type="range" min="0.5" max="1.6" step="0.05" value={touch.screen} onChange={(e) => setTouchK('screen', Number(e.target.value))} /></label>
+        <button type="button" className="ccfg-btn is-main" disabled={!tOpen} onClick={editOnScreen}><Move size={13} /> {t('Ajustar no ecrã')}</button>
+        <button type="button" className="ccfg-btn" onClick={resetT}><RotateCcw size={13} /> {t('Repor botões')}</button>
+        <p className="ccfg-note"><AlertTriangle size={12} /> {tOpen
+          ? t('Em «Ajustar no ecrã» toca num botão e arrasta-o para onde der mais jeito; muda também o tamanho e a opacidade de cada um. Toca no ecrã do jogo para lhe mudar o tamanho (a imagem não perde qualidade). No ecrã inteiro/deitado as posições ficam à parte. Fica guardado logo.')
+          : t('Abre este jogo e volta aqui (menu ≡ › Ajustar controlos) para arrastar os botões no ecrã. A opacidade e os tamanhos ficam guardados logo.')}</p>
+      </div>
+    </div>
+  );
+
   function requestClose() { if (dirty) setLeaving(true); else onClose(); }
 
   const isListening = (id, slot) => listen && !listen.pad && listen.id === id && listen.slot === slot;
@@ -220,12 +271,12 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
         <button type="button" className="ccfg-x" onClick={requestClose} aria-label={t('Fechar')}><X size={16} /></button>
       </div>
       <div className="ccfg-tabs" role="tablist">
-        {[['kb', t('Teclado e rato'), Keyboard], ['pad', t('Comando'), Gamepad2]].map(([id, label, Icon]) => (
+        {[['kb', t('Teclado e rato'), Keyboard], ['pad', t('Comando'), Gamepad2], ['touch', t('Ecrã tátil'), Smartphone]].map(([id, label, Icon]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setListen(null); }}><Icon size={13} /> {label}</button>
         ))}
       </div>
 
-      <div className="ccfg-body">
+      {tab === 'touch' ? renderTouch() : <div className="ccfg-body">
         <div className="ccfg-head">
           <div>
             <p className="ccfg-cur">{t('Configurações atuais')}</p>
@@ -278,11 +329,11 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <div className="ccfg-foot">
         <button type="button" className="ccfg-btn" onClick={requestClose}><kbd>ESC</kbd> {t('Voltar')}</button>
-        <span className="ccfg-hint">{tab === 'kb' ? t('Clica numa caixa e carrega na tecla (ou num botão do meio/lateral do rato). ESC cancela.') : t('Clica numa caixa e carrega no botão do comando.')}</span>
+        <span className="ccfg-hint">{tab === 'touch' ? t('Os botões no ecrã ficam guardados logo.') : tab === 'kb' ? t('Clica numa caixa e carrega na tecla (ou num botão do meio/lateral do rato). ESC cancela.') : t('Clica numa caixa e carrega no botão do comando.')}</span>
         <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onImport} />
         <button type="button" className="ccfg-btn" onClick={() => fileRef.current?.click()}><Upload size={13} /> {t('Importar config.')}</button>
         <button type="button" className="ccfg-btn" onClick={doExport}><Download size={13} /> {t('Exportar config.')}</button>

@@ -341,7 +341,7 @@ export function createSpace(scr, shell, { demo = false, onQuit = () => {}, music
 
 export function mountSpace(root, { onExit = () => {}, autoStart = false } = {}) {
   const shell = mountShell(root, {
-    title: tr('Patrulha Estelar'), stick: 'free',
+    id: 'space', title: tr('Patrulha Estelar'), stick: 'free',
     a: { k: 'fire', label: tr('DISPARO') }, b: { k: 'alt', label: tr('LASER') },
     mids: [{ k: 'back', label: tr('SAIR') }, { k: 'ok', label: tr('PAUSA') }, { k: 'mute', label: tr('SOM') }],
     help: tr('PC: setas/WASD movem · espaço dispara (manter = automático) · X laser · P pausa · Esc sai · M som'),

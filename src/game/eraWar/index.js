@@ -9,6 +9,7 @@ import * as audio from './audio';
 import { card, spritesReady } from './sprites';
 import { locale, t as tr } from '../../i18n';
 import { onGameCommand, reportGame } from '../gameRemote';
+import { createTouchAdjust } from '../touchAdjust';
 
 const STATS_KEY = 'pb_erawar_stats';
 export function loadStats() {
@@ -247,6 +248,15 @@ export function mountEraWar(root, { difficulty = 'medium', onExit = () => {} } =
   // muda de cor com o tema da app
   const themeWatch = new MutationObserver(() => { CI = themeColors(true); iconEra = -1; });
   themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-pb'] });
+
+  // botões e ecrã ajustáveis (CONFIG. › ECRÃ TÁTIL); o campo de batalha é pixel art nítida a qualquer tamanho
+  const touch = createTouchAdjust({
+    game: 'erawar', root,
+    items: [{ id: 'hud', label: tr('BARRA DE CIMA'), sel: '.ew-hud' }, { id: 'queue', label: tr('TREINO'), sel: '.ew-queuebar' },
+      { id: 'tabs', label: tr('SEPARADORES'), sel: '.ew-tabs' }, { id: 'panel', label: tr('TROPAS / TORRES'), sel: '.ew-panel' }],
+    screen: { sel: '.ew-screen' }, toggleFs: () => el.fs.click(), isFs: () => fsOn,
+  });
+  offs.push(() => touch.destroy());
 
   // as cartas desenham-se quando a folha de personagens acabar de carregar
   spritesReady.then(() => { iconEra = -1; });

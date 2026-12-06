@@ -13,6 +13,7 @@ import './atonicDrag.css';
 import { createStore } from './state/gameState';
 import { bindKeyboard } from './controls/input';
 import { buildConsole } from './controls/console';
+import { createTouchAdjust } from '../touchAdjust';
 import { createView, startLoop } from './engine/view';
 import { unlockAudio, setPaused, setRaceMode, stopAudio, blip, sfx, getLevels, setLevels, saveLevels } from './engine/audio';
 import { createSoundPanel } from './controls/soundPanel';
@@ -107,6 +108,15 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
 
   con = buildConsole(emit);
   root.appendChild(con.el);
+  // botões e ecrã ajustáveis (CONFIG. › ECRÃ TÁTIL): o ecrã do jogo volta a desenhar ao tamanho novo (view.js), sem perder qualidade
+  const touch = createTouchAdjust({
+    game: 'atomicdrag', root,
+    items: [{ id: 'stick', label: 'DIRECIONAL', sel: '.ad-stick' }, { id: 'pills', label: 'SAIR · PAUSA · SOM · ECRÃ', sel: '.ad-col-c' },
+      { id: 'plus', label: '+', sel: '.ad-plus' }, { id: 'minus', label: '−', sel: '.ad-minus' }, { id: 'n2o', label: 'N2O', sel: '.ad-n2o' }, { id: 'menu', label: 'MENU ≡', sel: '.ad-fabslot' }],
+    screen: { sel: '.ad-viewport' },
+    mode: () => (root.classList.contains('ad-land') ? 'l' : 'p'), isRot: () => root.classList.contains('ad-rot'),
+    toggleFs: () => toggleFullscreen(), isFs,
+  });
   const soundPanel = createSoundPanel({ get: getLevels, set: setLevels, save: () => { saveLevels(); setTimeout(() => sync()); }, blip: (k) => blip(k) });
   con.el.appendChild(soundPanel.el);
   // horizontal em ecrã inteiro: se o aparelho continuar ao alto (o browser não deixou rodar), o jogo roda-se 90° (ad-rot);
@@ -151,7 +161,7 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   });
 
   return () => {
-    stop(); unsub(); unbindKeys(); audioDbg?.destroy(); soundPanel.destroy(); con.destroy(); view.destroy(); stopCarSound(); stopAudio();
+    stop(); unsub(); unbindKeys(); audioDbg?.destroy(); touch.destroy(); soundPanel.destroy(); con.destroy(); view.destroy(); stopCarSound(); stopAudio();
     canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('click', onClick);
     ['pointerup', 'pointercancel'].forEach((ev) => canvas.removeEventListener(ev, onUp));
     document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
@@ -160,3 +170,5 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
     shell.remove();
   };
 }
+
+export { mountAtonicDragDemo } from './demo';

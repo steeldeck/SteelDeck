@@ -25,7 +25,7 @@ const LAYOUTS = [['auto', 'Auto'], ['classic', 'Clássico'], ['portrait', 'Verti
 const codeLabel = (c) => (c ? keyLabel(c) : '—');
 
 function loadCfg() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
-const blank = () => ({ layout: 'auto', scale: 1, opacity: 1, snap: true, locked: false, pos: {}, btn: {}, keys: {}, pad: {}, shown: {}, hidden: {} });
+const blank = () => ({ layout: 'auto', scale: 1, opacity: 1, screen: 1, snap: true, locked: false, pos: {}, btn: {}, keys: {}, pad: {}, shown: {}, hidden: {} });
 
 export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   let cfg = { ...blank(), ...loadCfg() };
@@ -64,11 +64,17 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     });
     place(); bind();
   }
+  // tamanho do ecrã (CONFIG. › ECRÃ TÁTIL ou o editor): cresce/encolhe a partir do centro de cima; o núcleo desenha ao tamanho novo
+  function placeScreen(P = PRESETS[presetName()]) {
+    const [sx0, sy0, sw0, sh0] = P.screen; const k = Math.min(1.6, Math.max(0.5, Number(cfg.screen) || 1));
+    const sw = Math.min(100, sw0 * k); const sh = Math.min(100, sh0 * k);
+    const sx = Math.max(0, Math.min(100 - sw, sx0 + (sw0 - sw) / 2)); const sy = Math.max(0, Math.min(100 - sh, sy0));
+    const scr = root.querySelector('.emp-screen'); if (scr) Object.assign(scr.style, { left: `${sx}%`, top: `${sy}%`, width: `${sw}%`, height: `${sh}%` });
+  }
   function place() {
     const pn = presetName(); const P = PRESETS[pn];
     root.dataset.layout = pn;
-    const [sx, sy, sw, sh] = P.screen;
-    const scr = root.querySelector('.emp-screen'); if (scr) Object.assign(scr.style, { left: `${sx}%`, top: `${sy}%`, width: `${sw}%`, height: `${sh}%` });
+    placeScreen(P);
     Object.entries(els).forEach(([id, e]) => {
       const p = cfg.pos[pn]?.[id] || P.pos[id]; const b = cfg.btn[id] || {};
       e.style.left = `${p[0]}%`; e.style.top = `${p[1]}%`;
@@ -153,7 +159,8 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
       <div class="emc-row"><b>${tr('EDITAR CONTROLOS')}</b><span class="emc-hint">${tr('Arrasta os botões. Toca num botão para o ajustar.')}</span></div>
       <div class="emc-row">${LAYOUTS.map(([v, l]) => `<button data-e="layout" data-v="${v}" class="${cfg.layout === v ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
       <div class="emc-row"><label>${tr('Escala geral')} <input data-e="gscale" type="range" min="0.6" max="1.8" step="0.05" value="${cfg.scale}"></label>
-        <label>${tr('Opacidade geral')} <input data-e="gop" type="range" min="0.15" max="1" step="0.05" value="${cfg.opacity}"></label></div>
+        <label>${tr('Opacidade geral')} <input data-e="gop" type="range" min="0.15" max="1" step="0.05" value="${cfg.opacity}"></label>
+        <label>${tr('Tamanho do ecrã')} <input data-e="gscr" type="range" min="0.5" max="1.6" step="0.05" value="${cfg.screen ?? 1}"></label></div>
       <div class="emc-row"><button data-e="snap" class="${cfg.snap ? 'on' : ''}">${tr('Grelha')}</button><button data-e="lock" class="${cfg.locked ? 'on' : ''}">${tr('Bloquear posições')}</button></div>
       ${selected ? `<div class="emc-row emc-selbox"><b>${nameOf(selected)}</b>
         <label>${tr('Escala')} <input data-e="scale" type="range" min="0.6" max="1.8" step="0.05" value="${b.scale || 1}"></label>
@@ -167,7 +174,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   }
   panel.addEventListener('input', (ev) => {
     const e = ev.target.dataset.e; const v = Number(ev.target.value);
-    if (e === 'gscale') cfg.scale = v; else if (e === 'gop') cfg.opacity = v;
+    if (e === 'gscale') cfg.scale = v; else if (e === 'gop') cfg.opacity = v; else if (e === 'gscr') { cfg.screen = v; save(); placeScreen(); return; }
     else if (e === 'scale' && selected) cfg.btn[selected] = { ...(cfg.btn[selected] || {}), scale: v };
     else if (e === 'op' && selected) cfg.btn[selected] = { ...(cfg.btn[selected] || {}), opacity: v };
     save();
@@ -253,7 +260,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   const onMouseUp = (ev) => { const c = mouseCode(ev); if (!c || capturing()) return; const id = cmap[c]; if (!id) return; if (id === 'turbo' || id === 'ff') special(id, false); else if (PAD_BTNS.includes(id) || ['up', 'down', 'left', 'right'].includes(id)) fire(id, false); };
   window.addEventListener('mousedown', onMouseDown); window.addEventListener('mouseup', onMouseUp);
   // o ecrã AJUSTAR CONTROLOS guardou teclas novas: passam a valer já, sem sair do jogo
-  const onChanged = () => { const c = loadCfg(); cfg = { ...cfg, keys: c.keys || {}, pad: c.pad || {}, modes: c.modes || {}, sys: c.sys || {} }; cmap = codeTo(); place(); };
+  const onChanged = () => { const c = loadCfg(); cfg = { ...cfg, keys: c.keys || {}, pad: c.pad || {}, modes: c.modes || {}, sys: c.sys || {}, scale: c.scale ?? cfg.scale, opacity: c.opacity ?? cfg.opacity, screen: c.screen ?? cfg.screen }; cmap = codeTo(); place(); };
   window.addEventListener(CONTROLS_CHANGED, onChanged);
   const extraWins = []; // janelas do emulador (iframe): as teclas premidas lá dentro também contam
 

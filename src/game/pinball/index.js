@@ -7,6 +7,7 @@ import { createMusic } from './music';
 import { MESA_URL, W, H, LANE_X, BALL_R, RAIL, WALLS, SLINGS, BUMPERS, REACTORS, TARGETS, CORE, FLIPPERS, SENSORS, PLUNGER, PATHS, ENTRIES, STUDS, OUTER_RING, INNER_RING, CAPSULES, MULT_LAMPS, ARROWS, INSERTS, FIREWALL_PANEL, NIGHT_LIGHTS, SCREENS, MASCOT_SCREEN } from './table';
 import { getSound, setSound, loadBest, saveBest } from '../lcd/engine';
 import { onGameCommand, reportGame } from '../gameRemote';
+import { createTouchAdjust } from '../touchAdjust';
 import { t as tr } from '../../i18n';
 import '../lcd/lcd.css';
 import './pinball.css';
@@ -993,17 +994,20 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
     });
     return h;
   }
+  // tamanho do ecrã escolhido em CONFIG. › ECRÃ TÁTIL: a mesa tem resolução nativa 1080×1934, por isso não perde qualidade
+  let scrF = 1;
+  const scr = (sw, sh) => { const s0 = Math.min(sw, sh); return scrF <= 1 ? s0 * scrF : Math.min(sw, s0 * scrF); };
   function fit() {
     if (el.classList.contains('is-fs')) { // ecrã inteiro: a mesa ocupa o espaço entre o HUD e o comando
       const st = stage.getBoundingClientRect().top; const padH = el.querySelector('.pbl-pad').offsetHeight;
-      const s = Math.min(stage.clientWidth / W, Math.max(200, window.innerHeight - st - padH - 16) / H);
+      const s = scr(stage.clientWidth / W, Math.max(200, window.innerHeight - st - padH - 16) / H);
       canvas.style.width = `${Math.floor(W * s)}px`; canvas.style.height = `${Math.floor(H * s)}px`; return;
     }
     const top = Math.max(0, stage.getBoundingClientRect().top + window.scrollY - root.getBoundingClientRect().top - window.scrollY + 52);
     const padH = el.querySelector('.pbl-pad').offsetHeight;
     const availH = Math.max(300, window.innerHeight - top - padH - bottomInset() - 14);
     const availW = stage.clientWidth;
-    const s = Math.min(availW / W, availH / H);
+    const s = scr(availW / W, availH / H);
     canvas.style.width = `${Math.floor(W * s)}px`; canvas.style.height = `${Math.floor(H * s)}px`;
   }
   const ro = new ResizeObserver(fit); ro.observe(stage); window.addEventListener('resize', fit);
@@ -1053,6 +1057,14 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
     syncFs();
   }
   document.addEventListener('fullscreenchange', syncFs);
+  // botões e ecrã ajustáveis (CONFIG. › ECRÃ TÁTIL)
+  const touch = createTouchAdjust({
+    game: 'pinball', root: el,
+    items: [{ id: 'hud', label: tr('PONTOS'), sel: '.pbl-hud' }, { id: 'left', label: tr('FLIPPER ESQUERDO'), sel: '.pbl-flip[data-h="L"]' },
+      { id: 'mid', label: tr('LANÇAR · NUDGE · MENU'), sel: '.pbl-mid' }, { id: 'right', label: tr('FLIPPER DIREITO'), sel: '.pbl-flip[data-h="R"]' }],
+    screen: { sel: '.pbl-stage', apply: (s) => { scrF = s; fit(); } },
+    mode: () => (isFs() ? 'l' : 'p'), toggleFs, isFs, fsLabels: [tr('ECRÃ INTEIRO'), tr('ECRÃ NORMAL')],
+  });
   const restart = () => { game.newGame(); report(); };
   const togglePause = () => { game.pause(); report(); };
   const toggleSound = () => { setSound(!getSound()); audio(); syncBtns(); };
@@ -1132,6 +1144,7 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
   el.focus({ preventScroll: true });
   report();
   return () => {
+    touch.destroy();
     cancelAnimationFrame(raf); clearInterval(repT); ro.disconnect(); mo.disconnect(); offCmd(); music.stop(); clearTimeout(duckT);
     window.removeEventListener('resize', fit); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur);
     document.removeEventListener('visibilitychange', onVis);

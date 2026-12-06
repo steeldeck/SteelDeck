@@ -19,6 +19,8 @@
 // ao verde com o tempo de reação da IA, muda de mudança como o perfil manda (FÁCIL fora do tempo, MÉDIA falha até 30%,
 // PRO perfeita) e usa o N2O que tiver. No fim, a aposta resolve-se (state/bets.js) e o painel mostra o resultado.
 //   RACE AGAIN: novo rival com as mesmas escolhas (ecrã VS, onde se volta a escolher a aposta).
+// DEMO ({ demo: true }, cartão do jogo na app): duas IAs sorteadas (carro, pintura, upgrades e dificuldade) correm sozinhas,
+// sem som, sem apostas e sem recordes; no fim mostra o vencedor e começa outra corrida.
 import { drawTrack, prepareBlurStep, preloadTrack, TRACK, SCALE, CAM0, VIEW_W } from '../ui/track';
 import { canvas } from '../ui/assets';
 import { drawLights, drawTimer, drawHint, drawBanner, drawTyreTemp } from '../ui/raceHud';
@@ -32,7 +34,7 @@ import { createNitro } from '../state/nitro';
 import { carSpec, createCar, stepCar, shiftGear, RACE_M, categoryKey, categoryLabel, addRecord, fmtTime, IDLE, REDLINE } from '../state/race';
 import { startCarSound, updateCarSound } from '../engine/carSound';
 import { PRE_RACE, launchPenaltyOf } from '../state/preRace';
-import { createDriver } from '../state/ai';
+import { createDriver, rollRival, DIFFICULTIES } from '../state/ai';
 import { buildMatch, resolveBet } from '../state/bets';
 
 const PXM = (TRACK.finish - TRACK.start.player) / RACE_M; // px da faixa por metro
@@ -63,11 +65,29 @@ const physPhase = (c) => (c.pre === 'go' ? 'go' : 'burnout'); // antes do verde:
 const osc = (t, a, b, ph) => 0.6 * Math.sin(t * a + ph) + 0.4 * Math.sin(t * b + ph * 1.7);
 const BTN = { again: { id: 'AGAIN', x: 318, y: 372, w: 154, h: 38 }, garage: { id: 'GARAGE', x: 488, y: 372, w: 154, h: 38 } };
 
-export function createRace(game) {
+export function createRace(game, { demo = false } = {}) {
   const panelMenu = createMenu([BTN.again, BTN.garage], { axis: 'h' });
   let R = null; let last = null;
 
+  function newDemo() {
+    const dif = () => DIFFICULTIES[Math.floor(Math.random() * DIFFICULTIES.length)];
+    const a = rollRival(dif()); let b = rollRival(dif()); for (let i = 0; i < 6 && (b.car === a.car || b.name === a.name); i++) b = rollRival(dif());
+    const mk = (rv) => Object.assign(createCar(carSpec(rv.car, rv.upgrades), { auto: false }), { dist: 0, pre: 'ready' });
+    const bot = mk(a); const player = mk(b);
+    R = {
+      demo: true, id: b.car, mode: 'AUTO', cu: b.look, match: { rival: a }, botId: a.car, botLook: a.look, names: [b.name, a.name],
+      driver: createDriver(a.difficulty, bot.spec, a.upgrades.nitro || 0), driver2: createDriver(b.difficulty, player.spec, b.upgrades.nitro || 0),
+      player, bot, nitro: createNitro(0), plGas: false, plNear: 0, endT: 0,
+      phase: 'pre', cdT: 0, t: 0, clock: 0, startedAt: null, foul: false, foulT: 0, readyBlip: true, stageLeft: null, botGas: false, botNear: 0,
+      shake: 0, wob: { player: 0, bot: 0 },
+      marks: { player: [], bot: [] }, cur: { player: null, bot: null }, emit: { player: 0, bot: 0 }, smoke: [],
+      result: null, doneT: 0,
+      rims: { player: [0, 0], bot: [0, 0] }, cam: null, camV: 0, blur: 0,
+    };
+    last = null;
+  }
   function newRace() {
+    if (demo) { newDemo(); return; }
     const s = game.store.get();
     const m = game.match || (game.match = buildMatch(s)); const rv = m.rival;
     const id = s.equippedCar; const mode = m.mode;
@@ -117,8 +137,17 @@ export function createRace(game) {
 
   function update(dt) {
     const P = PRE_RACE; const pl = R.player; const bt = R.bot;
-    const gasIn = !R.result && game.gas();
     R.clock += dt; if (R.foul) R.foulT += dt;
+    let gasIn;
+    if (R.demo) { // DEMO: o carro de baixo também é uma IA (a mesma regra da barra que o adversário)
+      const tg2 = R.driver2.burnTarget;
+      if (R.clock >= P.botStartSec * 0.6 && R.phase !== 'go') {
+        if (pl.temp < tg2 - P.botBand) R.plGas = true; else if (pl.temp > tg2 + P.botBand) R.plGas = false;
+        R.plNear = Math.abs(pl.temp - tg2) <= 0.03 ? R.plNear + dt : 0;
+        if (pl.pre === 'ready' && R.plNear >= P.botHoldSec) pl.pre = 'staged';
+      }
+      gasIn = R.clock >= P.botStartSec * 0.6 && R.plGas;
+    } else gasIn = !R.result && game.gas();
     // jogador, na linha de partida: controla a barra (segurar sobe, soltar desce) até à luz verde; READY = pronto
     if (R.phase !== 'go' && !R.foul) {
       if (bt.pre === 'staged' && R.stageLeft === null) R.stageLeft = P.stageLimitSec; // o rival já está pronto: tempo para o jogador
@@ -150,7 +179,9 @@ export function createRace(game) {
       if (R.phase === 'go') R.t += h;
       const go = R.phase === 'go';
       const plPhase = go || R.foul ? 'go' : physPhase(pl);
-      stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: go && R.nitro.active, t: R.t });
+      if (R.demo && go) { // DEMO: a 2.ª IA conduz depois do seu tempo de reação
+        if (R.t >= R.driver2.reaction) { const o = R.driver2.control(pl, h); stepCar(pl, h, { phase: 'go', gas: o.gas, nitro: o.nitro, t: R.t }); } else stepCar(pl, h, { phase: 'hold', gas: 0, t: R.t });
+      } else stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: go && R.nitro.active, t: R.t });
       let btPhase = 'burnout'; let btGas = R.clock >= P.botStartSec && R.botGas ? 1 : 0; let btN2o = false;
       if (go) { // depois do verde: parado até ao tempo de reação, depois conduz
         if (R.t >= R.driver.reaction) { const o = R.driver.control(bt, h); btPhase = 'go'; btGas = o.gas; btN2o = o.nitro; } else { btPhase = 'hold'; btGas = 0; }
@@ -160,7 +191,7 @@ export function createRace(game) {
     }
     // som do motor: rotação a subir devagar no burnout até ao corte (Zona B) e na corrida pitch pela rotação (Zona A)
     // (gatilho do nitro: R.nitro.active — o mesmo estado que dá o impulso N2O na física, logo a seguir ao verde)
-    updateCarSound({ rpm: pl.rpm, idle: IDLE, redline: REDLINE, gas: gasIn ? 1 : 0, limiter: !!pl.limiter, shifting: pl.shift > 0,
+    if (!R.demo) updateCarSound({ rpm: pl.rpm, idle: IDLE, redline: REDLINE, gas: gasIn ? 1 : 0, limiter: !!pl.limiter, shifting: pl.shift > 0,
       burnout: R.phase !== 'go' && !R.foul && pl.pre !== 'go' && gasIn, // burnout na linha: o motor dispara para o corte
       boost: pl.boost, nitro: R.phase === 'go' && R.nitro.active && pl.finish === null,
       speedFrac: pl.v / pl.spec.vtop[pl.spec.gears - 1] }, dt);
@@ -168,7 +199,10 @@ export function createRace(game) {
     const burnI = (c) => (c.pre !== 'go' && c.spin ? c.xe : 0);
     R.shake += (burnI(pl) - R.shake) * Math.min(1, dt * 6);
     LANES.forEach((w) => { R.wob[w] += (burnI(R[w]) - R.wob[w]) * Math.min(1, dt * 7); });
-    if (R.player.finish !== null && !R.result) finishPlayer();
+    if (R.demo) { // DEMO: vencedor no ecrã e, pouco depois, outra corrida (com outras duas IAs)
+      if ((pl.finish !== null && bt.finish !== null) || ((pl.finish !== null || bt.finish !== null) && R.endT > 0) || R.t > 40) R.endT += dt;
+      if (R.endT > 3.2) { newDemo(); return; }
+    } else if (R.player.finish !== null && !R.result) finishPlayer();
     if (R.result) R.doneT += dt;
     LANES.forEach((which) => { // ângulo visual das jantes (de trás, da frente)
       const c = R[which]; const a = R.rims[which];
@@ -235,6 +269,21 @@ export function createRace(game) {
       car: id, shadow: 0.55, tilt,
       rims: [{ a: a[0], rate: rimRate(car.rearSpin, car.spin ? RIM_MAX * 1.3 : RIM_MAX) }, { a: a[1], rate: rimRate(car.v / 0.33) }],
     });
+  }
+
+  // DEMO: nomes das duas IAs e, no fim, o vencedor
+  function drawDemoHud(ctx) {
+    const pl = R.player; const bt = R.bot;
+    ctx.save(); ctx.font = `800 13px ${LABEL}`; spacing(ctx, 1.6); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const tag = `DEMO · ${R.names[0]} vs ${R.names[1]}`; const w = ctx.measureText(tag).width + 24;
+    ctx.fillStyle = 'rgba(10,10,12,0.72)'; roundRect(ctx, 16, 16, w, 28, 14); ctx.fill();
+    ctx.fillStyle = '#f5873e'; ctx.fillText(tag, 28, 31); spacing(ctx, 0); ctx.restore();
+    const done = pl.finish !== null || bt.finish !== null;
+    if (done) {
+      const plWin = bt.finish === null || (pl.finish !== null && pl.finish <= bt.finish);
+      const t = plWin ? pl.finish : bt.finish;
+      drawBanner(ctx, `WINNER: ${plWin ? R.names[0] : R.names[1]} · ${fmtTime(t)}`, '#1f9d4f');
+    }
   }
 
   function drawPanel(ctx, t) {
@@ -350,6 +399,7 @@ export function createRace(game) {
       // temperatura dos pneus: só antes do verde (desaparece depois)
       const fade = (x) => Math.max(0, 1 - x / P.tempBarFadeSec);
       const pen = R.phase === 'go' ? pl.penalty : null; const fadeT = pen ? fade(Math.max(0, R.t - 1.4)) : fade(R.t);
+      if (R.demo) { drawDemoHud(ctx); return; }
       drawTyreTemp(ctx, pl.temp, R.phase === 'go' ? fadeT : R.foul ? fade(R.foulT) : 1, { ready: pl.ready, prog: Math.min(1, pl.idealT / P.readySec), penalty: pen });
       if (R.foul) { if (!R.result) drawBanner(ctx, 'FALSE START'); } else if (R.phase !== 'go') {
         const manual = R.mode === 'MANUAL';

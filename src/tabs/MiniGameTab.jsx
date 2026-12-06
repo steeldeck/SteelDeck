@@ -25,7 +25,7 @@ const GAMES = [
   { id: 'space', name: t('Patrulha Estelar'), sub: t('Nave · LCD'), icon: Rocket },
   { id: 'snake', name: t('Cobra'), sub: t('Cobrinha · LCD'), icon: Worm },
   { id: 'pinball', name: 'FlipperScrap', sub: t('Pinball · mesa'), icon: CircleDot },
-  { id: 'atomicdrag', name: 'AtomicDrag', sub: t('Drag race'), icon: Gauge },
+  { id: 'atomicdrag', name: 'AtonicDrag', sub: t('Drag race'), icon: Gauge },
 ];
 // cartões da lista de jogos (layout da estante do Manual)
 const CARD = {
@@ -105,8 +105,26 @@ function PinballGame({ onExit, autoStart }) {
   return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
 }
 
-// AtomicDrag: o jogo (e as imagens e sons dele) só se descarrega quando se abre
-function AtomicDragGame({ onExit }) {
+// AtonicDrag: demo no cartão (duas IAs sorteadas a correr sozinhas, sem som); até o jogo descarregar mostra a capa
+function AtonicDragPreview() {
+  const ref = useRef(null); const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let stop = null; let gone = false;
+    import('../game/atonicDrag').then(({ mountAtonicDragDemo }) => { if (!gone && ref.current) { stop = mountAtonicDragDemo(ref.current); setReady(true); } });
+    return () => { gone = true; if (stop) stop(); };
+  }, []);
+  return (
+    <div className="p-3" style={{ background: 'rgb(var(--cd) / 0.7)' }}>
+      <div className="relative rounded overflow-hidden mx-auto" style={{ maxWidth: 640, aspectRatio: '16 / 9', background: '#000', boxShadow: 'inset 0 0 0 2px rgb(0 0 0 / 0.35)' }}>
+        {!ready && <img src="./covers/atomicdrag.webp" alt="" decoding="async" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.85 }} />}
+        <canvas ref={ref} className="block w-full h-full" aria-label={t('Demo do AtonicDrag: duas IAs a correr')} />
+      </div>
+    </div>
+  );
+}
+
+// AtonicDrag: o jogo (e as imagens e sons dele) só se descarrega quando se abre
+function AtonicDragGame({ onExit }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current; let stop = null; let gone = false;
@@ -366,7 +384,7 @@ export default function MiniGameTab() {
   if (romPlaying) return <div className="pt-3"><RomGame rom={romPlaying} onExit={exitRom} />{panelEl}</div>;
 
   if (playing) return <div className="pt-3"><Game difficulty={playing} onExit={exit} />{panelEl}</div>;
-  if (lcdPlaying && game === 'atomicdrag') return <div className="pt-3"><AtomicDragGame onExit={exitLcd} />{panelEl}</div>;
+  if (lcdPlaying && game === 'atomicdrag') return <div className="pt-3"><AtonicDragGame onExit={exitLcd} />{panelEl}</div>;
   if (lcdPlaying && game === 'pinball') return <div className="pt-3"><PinballGame onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   if (lcdPlaying && game !== 'erawar') return <div className="pt-3"><LcdGame kind={game} onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   const sndBtn = (k, label) => (
@@ -469,11 +487,11 @@ export default function MiniGameTab() {
 
       {game === 'atomicdrag' && (
         <section className="rounded-md overflow-hidden" style={box}>
-          <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)', background: 'rgb(var(--cb) / 0.8)' }}>
-            <img src="./covers/atomicdrag.webp" alt="AtomicDrag" decoding="async" className="block mx-auto w-full" style={{ maxWidth: 420 }} />
+          <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)' }}>
+            <AtonicDragPreview />
           </div>
           <div className="p-4">
-            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>ATOMICDRAG</h3>
+            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>ATONICDRAG</h3>
             <p className="text-[11px] uppercase tracking-wider mb-3" style={{ color: '#ffb000' }}>{t('Drag race · arranque em reta numa cidade em ruínas')}</p>
             <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('Aquece os pneus no burnout, alinha nas luzes e arranca no verde. Muda de mudança no ponto certo, usa o nitro e vence as IAs. Ganha dinheiro com as apostas para melhorar, comprar e pintar carros.')}</p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.8)' }}>

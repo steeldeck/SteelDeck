@@ -175,7 +175,7 @@ export function createSnake(scr, shell, { demo = false, onQuit = () => {}, music
 
 export function mountSnake(root, { onExit = () => {}, autoStart = false } = {}) {
   const shell = mountShell(root, {
-    title: tr('Cobra'), stick: 'dominant',
+    id: 'snake', title: tr('Cobra'), stick: 'dominant',
     a: { k: 'ok', label: tr('PAUSA') }, b: { k: 'mute', label: tr('SOM') },
     mids: [{ k: 'back', label: tr('SAIR') }],
     help: tr('PC: setas/WASD mudam a direção · espaço/Enter começa · ◀ ▶ escolhem o nível no menu · P pausa · Esc sai · M som'),

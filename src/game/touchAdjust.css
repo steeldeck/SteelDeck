@@ -1,0 +1,18 @@
+/* Modo AJUSTAR NO ECRÃ (touchAdjust.js), comum a todos os jogos */
+.sd-tedit { cursor: move; }
+.sd-tedit [data-tadj] { outline: 1px dashed rgb(var(--c, 255 154 77) / .6); outline-offset: 4px; }
+.sd-tedit [data-tadj].sd-tsel { outline: 2px solid rgb(var(--c, 255 154 77)); box-shadow: 0 0 16px rgb(var(--c, 255 154 77) / .45); }
+.sd-tedit .ad-fabslot { pointer-events: auto; border-radius: 50%; background: rgb(var(--c, 255 154 77) / .08); }
+.sd-tedit .ad-fabslot::after { content: '≡'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(var(--c, 255 154 77)); font-size: 18px; }
+.sd-tbar { position: absolute; z-index: 10050; left: 50%; top: 6px; transform: translateX(-50%); width: min(94%, 440px); box-sizing: border-box; padding: 9px 12px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font: 700 10px/1.35 'Courier New', ui-monospace, monospace; letter-spacing: .08em; color: #d6d6d6; text-align: left;
+  background: rgb(14 14 14 / .95); border: 1px solid rgb(var(--c, 255 154 77)); border-radius: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .6); touch-action: auto; cursor: auto; }
+.sd-tbar p { grid-column: 1 / -1; margin: 0; }
+.sd-tbar-t b { color: rgb(var(--c, 255 154 77)); }
+.sd-tbar-h { color: #9a9a9a; font-weight: 400; letter-spacing: .02em; }
+.sd-tbar label { display: flex; flex-direction: column; gap: 3px; }
+.sd-tbar input[type='range'] { width: 100%; accent-color: rgb(var(--c, 255 154 77)); }
+.sd-tbar input:disabled { opacity: .3; }
+.sd-tbar-b { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.sd-tbar button { font: inherit; font-size: 10px; letter-spacing: .1em; padding: 5px 10px; border-radius: 999px; cursor: pointer; color: #cfcfcf; background: #1a1a1a; border: 1px solid #5f5f5f; }
+.sd-tbar button.is-main { color: #000; background: rgb(var(--c, 255 154 77)); border-color: rgb(var(--c, 255 154 77)); }

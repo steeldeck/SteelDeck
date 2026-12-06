@@ -86,3 +86,7 @@
 .ad-sound-save { padding: 6px 12px; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .03em; color: #fff;
   background: linear-gradient(180deg, #2fa04a, #1f7a35); border: 1px solid #ff8a1f; border-radius: 3px; cursor: pointer; }
 .ad-pill[data-act="sound"][aria-pressed="true"] { border-color: #ff6b00; color: #ff9a4d; }
+
+/* lugar do botão ≡ da app em cima do − (a app põe lá o botão enquanto se joga); CONFIG. › ECRÃ TÁTIL deixa mudá-lo */
+.ad-fabslot { position: absolute; right: 0; bottom: 100%; width: 41%; aspect-ratio: 1; margin-bottom: -12px; pointer-events: none; }
+.ad.ad-land .ad-fabslot { display: none; }
