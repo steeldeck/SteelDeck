@@ -17,7 +17,8 @@ import { PRE_RACE, burnState, heatStep, launchPenaltyOf } from './preRace';
 export const RACE_M = 402.336; // 1/4 de milha
 export const REDLINE = 9000; // rpm (o ponteiro chega ao 9 do conta-rotações)
 export const IDLE = 900;
-export const BURN_RISE_SEC = 3.2; // s para o motor ir do ralenti ao corte de giro com o acelerador a fundo, parado
+export const BURN_RISE_SEC = 3.2; // s para o motor ir do ralenti ao corte de giro com o acelerador a fundo, parado ('hold')
+export const BURN_RISE_FAST_SEC = 0.7; // ... no burnout da linha: dispara depressa para o corte (o som acompanha)
 export const BURN_FALL_SEC = 4; // ... e do corte ao ralenti ao soltar (desce aos poucos: dá para ir compensando)
 export const LIGHT_SEC = PRE_RACE.lightSec; // cada amarelo fica aceso este tempo
 export const SIX_SPEED = ['rotor', 'storm', 'stallion'];
@@ -87,9 +88,10 @@ export function stepCar(c, dt, { phase, gas, nitro = false, t = 0 }) {
   const g = gas === true ? 1 : Math.max(0, Math.min(1, +gas || 0));
   if (phase !== 'go') {
     // motor: rotação a seguir o acelerador (no máximo bate no limitador)
-    // a acelerar parado a rotação sobe devagar (BURN_RISE_SEC do ralenti ao corte, mais lenta no fim); a soltar desce
+    // a acelerar parado a rotação sobe (BURN_RISE_SEC; no burnout BURN_RISE_FAST_SEC, mais lenta no fim); a soltar desce
     const target = g > 0 ? IDLE + (REDLINE * 1.01 - IDLE) * g : IDLE;
-    if (target > c.rpm) c.rpm = Math.min(target, c.rpm + ((REDLINE - IDLE) / BURN_RISE_SEC) * (1.25 - 0.5 * (c.rpm / REDLINE)) * dt);
+    const rise = phase === 'burnout' ? BURN_RISE_FAST_SEC : BURN_RISE_SEC;
+    if (target > c.rpm) c.rpm = Math.min(target, c.rpm + ((REDLINE - IDLE) / rise) * (1.25 - 0.5 * (c.rpm / REDLINE)) * dt);
     else c.rpm = Math.max(target, c.rpm - ((REDLINE - IDLE) / BURN_FALL_SEC) * (0.6 + 0.6 * (c.rpm / REDLINE)) * dt); // desce aos poucos
     c.limiter = g > 0.98 && c.rpm > REDLINE * 0.985;
     if (c.limiter) c.rpm = REDLINE * (0.985 + 0.025 * Math.abs(Math.sin(performance_now() * 0.045)));

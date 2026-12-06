@@ -17,6 +17,7 @@ import { createView, startLoop } from './engine/view';
 import { unlockAudio, setPaused, setRaceMode, stopAudio, blip, sfx, getLevels, setLevels, saveLevels } from './engine/audio';
 import { createSoundPanel } from './controls/soundPanel';
 import { stopCarSound } from './engine/carSound';
+import { createAudioDebug } from './engine/audioDebug';
 import { createGarage } from './screens/garage';
 import { createCustomize } from './screens/customize';
 import { createRaceSetup } from './screens/raceSetup';
@@ -120,6 +121,7 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   canvas.addEventListener('click', onClick);
   ['pointerup', 'pointercancel'].forEach((ev) => canvas.addEventListener(ev, onUp));
   const unbindKeys = bindKeyboard(emit, () => root.isConnected, held);
+  const audioDbg = devTune ? createAudioDebug(root) : null; // painel de afinação do som (só no artefacto de testes)
   const onFs = () => sync();
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
@@ -135,7 +137,7 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   });
 
   return () => {
-    stop(); unsub(); unbindKeys(); soundPanel.destroy(); con.destroy(); view.destroy(); stopCarSound(); stopAudio();
+    stop(); unsub(); unbindKeys(); audioDbg?.destroy(); soundPanel.destroy(); con.destroy(); view.destroy(); stopCarSound(); stopAudio();
     canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('click', onClick);
     ['pointerup', 'pointercancel'].forEach((ev) => canvas.removeEventListener(ev, onUp));
     document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);

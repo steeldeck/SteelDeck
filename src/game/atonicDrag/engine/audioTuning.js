@@ -5,7 +5,6 @@ export const TUNING = {
   masterLimitDb: -3, // limitador do master: acima disto comprime (ratio 20:1)
   // motor
   engineVolume: 0.55, // volume geral do motor
-  engineFadeInSec: 2.0, // o motor entra devagar (frio, a carburar) ao entrar na corrida
   engineIdleLevel: 0.45, // volume no ralenti em relação ao corte de giro (sobe com a rotação)
   // nitro (N2O)
   nitroVolume: 0.5, // volume geral do nitro
@@ -17,5 +16,4 @@ export const TUNING = {
   nitroBlowoffSec: 0.45, // duração do "tsssh" do fim
   // turbo
   turboChirpVolume: 0.35, // o "grilo" (flutter / stu-tu-tu) ao levantar o pé ou trocar de mudança com pressão
-  turboWhistleVolume: 0, // assobio contínuo do turbo a encher (0 = desligado: só o grilo)
 };

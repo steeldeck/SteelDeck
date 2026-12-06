@@ -1,4 +1,4 @@
-// AtonicDrag — efeitos dos carros gerados em código (Web Audio, sem ficheiros): TURBO e NITRO (N2O).
+// AtonicDrag — efeito NITRO (N2O) gerado em código (Web Audio, sem ficheiros).
 // Só tocam nos carros com a peça equipada. Todos vão para o canal dos carros (barra SOM DE CARRO).
 //
 // NITRO — canal próprio: fontes → HPF (TUNING.nitroHighPassFreq, ~700 Hz) → volume → canal dos carros.
@@ -9,8 +9,7 @@
 //   Ducking: ao disparar, o motor leva um corte rápido (engineDuckPunchDb durante engineDuckPunchSec) e depois fica
 //   só engineDuckAmount dB abaixo enquanto o nitro sopra; ao acabar volta ao normal. Ouve-se sempre o corte de giro.
 //
-// TURBO — o "grilo": flutter (stu-tu-tu) da válvula do turbo quando se levanta o pé / troca de mudança com pressão.
-//   Assobio contínuo opcional (TUNING.turboWhistleVolume, desligado por omissão).
+// (O TURBO é feito pelo motor de áudio: engine/carAudioEngine.js.)
 import { TUNING } from './audioTuning';
 
 const dbToGain = (db) => 10 ** (db / 20);
@@ -76,36 +75,5 @@ export function createNitroFx(bus, duck) {
       blowoff(t); duckTo(0, t, 0.12);
     },
     destroy() { if (sus) { try { sus.n.stop(); sus.o.stop(); sus.lfo.stop(); } catch { /* já parou */ } sus = null; } vol.disconnect(); duckTo(0, ctx.currentTime, 0.05); },
-  };
-}
-
-export function createTurboFx(bus) {
-  const { ctx, out } = bus; const T = TUNING; const nb = noiseBuf(ctx);
-  const vol = ctx.createGain(); vol.gain.value = 1; vol.connect(out);
-  // assobio contínuo (opcional)
-  const wo = ctx.createOscillator(); wo.type = 'sine'; wo.frequency.value = 1800; const wg = ctx.createGain(); wg.gain.value = 0;
-  wo.connect(wg); wg.connect(vol); wo.start();
-  let lastChirp = -1;
-
-  /** o "grilo": 4–6 pulsos curtos de ar, a descer, a ~18 por segundo; amount 0..1 = pressão que havia */
-  function chirp(amount) {
-    const t0 = ctx.currentTime + 0.01; if (t0 - lastChirp < 0.35) return; lastChirp = t0;
-    const n = 4 + Math.round(2 * amount); const v = T.turboChirpVolume * (0.5 + 0.5 * amount);
-    for (let i = 0; i < n; i++) {
-      const t = t0 + i * 0.055; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
-      bp.frequency.setValueAtTime(3000 - i * 230, t); bp.frequency.exponentialRampToValueAtTime(1700 - i * 120, t + 0.045);
-      const g = ctx.createGain(); const a = v * (1 - i / (n + 1));
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      const s = noise(ctx, nb, bp); bp.connect(g); g.connect(vol); s.start(t, (i * 0.17) % 1.5); s.stop(t + 0.06);
-    }
-  }
-  return {
-    chirp,
-    /** boost -30..30 (vácuo..pressão) */
-    update(boost) {
-      const p = Math.max(0, Math.min(1, boost / 30)); const t = ctx.currentTime;
-      wo.frequency.setTargetAtTime(1500 + 2200 * p, t, 0.08); wg.gain.setTargetAtTime(T.turboWhistleVolume * 0.06 * p, t, 0.08);
-    },
-    destroy() { try { wo.stop(); } catch { /* já parou */ } vol.disconnect(); },
   };
 }

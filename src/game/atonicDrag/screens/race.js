@@ -161,6 +161,7 @@ export function createRace(game) {
     // som do motor: rotação a subir devagar no burnout até ao corte (Zona B) e na corrida pitch pela rotação (Zona A)
     // (gatilho do nitro: R.nitro.active — o mesmo estado que dá o impulso N2O na física, logo a seguir ao verde)
     updateCarSound({ rpm: pl.rpm, idle: IDLE, redline: REDLINE, gas: gasIn ? 1 : 0, limiter: !!pl.limiter, shifting: pl.shift > 0,
+      burnout: R.phase !== 'go' && !R.foul && pl.pre !== 'go' && gasIn, // burnout na linha: o motor dispara para o corte
       boost: pl.boost, nitro: R.phase === 'go' && R.nitro.active && pl.finish === null,
       speedFrac: pl.v / pl.spec.vtop[pl.spec.gears - 1] }, dt);
     // efeitos do burnout: tremor da câmara (jogador) e oscilação da traseira (cada carro)

@@ -83,7 +83,7 @@ export function createTestDrive(game) {
       if (!T.burning) c.rearSpin = spin0 * Math.exp(-h * 3); // depois do burnout as traseiras abrandam aos poucos (como na corrida)
       T.nitro.update(h);
     }
-    updateCarSound({ rpm: c.rpm, idle: IDLE, redline: REDLINE, gas: g, limiter: !!c.limiter, shifting: false,
+    updateCarSound({ rpm: c.rpm, idle: IDLE, redline: REDLINE, gas: g, limiter: !!c.limiter, shifting: false, burnout: T.burning,
       boost: c.boost, nitro: T.nitro.active, speedFrac: 0.25 + 0.5 * c.xe }, dt);
     const burnI = c.spin ? c.xe : 0;
     T.shake += (burnI - T.shake) * Math.min(1, dt * 6);
