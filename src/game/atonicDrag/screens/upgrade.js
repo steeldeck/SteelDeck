@@ -22,7 +22,7 @@ import { drawPartIcon } from '../ui/partIcons';
 import { W, H } from '../engine/view';
 import { STOCK } from '../state/catalog';
 import { CARS, STATS, carStats, statFill } from '../state/cars';
-import { UPGRADE_KEYS, equipPatch, sellPatch, sellValue } from '../state/gameState';
+import { UPGRADE_KEYS, equipPatch, sellPatch, sellValue, canSpend, SPEND_DENY } from '../state/gameState';
 import { PARTS, MAX_LEVEL, MAX_TOTAL, levelOf, totalLevels, effectText, powerOf, buyLevel } from '../state/upgrades';
 import { createTestDrive } from './testDrive';
 import bgUrl from '../assets/customize_bg.jpg';
@@ -128,7 +128,7 @@ export function createUpgrade(game) {
     const part = PARTS[psel]; const r = buyLevel(st(), part.key);
     if (!r.ok) {
       game.blip('deny');
-      game.say(r.reason === 'max' ? 'MAX' : 'INSUFFICIENT FUNDS');
+      game.say(r.reason === 'max' ? 'MAX' : SPEND_DENY);
       return;
     }
     store.set(r.patch); game.sfx('wrench'); game.say(`${part.label}  LV ${r.level}/${MAX_LEVEL}`);
@@ -137,7 +137,7 @@ export function createUpgrade(game) {
     const car = CARS[sel]; const s = st();
     if (car.id === s.equippedCar) { game.blip('deny'); return; }
     if (owns(car.id)) { store.set((x) => equipPatch(x, car.id)); game.blip('ok'); game.say('EQUIPPED'); return; }
-    if (s.money < car.price) { game.blip('deny'); game.say('INSUFFICIENT FUNDS'); return; }
+    if (!canSpend(s.money, car.price)) { game.blip('deny'); game.say(SPEND_DENY); return; }
     store.set((x) => {
       const bought = { ...x, money: x.money - car.price, ownedCars: [...x.ownedCars, car.id] };
       return { money: bought.money, ownedCars: bought.ownedCars, ...equipPatch(bought, car.id) };
@@ -282,7 +282,7 @@ export function createUpgrade(game) {
       if (on) { roundRect(ctx, r.x + 8, r.y + r.h - 2.6, r.w - 16, 2.6, 1.3); ctx.fillStyle = U.line; ctx.fill(); }
     });
     // painel da peça escolhida
-    const p = PARTS[psel]; const lv = levelOf(up, p.key); const max = lv >= MAX_LEVEL; const poor = !max && s.money < p.price;
+    const p = PARTS[psel]; const lv = levelOf(up, p.key); const max = lv >= MAX_LEVEL; const poor = !max && !canSpend(s.money, p.price);
     box(ctx, DETAIL, U.panel, 6);
     drawPartIcon(ctx, p.key, 110, 367, 48, '#fff');
     text(ctx, p.label, 158, 344, { cap: 14.5, weight: 400, family: DISPLAY, ls: 1, align: 'left', color: '#f7f6f1' });

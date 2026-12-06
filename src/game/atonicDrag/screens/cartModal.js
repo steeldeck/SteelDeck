@@ -6,6 +6,7 @@ import { formatMoney, roundRect, inRect, FOCUS } from '../ui/draw';
 import { LABEL, DISPLAY, capFont, spacing } from '../ui/fonts';
 import { nearest } from '../ui/nav';
 import { W, H } from '../engine/view';
+import { canSpend, SPEND_DENY } from '../state/gameState';
 
 const X = (v) => v * 0.48; const Y = (v) => v * 0.48 + 54;
 const rect = (x0, y0, x1, y1) => ({ x: X(x0), y: Y(y0), w: X(x1 - x0), h: X(y1 - y0) });
@@ -42,7 +43,7 @@ export function createCartModal(game, { items, draft, revert, close }) {
   function apply() {
     const list = items(); if (!list.length) { game.blip('deny'); return; }
     const s = store.get(); const sum = total();
-    if (s.money < sum) { game.blip('deny'); game.say('INSUFFICIENT FUNDS'); return; }
+    if (!canSpend(s.money, sum)) { game.blip('deny'); game.say(SPEND_DENY); return; }
     const d = draft();
     store.set({ money: s.money - sum, customization: { ...d }, ownedGauges: [...new Set([...s.ownedGauges, d.gaugeStyle])] });
     game.sfx('spray'); game.say('CHANGES APPLIED'); close();

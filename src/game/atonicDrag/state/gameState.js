@@ -11,6 +11,13 @@ import { STOCK, GAUGE_STYLES, gaugeId, cleanCustomization } from './catalog';
 import { BASE_CAR, isCarId } from './cars';
 
 export const SAVE_KEY = 'atonicdrag_save_v1';
+/** saldo mínimo para poder correr (aposta mínima de todas as IAs): compras, peças e pinturas nunca deixam o saldo abaixo
+ *  disto e uma aposta perdida também não */
+export const RACE_MIN = 10;
+/** pode gastar `price` sem ficar abaixo do mínimo para correr? */
+export const canSpend = (money, price) => money - price >= RACE_MIN;
+/** aviso quando a compra deixaria o saldo abaixo do mínimo */
+export const SPEND_DENY = `INSUFFICIENT FUNDS · KEEP $${RACE_MIN} TO RACE`;
 export const SCREENS = ['GARAGE', 'CUSTOMIZE', 'UPGRADE', 'RACE_SETUP', 'VS', 'RACE'];
 export const UPGRADE_KEYS = ['engine', 'turbo', 'transmission', 'tires', 'weight', 'nitro'];
 const TRANSMISSIONS = ['AUTO', 'MANUAL'];
@@ -34,6 +41,7 @@ export function defaultState() {
     cars: {}, // afinação guardada dos outros carros comprados
     records: {}, // Top 3 dos tempos (s) por categoria 'carro|AUTO' ou 'carro|MANUAL', do mais rápido para o mais lento
     currentScreen: 'GARAGE', // 'GARAGE' | 'CUSTOMIZE' | 'UPGRADE' | 'RACE_SETUP' | 'VS' | 'RACE'
+    fundsReset1: true, // reposição única dos fundos já feita (jogos novos não precisam)
   };
 }
 
@@ -65,8 +73,12 @@ function sanitize(raw) {
     const c = raw.cars && raw.cars[id];
     if (id !== equippedCar && c && typeof c === 'object') cars[id] = { customization: cleanCustomization(c.customization), upgrades: cleanUpgrades(c.upgrades) };
   }
+  let money = Number.isFinite(raw.money) && raw.money >= 0 ? Math.floor(raw.money) : d.money;
+  // reposição única: jogos guardados com o erro antigo do dinheiro a zero voltam a $ 1,000 (só uma vez)
+  if (!raw.fundsReset1 && money < d.money) money = d.money;
+  money = Math.max(RACE_MIN, money); // nunca abaixo do mínimo para correr
   return {
-    money: Number.isFinite(raw.money) && raw.money >= 0 ? Math.floor(raw.money) : d.money,
+    money,
     power: Number.isFinite(raw.power) && raw.power > 0 ? raw.power : d.power,
     transmissionMode: TRANSMISSIONS.includes(raw.transmissionMode) ? raw.transmissionMode : d.transmissionMode,
     botDifficulty: DIFFICULTIES.includes(raw.botDifficulty) ? raw.botDifficulty : d.botDifficulty,
@@ -78,6 +90,7 @@ function sanitize(raw) {
     ownedCars, equippedCar, cars,
     records: cleanRecords(raw.records),
     currentScreen: SCREENS.includes(raw.currentScreen) ? raw.currentScreen : d.currentScreen,
+    fundsReset1: true,
   };
 }
 
@@ -119,6 +132,7 @@ export const TEST_MONEY = 9999999;
 export function createStore({ testMoney = false } = {}) {
   const fill = (s) => (testMoney ? { ...s, money: TEST_MONEY } : s);
   let state = fill({ ...loadState(), currentScreen: 'GARAGE' }); // abre sempre no menu inicial
+  if (!testMoney) saveState(state); // guarda já a reposição única dos fundos, se houve
   const subs = new Set();
   return {
     get: () => state,

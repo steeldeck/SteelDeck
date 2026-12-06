@@ -2,7 +2,7 @@
 //   DINHEIRO: de $ 10 até ao teto da IA (FÁCIL $ 500, MÉDIA $ 2,000, PRO sem teto) e nunca acima do saldo. Com menos de
 //             $ 10 a aposta em dinheiro fica bloqueada (corre-se sem aposta). Ganhar: + o DOBRO do valor apostado (aposta $ 10 →
 //             ganha $ 20); perder: − o valor
-//             apostado (o saldo nunca fica abaixo de 0). Queima de largada = derrota.
+//             apostado (o saldo nunca fica abaixo de $ 10, o mínimo para correr). Queima de largada = derrota.
 //   CARRO:    aposta-se o carro em uso contra o carro do rival (já sorteado e visível no VS). O carro padrão (branco) não
 //             pode ser apostado, nem se aposta contra um modelo que o jogador já tem (não há carros repetidos na garagem).
 //             Ganhar: o carro do rival entra na garagem tal como correu (customização e upgrades); perder: o carro apostado
@@ -10,6 +10,7 @@
 import { aiProfile, rollRival } from './ai';
 import { BASE_CAR, carById } from './cars';
 import { STOCK } from './catalog';
+import { RACE_MIN } from './gameState';
 
 export const BET_TYPES = ['MONEY', 'CAR'];
 export const BET_LABEL = { MONEY: 'DINHEIRO', CAR: 'CARRO' };
@@ -64,7 +65,7 @@ export function resolveBet(s, match, win) {
   const { bet, rival } = match;
   if (bet.type === 'MONEY') {
     const delta = win ? winOf(bet.amount) : bet.amount;
-    const money = win ? s.money + delta : Math.max(0, s.money - delta);
+    const money = win ? s.money + delta : Math.max(RACE_MIN, s.money - delta);
     return { patch: { money }, text: `${win ? '+' : '−'} $ ${delta.toLocaleString('en-US')}`, good: win };
   }
   if (bet.type !== 'CAR') return { patch: {}, text: '', good: win };

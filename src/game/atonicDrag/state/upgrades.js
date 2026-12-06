@@ -5,6 +5,7 @@
 // Textos CURRENT / NEXT das imagens: valor por nível × nível (WEIGHT Mass -3%, TIRES Launch grip +3%, TRANSMISSION
 // Shift time -6% · Bite -3%, TURBO Top-end power +3%, ENGINE / ECU Torque +4%).
 import { UPGRADE_GAIN } from './cars';
+import { canSpend } from './gameState';
 import { nitroPercent } from './nitro';
 
 export const MAX_LEVEL = 5;
@@ -33,6 +34,6 @@ export function buyLevel(s, key) {
   const part = PARTS.find((p) => p.key === key); const lv = levelOf(s.upgrades, key);
   if (!part) return { ok: false, reason: 'part' };
   if (lv >= MAX_LEVEL) return { ok: false, reason: 'max' };
-  if (s.money < part.price) return { ok: false, reason: 'money' };
+  if (!canSpend(s.money, part.price)) return { ok: false, reason: 'money' };
   return { ok: true, level: lv + 1, patch: { money: s.money - part.price, upgrades: { ...s.upgrades, [key]: lv + 1 } } };
 }
