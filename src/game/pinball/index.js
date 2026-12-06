@@ -8,6 +8,7 @@ import { MESA_URL, W, H, LANE_X, BALL_R, RAIL, WALLS, SLINGS, BUMPERS, REACTORS,
 import { getSound, setSound, loadBest, saveBest } from '../lcd/engine';
 import { onGameCommand, reportGame } from '../gameRemote';
 import { createTouchAdjust } from '../touchAdjust';
+import { gameAction } from '../gameKeys';
 import { t as tr } from '../../i18n';
 import '../lcd/lcd.css';
 import './pinball.css';
@@ -1113,19 +1114,18 @@ export function mountPinball(root, { onExit = () => {}, autoStart = false } = {}
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // teclado
-  const KEYS = { ArrowLeft: 'L', KeyA: 'L', ShiftLeft: 'L', ArrowRight: 'R', KeyD: 'R', ShiftRight: 'R', ArrowDown: 'plunge', Space: 'plunge' };
+  // teclas em ../gameKeys.js (mudáveis em AJUSTAR CONTROLOS)
+  const HOLD = ['L', 'R', 'plunge'];
   const down = (e) => {
     if (e.target.closest?.('input, textarea, [contenteditable]')) return;
-    const k = KEYS[e.code];
-    if (k) { e.preventDefault(); audio(); if (game.state.mode === 'over' && k === 'plunge') return; I[k] = true; return; }
-    if (e.repeat) return;
-    if (e.code === 'KeyZ') game.nudge(-1); else if (e.code === 'KeyX') game.nudge(1); else if (e.code === 'KeyW') game.nudge(0);
-    else if (e.code === 'KeyR') restart(); else if (e.code === 'KeyP') togglePause(); else if (e.code === 'KeyM') toggleSound();
-    else if (e.code === 'Escape') onExit();
-    else return;
-    e.preventDefault();
+    const k = gameAction('pinball', e.code); if (!k) return;
+    if (HOLD.includes(k)) { e.preventDefault(); audio(); if (game.state.mode === 'over' && k === 'plunge') return; I[k] = true; return; }
+    e.preventDefault(); if (e.repeat) return;
+    if (k === 'nudgeL') game.nudge(-1); else if (k === 'nudgeR') game.nudge(1); else if (k === 'nudgeUp') game.nudge(0);
+    else if (k === 'restart') restart(); else if (k === 'pause') togglePause(); else if (k === 'sound') toggleSound();
+    else if (k === 'exit') onExit();
   };
-  const up = (e) => { const k = KEYS[e.code]; if (k) { I[k] = false; } };
+  const up = (e) => { const k = gameAction('pinball', e.code); if (HOLD.includes(k)) I[k] = false; };
   const blur = () => { I.L = I.R = I.plunge = false; };
   window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
   const onVis = () => { if (document.hidden) { blur(); game.pause(true); report(); } };

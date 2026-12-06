@@ -6,24 +6,13 @@
 //   n2o    botão N2O (menus: nada; corrida: nitro)
 //   exit, pause, sound, screen   botões SAIR, PAUSA, SOM e ECRÃ
 
+import { gameAction } from '../../gameKeys';
+
 export const DIRECTIONS = ['up', 'down', 'left', 'right'];
 
-const KEYS = {
-  ArrowUp: 'up', w: 'up', W: 'up',
-  ArrowDown: 'down', s: 'down', S: 'down',
-  ArrowLeft: 'left', a: 'left', A: 'left',
-  ArrowRight: 'right', d: 'right', D: 'right',
-  Enter: 'plus', '+': 'plus',
-  Backspace: 'minus', Escape: 'minus', '-': 'minus',
-  ' ': 'n2o', n: 'n2o', N: 'n2o',
-};
-
-/** ação de uma tecla (Enter, Shift direito ou + = plus; Backspace, Esc ou − = minus; Espaço, N ou Shift esquerdo = n2o) */
-export function actionOfKey(e) {
-  if (e.code === 'ShiftRight') return 'plus';
-  if (e.code === 'ShiftLeft') return 'n2o';
-  return KEYS[e.key] || null;
-}
+/** ação de uma tecla: teclas de origem em ../../gameKeys.js (setas/WASD direcional; Enter ou Shift direito = +;
+ *  Backspace ou Esc = −; Espaço ou Shift esquerdo = N2O; P pausa, M som, F ecrã), mudáveis em AJUSTAR CONTROLOS */
+export const actionOfKey = (e) => gameAction('atomicdrag', e.code);
 
 /** liga o teclado ao jogo; devolve a função para desligar. held (opcional): Set com as ações das teclas premidas
  *  (na corrida, o acelerador é manter o direcional para cima: W ou seta para cima) */

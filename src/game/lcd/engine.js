@@ -1,5 +1,6 @@
 import { t as tr } from '../../i18n';
 import { createTouchAdjust } from '../touchAdjust';
+import { gameAction } from '../gameKeys';
 // Motor dos jogos LCD retro: ecrã de 84x48 píxeis a preto sobre verde, letra de 3x5, bips e
 // um comando no ecrã (analógico + botões A/B, toque e rato) mais o teclado do computador. JavaScript puro, offline.
 
@@ -109,14 +110,6 @@ export const SFX = {
 
 // ---------- Ecrã com moldura do tema + comando (analógico à esquerda, botões A e B à direita) ----------
 // teclas lógicas: up down left right fire alt ok back mute
-const KEYMAP = {
-  ArrowUp: 'up', KeyW: 'up', Digit2: 'up', Numpad8: 'up',
-  ArrowDown: 'down', KeyS: 'down', Digit8: 'down', Numpad2: 'down',
-  ArrowLeft: 'left', KeyA: 'left', Digit4: 'left', Numpad4: 'left',
-  ArrowRight: 'right', KeyD: 'right', Digit6: 'right', Numpad6: 'right',
-  Space: 'fire', Digit5: 'fire', Numpad5: 'fire', KeyJ: 'fire', KeyK: 'alt', KeyX: 'alt', Digit0: 'alt', Numpad0: 'alt',
-  Enter: 'ok', NumpadEnter: 'ok', KeyP: 'ok', Escape: 'back', Backspace: 'back', KeyM: 'mute',
-};
 
 // opts: { title, help, a: {k, label}, b: {k, label}, mids: [{k, label}], stick: 'free' | 'dominant' }
 export function mountShell(root, { id, title, help, a, b, mids = [], stick = 'free' }) {
@@ -149,10 +142,10 @@ export function mountShell(root, { id, title, help, a, b, mids = [], stick = 'fr
 
   const onKeyDown = (e) => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    const k = KEYMAP[e.code]; if (!k) return;
+    const k = gameAction(id, e.code); if (!k) return; // teclas em ../gameKeys.js (mudáveis em AJUSTAR CONTROLOS)
     e.preventDefault(); if (!e.repeat) press(k); else keys[k] = true;
   };
-  const onKeyUp = (e) => { const k = KEYMAP[e.code]; if (k) release(k); };
+  const onKeyUp = (e) => { const k = gameAction(id, e.code); if (k) release(k); };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 

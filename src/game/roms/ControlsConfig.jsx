@@ -3,7 +3,8 @@
 // Mega Drive…), com os botões e os nomes dessa consola; o que não se muda num sistema segue o GERAL.
 // Grelha por secções (movimento, botões extra, sistema/emulador, interface), duas teclas por ação, botão do comando,
 // modos SEGURAR/ALTERNAR, aviso de conflitos (com substituição), teclas reservadas bloqueadas, importar/exportar JSON,
-// repor o padrão, desfazer e guardar. Grava em localStorage (bindings.js) e os jogos abertos passam a usar logo as teclas novas.
+// repor o padrão, desfazer e guardar. Perfis dos JOGOS DO STEELDECK (AtomicDrag, Guerra das Eras…, lista em ../gameKeys.js):
+// as ações de cada jogo com as teclas dele (perfil 'g:<jogo>'). Grava em localStorage (bindings.js) e os jogos abertos passam a usar logo as teclas novas.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, RotateCcw, Upload, Download, Save, Undo2, Keyboard, Gamepad2, AlertTriangle, ChevronLeft, ChevronRight, Move, Undo, Smartphone } from 'lucide-react';
 import { CONTROLS_KEY, CONTROLS_CHANGED, loadControlsCfg, SECTIONS, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_MODES, PAD_ACTIONS, sameContext, getAllBindings, saveBindings, keyLabel, padLabel, reservedReason } from './bindings';
@@ -11,9 +12,11 @@ import { SYSTEMS, SYSTEM } from './systems';
 import { t } from '@/i18n';
 import { getGame } from '../gameRemote';
 import { getTouch, saveTouch, resetTouch, TOUCH_EDIT, TOUCH_GAMES } from '../touchAdjust';
+import { GAME_KEYS, GAME_KEY, defaultGameKeys } from '../gameKeys';
 
 const clone = (b) => JSON.parse(JSON.stringify(b));
-const defaults = () => ({ keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, modes: { ...DEFAULT_MODES }, sys: {} });
+const defaults = () => ({ keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, modes: { ...DEFAULT_MODES }, sys: {}, games: {} });
+const okCodes = (v) => v.filter((c) => typeof c === 'string' && c.length < 32 && !reservedReason(c)).slice(0, 2);
 const BTN_ORDER = ['A', 'B', 'X', 'Y', 'L', 'R', 'L2', 'R2', 'START', 'SELECT'];
 const slots = (arr) => [arr?.[0] || '', arr?.[1] || ''];
 const LABEL_OF = Object.fromEntries(SECTIONS.flatMap((s) => s.actions.map(([id, label]) => [id, label])));
@@ -37,13 +40,23 @@ function sanitize(obj) {
       if (r.keys || r.pad) out.sys[sid] = r;
     });
   }
+  if (obj.games && typeof obj.games === 'object') {
+    GAME_KEYS.forEach(({ id: gid }) => {
+      const o = obj.games[gid]; if (!o || typeof o !== 'object') return; const r = {};
+      Object.keys(defaultGameKeys(gid)).forEach((a) => { if (Array.isArray(o[a])) r[a] = okCodes(o[a]); });
+      if (Object.keys(r).length) out.games[gid] = r;
+    });
+  }
   return out;
 }
 
 export default function ControlsConfig({ onClose, inRom, onEditLayout, system }) {
   const saved = useRef(clone(getAllBindings()));
-  const [profile, setProfile] = useState(() => (system && SYSTEM[system] ? system : 'general')); // 'general' ou id do sistema
-  const S = profile !== 'general' ? SYSTEM[profile] : null;
+  // 'general', id do sistema ou 'g:<jogo do SteelDeck>' (abre no jogo que estiver a ser jogado)
+  const [profile, setProfile] = useState(() => (system && SYSTEM[system] ? system : !inRom && getGame().inMatch && GAME_KEY[getGame().game] ? `g:${getGame().game}` : 'general'));
+  const gid = profile.startsWith('g:') ? profile.slice(2) : null;
+  const G = gid ? GAME_KEY[gid] : null;
+  const S = !G && profile !== 'general' ? SYSTEM[profile] : null;
   const [draft, setDraft] = useState(() => clone(saved.current));
   const [tab, setTab] = useState('kb'); // 'kb' teclado e rato | 'pad' comando | 'touch' botões no ecrã tátil
   // ECRÃ TÁTIL: jogo escolhido (por omissão o que está aberto); fica guardado logo (não precisa de GUARDAR)
@@ -66,16 +79,26 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
   }, []);
 
   // ---------- perfil: teclas efetivas (sistema por cima do GERAL) e onde se escreve ----------
+  // jogo do SteelDeck: teclas de origem do jogo + as mudadas (games[jogo][ação])
+  const ownG = (d) => (G && d.games && d.games[gid]) || {};
   const own = (d) => (S && d.sys && d.sys[profile]) || {};
-  const effKeys = (d, id) => (own(d).keys && own(d).keys[id] !== undefined ? own(d).keys[id] : d.keys[id]);
+  const effKeys = (d, id) => (G ? (ownG(d)[id] !== undefined ? ownG(d)[id] : defaultGameKeys(gid)[id]) : own(d).keys && own(d).keys[id] !== undefined ? own(d).keys[id] : d.keys[id]);
   const effPad = (d, id) => (own(d).pad && own(d).pad[id] !== undefined ? own(d).pad[id] : d.pad[id]);
-  const isOwn = (id) => !!S && ((tab === 'kb' && own(draft).keys?.[id] !== undefined) || (tab === 'pad' && own(draft).pad?.[id] !== undefined));
-  const writeKeys = (d, id, arr) => { if (S) { const o = (d.sys[profile] = d.sys[profile] || {}); o.keys = { ...(o.keys || {}), [id]: arr }; } else d.keys[id] = arr; };
+  const isOwn = (id) => (G ? tab === 'kb' && ownG(draft)[id] !== undefined : !!S && ((tab === 'kb' && own(draft).keys?.[id] !== undefined) || (tab === 'pad' && own(draft).pad?.[id] !== undefined)));
+  const writeKeys = (d, id, arr) => {
+    if (G) { d.games = d.games || {}; d.games[gid] = { ...(d.games[gid] || {}), [id]: arr }; return; }
+    if (S) { const o = (d.sys[profile] = d.sys[profile] || {}); o.keys = { ...(o.keys || {}), [id]: arr }; } else d.keys[id] = arr;
+  };
   const writePad = (d, id, i) => { if (S) { const o = (d.sys[profile] = d.sys[profile] || {}); o.pad = { ...(o.pad || {}), [id]: i }; } else d.pad[id] = i; };
-  const backToGeneral = (id) => setDraft((d0) => { const d = clone(d0); const o = d.sys[profile]; if (o) { if (tab === 'kb' && o.keys) delete o.keys[id]; if (tab === 'pad' && o.pad) delete o.pad[id]; } return d; });
+  const backToGeneral = (id) => setDraft((d0) => {
+    const d = clone(d0);
+    if (G) { const o = d.games?.[gid]; if (o) { delete o[id]; if (!Object.keys(o).length) delete d.games[gid]; } return d; }
+    const o = d.sys[profile]; if (o) { if (tab === 'kb' && o.keys) delete o.keys[id]; if (tab === 'pad' && o.pad) delete o.pad[id]; } return d;
+  });
 
   // ações deste perfil: no GERAL todas; num sistema só as direções, os botões dessa consola (com os nomes dela) e o sistema/emulador
   const sections = useMemo(() => {
+    if (G) return [[{ id: 'game', title: `${t('Teclas do jogo')} · ${t(G.label)}`, raw: true, actions: G.actions.map(([id, label]) => [id, label]) }]];
     if (!S) return [SECTIONS.filter((x) => x.id === 'move' || x.id === 'pad'), SECTIONS.filter((x) => x.id === 'system'), SECTIONS.filter((x) => x.id === 'ui')];
     const name = (b) => { const n = S.names?.[b]; return n && n !== b ? `${t('Botão')} ${n} (${b})` : `${t('Botão')} ${b}`; };
     const move = SECTIONS.find((x) => x.id === 'move');
@@ -90,7 +113,7 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
   const setKey = (d, id, slot, code) => { const s = slots(effKeys(d, id)); s[slot] = code; let arr = s.filter((c, i) => c || i === 0).slice(0, 2); if (!arr[0] && arr[1]) arr = [arr[1]]; writeKeys(d, id, arr); };
   const whoHasKey = (code, id, slot) => {
     for (const other of scope) {
-      if (!sameContext(other, id)) continue;
+      if (!G && !sameContext(other, id)) continue;
       const s = slots(effKeys(draft, other));
       for (let i = 0; i < 2; i++) if (s[i] === code && !(other === id && i === slot)) return other;
     }
@@ -165,8 +188,9 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
   const doUndo = () => { setDraft(clone(saved.current)); setListen(null); setConflict(null); say(t('Alterações desfeitas.')); };
   const doDefaults = () => {
     setListen(null); setConflict(null);
+    if (G) { setDraft((d0) => { const d = clone(d0); if (d.games) delete d.games[gid]; return d; }); say(t('Teclas de origem repostas neste jogo. Carrega em GUARDAR para ficar.')); return; }
     if (S) { setDraft((d0) => { const d = clone(d0); delete d.sys[profile]; return d; }); say(t('Teclas gerais repostas neste sistema. Carrega em GUARDAR para ficar.')); return; }
-    setDraft((d0) => ({ ...defaults(), sys: clone(d0.sys || {}) })); say(t('Padrão reposto. Carrega em GUARDAR para ficar.'));
+    setDraft((d0) => ({ ...defaults(), sys: clone(d0.sys || {}), games: clone(d0.games || {}) })); say(t('Padrão reposto. Carrega em GUARDAR para ficar.'));
   };
   const changeProfile = (p) => { setProfile(p); setListen(null); setConflict(null); setWarn(''); };
   const doExport = () => {
@@ -242,7 +266,7 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
     );
   };
   const renderPad = (id) => {
-    if (!PAD_ACTIONS.includes(id)) return <span className="ccfg-slot is-na"><span className="ccfg-none">{t('só teclado')}</span></span>;
+    if (G || !PAD_ACTIONS.includes(id)) return <span className="ccfg-slot is-na"><span className="ccfg-none">{t('só teclado')}</span></span>;
     const i = effPad(draft, id); const on = listen?.pad && listen.id === id;
     return (
       <span className={`ccfg-slot ccfg-slot-wide ${on ? 'is-listen' : ''}`}>
@@ -280,18 +304,23 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
         <div className="ccfg-head">
           <div>
             <p className="ccfg-cur">{t('Configurações atuais')}</p>
-            <p className="ccfg-name">{S ? t(S.label).toUpperCase() : t('GERAL')}{dirty ? <span className="ccfg-dirty"> · {t('por guardar')}</span> : null}</p>
+            <p className="ccfg-name">{G ? t(G.label).toUpperCase() : S ? t(S.label).toUpperCase() : t('GERAL')}{dirty ? <span className="ccfg-dirty"> · {t('por guardar')}</span> : null}</p>
           </div>
           <label className="ccfg-prof">
             <span>{t('Perfil')}</span>
             <select value={profile} onChange={(e) => changeProfile(e.target.value)}>
               <option value="general">{t('GERAL (todos os sistemas)')}</option>
-              {SYSTEMS.map((x) => <option key={x.id} value={x.id}>{t(x.label)}{saved.current.sys?.[x.id] ? ' •' : ''}</option>)}
+              <optgroup label={t('Jogos do SteelDeck')}>
+                {GAME_KEYS.map((g) => <option key={g.id} value={`g:${g.id}`}>{t(g.label)}{saved.current.games?.[g.id] ? ' •' : ''}</option>)}
+              </optgroup>
+              <optgroup label={t('Sistemas (ROMs)')}>
+                {SYSTEMS.map((x) => <option key={x.id} value={x.id}>{t(x.label)}{saved.current.sys?.[x.id] ? ' •' : ''}</option>)}
+              </optgroup>
             </select>
           </label>
-          <button type="button" className="ccfg-btn" onClick={doDefaults}><RotateCcw size={13} /> {S ? t('Usar as teclas gerais') : t('Reverter para o padrão')}</button>
+          <button type="button" className="ccfg-btn" onClick={doDefaults}><RotateCcw size={13} /> {G ? t('Repor as teclas do jogo') : S ? t('Usar as teclas gerais') : t('Reverter para o padrão')}</button>
           {inRom && onEditLayout && <button type="button" className="ccfg-btn" onClick={onEditLayout}><Move size={13} /> {t('Posição dos botões no ecrã')}</button>}
-          <p className="ccfg-note"><AlertTriangle size={12} /> {S ? t('O que não mudares aqui segue o perfil GERAL (● = tecla própria deste sistema). Os atalhos da interface estão no perfil GERAL. F1–F12 e ESC estão reservadas.')
+          <p className="ccfg-note"><AlertTriangle size={12} /> {G ? t(tab === 'pad' ? 'Este jogo ainda não usa comando: muda as teclas no separador TECLADO E RATO.' : 'Teclas só deste jogo (● = tecla mudada; clica para voltar à de origem). Valem quando o jogo está aberto; não chocam com as das ROMs. F1–F12 e ESC estão reservadas.') : S ? t('O que não mudares aqui segue o perfil GERAL (● = tecla própria deste sistema). Os atalhos da interface estão no perfil GERAL. F1–F12 e ESC estão reservadas.')
             : t('Teclas entre F1–F12 e ESC estão reservadas pelo sistema. As teclas do jogo e as da interface não chocam: a interface só funciona fora dos jogos.')}</p>
         </div>
         {warn && <p className="ccfg-warn" role="alert"><AlertTriangle size={13} /> {warn}</p>}
@@ -316,7 +345,7 @@ export default function ControlsConfig({ onClose, inRom, onEditLayout, system })
                     <React.Fragment key={id}>
                       <div className={`ccfg-row ${isConflict(id) ? 'is-conflict' : ''} ${isOwn(id) ? 'is-own' : ''}`}>
                         <span className="ccfg-label">
-                          {isOwn(id) && <button type="button" className="ccfg-own" onClick={() => backToGeneral(id)} title={t('Tecla própria deste sistema — clica para voltar à do GERAL')} aria-label={t('Tecla própria deste sistema — clica para voltar à do GERAL')}>●<Undo size={10} /></button>}
+                          {isOwn(id) && <button type="button" className="ccfg-own" onClick={() => backToGeneral(id)} title={G ? t('Tecla mudada — clica para voltar à de origem do jogo') : t('Tecla própria deste sistema — clica para voltar à do GERAL')} aria-label={G ? t('Tecla mudada — clica para voltar à de origem do jogo') : t('Tecla própria deste sistema — clica para voltar à do GERAL')}>●<Undo size={10} /></button>}
                           {raw ? label : t(label)}
                         </span>
                         {tab === 'kb' ? [renderKey(id, 0), renderKey(id, 1)] : renderPad(id)}

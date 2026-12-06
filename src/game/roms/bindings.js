@@ -46,7 +46,8 @@ export function loadControlsCfg() { try { return JSON.parse(localStorage.getItem
 /** Configuração guardada inteira: { keys, pad, modes, sys } (gerais já com os valores por omissão). */
 export function getAllBindings() {
   const c = loadControlsCfg();
-  return { keys: { ...DEFAULT_KEYS, ...(c.keys || {}) }, pad: { ...DEFAULT_PAD, ...(c.pad || {}) }, modes: { ...DEFAULT_MODES, ...(c.modes || {}) }, sys: c.sys && typeof c.sys === 'object' ? c.sys : {} };
+  return { keys: { ...DEFAULT_KEYS, ...(c.keys || {}) }, pad: { ...DEFAULT_PAD, ...(c.pad || {}) }, modes: { ...DEFAULT_MODES, ...(c.modes || {}) }, sys: c.sys && typeof c.sys === 'object' ? c.sys : {},
+    games: c.games && typeof c.games === 'object' ? c.games : {} }; // games: teclas dos jogos do SteelDeck (gameKeys.js)
 }
 /** Teclas efetivas de um sistema (GERAL + o que esse sistema muda). Sem sistema: só as gerais. */
 export function effectiveBindings(all, systemId) {
@@ -55,9 +56,9 @@ export function effectiveBindings(all, systemId) {
 }
 export const getBindings = (systemId) => effectiveBindings(getAllBindings(), systemId);
 /** Guarda teclas, comando, modos e perfis por sistema (a disposição dos botões no ecrã fica como estava) e avisa quem está a usar. */
-export function saveBindings({ keys, pad, modes, sys }) {
+export function saveBindings({ keys, pad, modes, sys, games }) {
   const c = loadControlsCfg();
-  const next = { ...c, keys, pad, modes, sys: sys || c.sys || {} };
+  const next = { ...c, keys, pad, modes, sys: sys || c.sys || {}, games: games || c.games || {} };
   localStorage.setItem(CONTROLS_KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(CONTROLS_CHANGED));
 }

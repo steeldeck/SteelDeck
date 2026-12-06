@@ -10,6 +10,7 @@ import { card, spritesReady } from './sprites';
 import { locale, t as tr } from '../../i18n';
 import { onGameCommand, reportGame } from '../gameRemote';
 import { createTouchAdjust } from '../touchAdjust';
+import { gameAction } from '../gameKeys';
 
 const STATS_KEY = 'pb_erawar_stats';
 export function loadStats() {
@@ -235,13 +236,13 @@ export function mountEraWar(root, { difficulty = 'medium', onExit = () => {} } =
   });
   on(window, 'keydown', (e) => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    const k = e.key.toLowerCase();
-    if (k === 'p' || k === 'escape') { setPaused(!paused); e.preventDefault(); return; }
-    if (paused || g.over) return;
-    if (k === '1' || k === '2' || k === '3') doTrain(Number(k) - 1);
-    else if (k === 'q') doSpecial();
-    else if (k === 'e') doEvolve();
-    else if (k === 't') act(() => buyTurret(g, 0));
+    const k = gameAction('erawar', e.code); // teclas em ../gameKeys.js (mudáveis em AJUSTAR CONTROLOS)
+    if (k === 'pause') { setPaused(!paused); e.preventDefault(); return; }
+    if (paused || g.over || !k) return;
+    if (k === 'train1' || k === 'train2' || k === 'train3') doTrain(Number(k.slice(-1)) - 1);
+    else if (k === 'special') doSpecial();
+    else if (k === 'evolve') doEvolve();
+    else if (k === 'turret') act(() => buyTurret(g, 0));
   });
   // pausa sozinho quando a app vai para segundo plano
   on(document, 'visibilitychange', () => { if (document.hidden && !g.over) setPaused(true); });
