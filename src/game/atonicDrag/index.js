@@ -67,7 +67,7 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
 
   function toggleFullscreen() {
     if (isFs()) {
-      try { screen.orientation?.unlock?.(); } catch { /* sem rotação */ }
+      try { window.screen.orientation?.unlock?.(); } catch { /* sem rotação */ }
       if (fsEl() === root) { try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); p?.catch?.(() => {}); } catch { /* já saiu */ } }
       root.classList.remove('ad-fake-fs'); sync(); return;
     }
@@ -75,7 +75,8 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
     const req = root.requestFullscreen || root.webkitRequestFullscreen;
     if (!req) { fake(); return; }
     // em ecrã inteiro roda para a horizontal quando o aparelho deixa (Android); senão fica como está
-    const land = () => { try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sem rotação */ } };
+    // (window.screen: aqui "screen" é a função do ecrã do jogo em uso)
+    const land = () => { try { window.screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sem rotação */ } };
     try { const p = req.call(root, { navigationUI: 'hide' }); if (p && p.then) p.then(land, fake); else land(); } catch { fake(); }
   }
 
