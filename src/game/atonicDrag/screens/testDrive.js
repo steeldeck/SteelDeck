@@ -8,7 +8,7 @@
 //   desenho  carro da corrida (drawRaceCar), mostrador do carro (drawGaugeAt), fumo e oscilação do burnout.
 // Não mexe no saldo, nos tempos nem no estado guardado. Controlos: GAS (segurar, ou W / ▲ / direcional para cima),
 // N2O (botão, N, Espaço ou Shift esquerdo), STOP (botão, −, Esc ou Backspace).
-import { createCar, carSpec, stepCar, IDLE, REDLINE } from '../state/race';
+import { createCar, carSpec, stepCar, revRateOf, IDLE, REDLINE } from '../state/race';
 import { createNitro } from '../state/nitro';
 import { PRE_RACE } from '../state/preRace';
 import { carById } from '../state/cars';
@@ -43,7 +43,7 @@ export function createTestDrive(game) {
     T = {
       id, cu: customization, car: createCar(spec), nitro: createNitro(up.nitro || 0),
       // resposta do motor pelos atributos (potência com SPEED, ENGINE, WEIGHT): o carro base sobe ao ritmo do burnout
-      rise: clamp(Math.sqrt(spec.power / carSpec('z').power), 0.8, 1.45),
+      rise: revRateOf(spec),
       limT: 0, burning: false, wheelV: 0, padHeld: false, clock: 0, shake: 0, wob: 0, rim: [0, 0], smoke: [], emit: 0,
     };
     last = null;

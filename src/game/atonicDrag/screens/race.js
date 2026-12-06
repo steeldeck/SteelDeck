@@ -31,7 +31,7 @@ import { roundRect, FOCUS } from '../ui/draw';
 import { LABEL, COND, DISPLAY, capFont, spacing } from '../ui/fonts';
 import { createMenu } from '../ui/menu';
 import { createNitro } from '../state/nitro';
-import { carSpec, createCar, stepCar, shiftGear, RACE_M, categoryKey, categoryLabel, addRecord, fmtTime, IDLE, REDLINE } from '../state/race';
+import { carSpec, createCar, stepCar, shiftGear, RACE_M, categoryKey, categoryLabel, addRecord, fmtTime, IDLE, REDLINE, revRateOf, BURN_RISE_SEC } from '../state/race';
 import { startCarSound, updateCarSound } from '../engine/carSound';
 import { PRE_RACE, launchPenaltyOf } from '../state/preRace';
 import { createDriver, rollRival, DIFFICULTIES } from '../state/ai';
@@ -61,6 +61,8 @@ const lane = (which) => {
   const len = TRACK.length[which];
   return { kref: len / CAR_W, ground: TRACK.ground[which], start: TRACK.start[which], w: len * SCALE, sc: len / TRACK.length.player };
 };
+// antes do verde a rotação sobe com a mesma rampa do TEST na oficina (BURN_RISE_SEC ao ritmo do carro)
+const ramp = (c) => ({ riseSec: BURN_RISE_SEC, rate: revRateOf(c.spec) });
 const physPhase = (c) => (c.pre === 'go' ? 'go' : 'burnout'); // antes do verde: sempre o burnout estático (controlo da barra)
 const osc = (t, a, b, ph) => 0.6 * Math.sin(t * a + ph) + 0.4 * Math.sin(t * b + ph * 1.7);
 const BTN = { again: { id: 'AGAIN', x: 318, y: 372, w: 154, h: 38 }, garage: { id: 'GARAGE', x: 488, y: 372, w: 154, h: 38 } };
@@ -181,12 +183,12 @@ export function createRace(game, { demo = false } = {}) {
       const plPhase = go || R.foul ? 'go' : physPhase(pl);
       if (R.demo && go) { // DEMO: a 2.ª IA conduz depois do seu tempo de reação
         if (R.t >= R.driver2.reaction) { const o = R.driver2.control(pl, h); stepCar(pl, h, { phase: 'go', gas: o.gas, nitro: o.nitro, t: R.t }); } else stepCar(pl, h, { phase: 'hold', gas: 0, t: R.t });
-      } else stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: go && R.nitro.active, t: R.t });
+      } else stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: go && R.nitro.active, t: R.t, ...ramp(pl) });
       let btPhase = 'burnout'; let btGas = R.clock >= P.botStartSec && R.botGas ? 1 : 0; let btN2o = false;
       if (go) { // depois do verde: parado até ao tempo de reação, depois conduz
         if (R.t >= R.driver.reaction) { const o = R.driver.control(bt, h); btPhase = 'go'; btGas = o.gas; btN2o = o.nitro; } else { btPhase = 'hold'; btGas = 0; }
       }
-      stepCar(bt, h, { phase: btPhase, gas: btGas, nitro: btN2o, t: R.t });
+      stepCar(bt, h, { phase: btPhase, gas: btGas, nitro: btN2o, t: R.t, ...ramp(bt) });
       if (go && pl.finish === null) R.nitro.update(h);
     }
     // som do motor: rotação a subir devagar no burnout até ao corte (Zona B) e na corrida pitch pela rotação (Zona A)

@@ -68,6 +68,9 @@ export function createCar(spec, { auto = true } = {}) {
   };
 }
 
+/** ritmo da subida de rotação parado (TEST e linha de partida da corrida): carros mais potentes sobem mais depressa */
+export const revRateOf = (spec) => clamp(Math.sqrt(spec.power / carSpec('z').power), 0.8, 1.45);
+
 function rpmOf(c, x) { return clamp(x, 0, 1.03) * REDLINE; }
 
 /** pede uma mudança (MANUAL): +1 ou −1. Devolve true se aceitou. */
@@ -82,17 +85,19 @@ export function shiftGear(c, dir) {
 /**
  * avança dt segundos. phase: 'burnout' | 'hold' | 'go'; gas: acelerador (true/false ou 0..1); nitro: impulso N2O
  * ativo; t: tempo de corrida (s desde o verde) no fim do passo, para marcar a chegada exata.
+ * riseSec / rate (só parado): tempo de subida ao corte e ritmo (subida e descida), para a linha de partida da corrida
+ * ter a mesma rampa do TEST (BURN_RISE_SEC e revRateOf).
  */
-export function stepCar(c, dt, { phase, gas, nitro = false, t = 0 }) {
+export function stepCar(c, dt, { phase, gas, nitro = false, t = 0, riseSec = 0, rate = 1 }) {
   const s = c.spec; const P = PRE_RACE;
   const g = gas === true ? 1 : Math.max(0, Math.min(1, +gas || 0));
   if (phase !== 'go') {
     // motor: rotação a seguir o acelerador (no máximo bate no limitador)
     // a acelerar parado a rotação sobe (BURN_RISE_SEC; no burnout BURN_RISE_FAST_SEC, mais lenta no fim); a soltar desce
     const target = g > 0 ? IDLE + (REDLINE * 1.01 - IDLE) * g : IDLE;
-    const rise = phase === 'burnout' ? BURN_RISE_FAST_SEC : BURN_RISE_SEC;
-    if (target > c.rpm) c.rpm = Math.min(target, c.rpm + ((REDLINE - IDLE) / rise) * (1.25 - 0.5 * (c.rpm / REDLINE)) * dt);
-    else c.rpm = Math.max(target, c.rpm - ((REDLINE - IDLE) / BURN_FALL_SEC) * (0.6 + 0.6 * (c.rpm / REDLINE)) * dt); // desce aos poucos
+    const rise = riseSec || (phase === 'burnout' ? BURN_RISE_FAST_SEC : BURN_RISE_SEC);
+    if (target > c.rpm) c.rpm = Math.min(target, c.rpm + ((REDLINE - IDLE) / rise) * (1.25 - 0.5 * (c.rpm / REDLINE)) * dt * rate);
+    else c.rpm = Math.max(target, c.rpm - ((REDLINE - IDLE) / BURN_FALL_SEC) * (0.6 + 0.6 * (c.rpm / REDLINE)) * dt * rate); // desce aos poucos
     c.limiter = g > 0.98 && c.rpm > REDLINE * 0.985;
     if (c.limiter) c.rpm = REDLINE * (0.985 + 0.025 * Math.abs(Math.sin(performance_now() * 0.045)));
     c.xe = c.rpm / REDLINE;
