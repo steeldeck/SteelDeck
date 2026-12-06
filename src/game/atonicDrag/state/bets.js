@@ -1,6 +1,7 @@
 // AtonicDrag — APOSTAS (Parte 8, com os limites por IA da Parte 9), escolhidas no ecrã VS depois de o rival ser sorteado.
 //   DINHEIRO: de $ 10 até ao teto da IA (FÁCIL $ 500, MÉDIA $ 2,000, PRO sem teto) e nunca acima do saldo. Com menos de
-//             $ 10 a aposta em dinheiro fica bloqueada (corre-se sem aposta). Ganhar: + o valor apostado; perder: − o valor
+//             $ 10 a aposta em dinheiro fica bloqueada (corre-se sem aposta). Ganhar: + o DOBRO do valor apostado (aposta $ 10 →
+//             ganha $ 20); perder: − o valor
 //             apostado (o saldo nunca fica abaixo de 0). Queima de largada = derrota.
 //   CARRO:    aposta-se o carro em uso contra o carro do rival (já sorteado e visível no VS). O carro padrão (branco) não
 //             pode ser apostado, nem se aposta contra um modelo que o jogador já tem (não há carros repetidos na garagem).
@@ -12,6 +13,8 @@ import { STOCK } from './catalog';
 
 export const BET_TYPES = ['MONEY', 'CAR'];
 export const BET_LABEL = { MONEY: 'DINHEIRO', CAR: 'CARRO' };
+export const WIN_MULT = 2; // aposta em dinheiro ganha: recebe o dobro do valor apostado
+export const winOf = (amount) => amount * WIN_MULT;
 
 /** intervalo da aposta em dinheiro: { min, max, ok } (ok = o saldo chega ao mínimo) */
 export function betRange(difficulty, money) {
@@ -48,7 +51,7 @@ export function activeBet(s, rival) {
 
 /** texto da aposta no ecrã VS */
 export function betText(bet) {
-  if (bet.type === 'MONEY') return `WIN +$${bet.amount.toLocaleString('en-US')}`;
+  if (bet.type === 'MONEY') return `WIN +$${winOf(bet.amount).toLocaleString('en-US')}`;
   if (bet.type === 'CAR') return 'CARRO APOSTADO';
   return 'SEM APOSTA';
 }
@@ -60,8 +63,9 @@ export function betText(bet) {
 export function resolveBet(s, match, win) {
   const { bet, rival } = match;
   if (bet.type === 'MONEY') {
-    const money = win ? s.money + bet.amount : Math.max(0, s.money - bet.amount);
-    return { patch: { money }, text: `${win ? '+' : '−'} $ ${bet.amount.toLocaleString('en-US')}`, good: win };
+    const delta = win ? winOf(bet.amount) : bet.amount;
+    const money = win ? s.money + delta : Math.max(0, s.money - delta);
+    return { patch: { money }, text: `${win ? '+' : '−'} $ ${delta.toLocaleString('en-US')}`, good: win };
   }
   if (bet.type !== 'CAR') return { patch: {}, text: '', good: win };
   if (win) {

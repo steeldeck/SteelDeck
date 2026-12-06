@@ -20,7 +20,7 @@ const BET_TYPES = ['MONEY', 'CAR'];
 /** estado de um jogo novo */
 export function defaultState() {
   return {
-    money: 2000, // $ 2,000 no primeiro jogo
+    money: 1000, // $ 1,000 no primeiro jogo
     power: 300, // classe STREET
     transmissionMode: 'AUTO', // 'AUTO' | 'MANUAL'
     botDifficulty: 'EASY', // 'EASY' (IA FÁCIL) | 'MEDIUM' (IA MÉDIA) | 'HARD' (IA PRO)
