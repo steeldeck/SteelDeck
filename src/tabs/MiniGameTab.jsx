@@ -25,6 +25,7 @@ const GAMES = [
   { id: 'space', name: t('Patrulha Estelar'), sub: t('Nave · LCD'), icon: Rocket },
   { id: 'snake', name: t('Cobra'), sub: t('Cobrinha · LCD'), icon: Worm },
   { id: 'pinball', name: 'FlipperScrap', sub: t('Pinball · mesa'), icon: CircleDot },
+  { id: 'atomicdrag', name: 'AtomicDrag', sub: t('Drag race'), icon: Gauge },
 ];
 // cartões da lista de jogos (layout da estante do Manual)
 const CARD = {
@@ -32,10 +33,11 @@ const CARD = {
   space: { badge: t('Retro LCD'), meta: t('Shooter · rolagem lateral'), text: t('Pilota a nave, abate as vagas de inimigos, desvia-te das montanhas e enfrenta o chefe no fim de cada nível.'), foot: t('3 vidas · laser especial') },
   snake: { badge: t('Retro LCD'), meta: t('Clássico · 9 velocidades'), text: t('Come os pontos para crescer sem bater nas paredes nem no teu corpo. Apanha o bicho de bónus antes que fuja.'), foot: t('Bicho de bónus · 9 níveis') },
   pinball: { badge: t('Novo'), meta: t('Pinball · mesa'), text: t('Mesa pós-apocalíptica com rampas, túneis, o abrigo do mascote e modo noturno. Enche o núcleo para completar o bunker.'), foot: t('Missões · modo noturno · ecrã inteiro') },
+  atomicdrag: { badge: t('Novo'), meta: t('Drag race · 8 carros'), text: t('Corridas de arranque numa cidade em ruínas. Faz o burnout, alinha na partida, muda de mudança no ponto certo e usa o nitro. Melhora e pinta o teu carro na garagem.'), foot: t('Apostas · upgrades · pintura') },
 };
-const bestOf = (id) => (id === 'pinball' ? loadBest(PINBALL_BEST).toLocaleString() : id === 'erawar' ? null : String(loadBest(LCD_INFO[id].best)).padStart(LCD_INFO[id].digits, '0'));
+const bestOf = (id) => (id === 'atomicdrag' ? null : id === 'pinball' ? loadBest(PINBALL_BEST).toLocaleString() : id === 'erawar' ? null : String(loadBest(LCD_INFO[id].best)).padStart(LCD_INFO[id].digits, '0'));
 // capa do cartão: a capa de cada jogo da casa (public/covers/), com o ícone do jogo enquanto a imagem não chega
-const COVER = { erawar: 'eras', space: 'patrulha', snake: 'cobra', pinball: 'flipper' };
+const COVER = { erawar: 'eras', space: 'patrulha', snake: 'cobra', pinball: 'flipper', atomicdrag: 'atomicdrag' };
 function GameCover({ id, name, icon: Icon }) {
   const frame = { width: 84, height: 116, border: '1px solid rgb(var(--c) / 0.35)', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)', background: 'rgb(var(--cb))' };
   return (
@@ -99,6 +101,17 @@ function PinballGame({ onExit, autoStart }) {
     const stop = mountPinball(el, { onExit, autoStart });
     el.scrollIntoView({ block: 'start' });
     return stop;
+  }, [onExit]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
+}
+
+// AtomicDrag: o jogo (e as imagens e sons dele) só se descarrega quando se abre
+function AtomicDragGame({ onExit }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current; let stop = null; let gone = false;
+    import('../game/atonicDrag').then(({ mountAtonicDrag }) => { if (!gone) { stop = mountAtonicDrag(el, { onExit }); el.scrollIntoView({ block: 'start' }); } });
+    return () => { gone = true; if (stop) stop(); };
   }, [onExit]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref} style={{ scrollMarginTop: 46 }} />;
 }
@@ -353,6 +366,7 @@ export default function MiniGameTab() {
   if (romPlaying) return <div className="pt-3"><RomGame rom={romPlaying} onExit={exitRom} />{panelEl}</div>;
 
   if (playing) return <div className="pt-3"><Game difficulty={playing} onExit={exit} />{panelEl}</div>;
+  if (lcdPlaying && game === 'atomicdrag') return <div className="pt-3"><AtomicDragGame onExit={exitLcd} />{panelEl}</div>;
   if (lcdPlaying && game === 'pinball') return <div className="pt-3"><PinballGame onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   if (lcdPlaying && game !== 'erawar') return <div className="pt-3"><LcdGame kind={game} onExit={exitLcd} autoStart={lcdPlaying === 'auto'} />{panelEl}</div>;
   const sndBtn = (k, label) => (
@@ -449,6 +463,27 @@ export default function MiniGameTab() {
               {t('▶ JOGAR')}
             </button>
             <p className="text-[10px] mt-2 text-center" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Telemóvel: toca nos lados da mesa para os flippers. PC: setas ou A/D e Espaço. Funciona sem internet.')}</p>
+          </div>
+        </section>
+      )}
+
+      {game === 'atomicdrag' && (
+        <section className="rounded-md overflow-hidden" style={box}>
+          <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)', background: 'rgb(var(--cb) / 0.8)' }}>
+            <img src="./covers/atomicdrag.webp" alt="AtomicDrag" decoding="async" className="block mx-auto w-full" style={{ maxWidth: 420 }} />
+          </div>
+          <div className="p-4">
+            <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>ATOMICDRAG</h3>
+            <p className="text-[11px] uppercase tracking-wider mb-3" style={{ color: '#ffb000' }}>{t('Drag race · arranque em reta numa cidade em ruínas')}</p>
+            <p className="text-xs leading-relaxed mb-3" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('Aquece os pneus no burnout, alinha nas luzes e arranca no verde. Muda de mudança no ponto certo, usa o nitro e vence as IAs. Ganha dinheiro com as apostas para melhorar, comprar e pintar carros.')}</p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mb-4" style={{ color: 'rgb(var(--c) / 0.8)' }}>
+              {[[Gauge, t('8 carros, cada um com o seu som de motor.')], [Zap, t('Turbo, nitro e caixa manual ou automática.')], [Trophy, t('Apostas contra 3 IAs com estilos diferentes.')], [Joystick, t('Consola no ecrã, toque ou teclado no PC.')]].map(([Icon, txt]) => <li key={txt} className="flex gap-2"><Icon size={14} className="shrink-0" /> {txt}</li>)}
+            </ul>
+            <button type="button" onClick={() => { audio.ui.confirm(); setLcdPlaying(true); }} className="w-full py-3 rounded-sm text-sm font-bold tracking-widest"
+              style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))', boxShadow: '0 0 16px rgb(var(--c) / 0.4)' }}>
+              {t('▶ JOGAR')}
+            </button>
+            <p className="text-[10px] mt-2 text-center" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Melhor com o telemóvel na horizontal. Funciona sem internet.')}</p>
           </div>
         </section>
       )}

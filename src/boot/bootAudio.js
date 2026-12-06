@@ -76,7 +76,7 @@ export function createBootAudio({ enabled = true } = {}) {
       try {
         const r = await fetch(url); if (!r.ok) return false;
         const el = new Audio(); el.preload = 'auto'; el.src = URL.createObjectURL(await r.blob());
-        el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; el.volume = on ? 0.5 : 0;
+        el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; el.volume = on ? 0.5 * this._tv : 0;
         await new Promise((ok, ko) => { el.oncanplaythrough = ok; el.onloadedmetadata = () => setTimeout(ok, 400); el.onerror = ko; setTimeout(ok, 2500); });
         this._el = el; return true;
       } catch { return false; }
@@ -91,6 +91,23 @@ export function createBootAudio({ enabled = true } = {}) {
       return true;
     },
     trackBlocked: false,
+    _tv: 1,
+    /** volume relativo da faixa (0..1): baixa a faixa enquanto o texto é escrito à máquina */
+    setTrackVolume(v) { this._tv = v; if (this._el) this._el.volume = on ? 0.5 * v : 0; },
+    // texto a ser escrito num terminal antigo (sintetizado, sem ficheiros): cada tecla é um clique curto e seco
+    // (estalo de ruído agudo + bip quadrado muito curto + "toc" grave da tecla), com o tom a variar um pouco
+    key() {
+      if (!ready()) return;
+      const f = 1050 + Math.random() * 420;
+      noise(0.006, 0.05, 0, 3200);
+      tone(f, 0.014, { type: 'square', vol: 0.022 });
+      tone(170 + Math.random() * 40, 0.018, { type: 'triangle', vol: 0.05 });
+    },
+    /** [ OK ]: bip positivo de confirmação (dois tons a subir, limpo) */
+    ok() {
+      tone(1046.5, 0.07, { type: 'square', vol: 0.03 }); tone(1046.5, 0.07, { type: 'sine', vol: 0.05 });
+      tone(1568, 0.12, { type: 'square', vol: 0.028, at: 0.075 }); tone(1568, 0.12, { type: 'sine', vol: 0.05, at: 0.075 });
+    },
     close() { try { ctx?.close(); } catch { /* já fechado */ } if (this._el) { this._el.pause(); URL.revokeObjectURL(this._el.src); this._el = null; } },
   };
 }

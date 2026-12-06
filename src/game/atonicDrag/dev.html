@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- AtonicDrag em página própria, para testar com `npm run dev`: abrir http://localhost:5173/src/game/atonicDrag/dev.html -->
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>AtonicDrag</title>
+    <style>html, body { height: 100%; margin: 0; background: #0d0d0d; font-family: 'Share Tech Mono', 'Courier New', ui-monospace, monospace; } #app { height: 100%; }</style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { mountAtonicDrag } from './index.js';
+      mountAtonicDrag(document.getElementById('app'));
+    </script>
+  </body>
+</html>

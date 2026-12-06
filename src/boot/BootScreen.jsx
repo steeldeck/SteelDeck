@@ -7,7 +7,8 @@
 //  5,2–5,42 s o ecrã inteiro (com os botões) desbota para cinzento, encolhe para um retângulo, uma faixa, uma linha e apaga
 //  5,4–10,5 s o explorador surge a piscar no preto e "respira" (luz) enquanto a barra de 20 blocos enche (6–9 s, som 4: ping grave a subir de tom por bloco);
 //             SYSTEM READY aos 9 s (a respiração para)
-// Som: a faixa do vídeo de arranque (public/boot/boot.mp3), sempre ligada e a tocar logo no arranque; sem ela, sons sintetizados na mesma ordem.
+// Som: faixa original sintetizada (public/boot/boot.mp3: computador antigo a ligar, tubo CRT, relés, dados, apagão, cliques
+// de carregamento e acorde de pronto), mais teclas de terminal e bip de [ OK ] gerados ao vivo; sempre ligada e a tocar logo no arranque; sem ela, sons sintetizados na mesma ordem.
 // Se o browser só deixar tocar som depois de um toque (fora da app instalada), a faixa entra no primeiro toque/tecla, já no ponto certo.
 // O início (cabeçalho e SKIP) já vem no index.html (#preboot), para aparecer logo ao abrir a app; este componente continua daí,
 // com a linha do tempo contada desde que esse início apareceu (window.__bootT0) e sem voltar a "ligar" o tubo.
@@ -34,7 +35,7 @@ const trackAt = (e, p1, p2) => {
   if (e < p1) return [(BASE_A + (e - (p1 - TRANS))) / 1000, 1];
   return [(PART1 + (e - p1) * r2) / 1000, r2];
 };
-const TRACK_URL = './boot/boot.mp3'; // som do vídeo de arranque (gerado para a app), em sincronia com esta linha do tempo
+const TRACK_URL = './boot/boot.mp3'; // som de arranque original (sintetizado), em sincronia com esta linha do tempo
 const CHECKS = [
   ['MEMORY / RAM CHECK', () => `${(navigator.deviceMemory || 4) * 1024}K OK`],
   ['BIOMETRIC & MOTION SENSORS', () => 'OK'],
@@ -63,7 +64,7 @@ export default function BootScreen({ onComplete, part1, part2, sound, skippable 
   const [dump, setDump] = useState([]);
   const [lines, setLines] = useState([]);
   const [pct, setPct] = useState(0);
-  const audio = useRef(null); const trackMode = useRef('synth'); const finished = useRef(false); const cont = useRef(!!preboot() && typeof window.__bootT0 === 'number'); const t0 = useRef(cont.current ? window.__bootT0 : performance.now());
+  const audio = useRef(null); const typeReady = useRef(false); const trackMode = useRef('synth'); const finished = useRef(false); const cont = useRef(!!preboot() && typeof window.__bootT0 === 'number'); const t0 = useRef(cont.current ? window.__bootT0 : performance.now());
   const doneCb = useRef(onComplete); doneCb.current = onComplete;
 
   const finish = useCallback(() => {
@@ -79,6 +80,7 @@ export default function BootScreen({ onComplete, part1, part2, sound, skippable 
     // toca a faixa do vídeo, a acompanhar as duas partes; se não carregar, usa os sons sintetizados
     const elapsedMs = () => performance.now() - t0.current;
     const syncTrack = () => { if (trackMode.current === 'track' && !finished.current) a.playTrack(...trackAt(elapsedMs(), P1, P2)); }; // entra no ponto atual
+    typeReady.current = true; // teclas e bip sintetizados: estão sempre prontos
     trackMode.current = 'loading';
     a.loadTrack(TRACK_URL).then((ok) => { trackMode.current = ok ? 'track' : 'synth'; syncTrack(); });
     const sv = setInterval(syncTrack, 400); // mantém a faixa acertada com a imagem (só salta se fugir mais de 0,12 s)
@@ -94,19 +96,21 @@ export default function BootScreen({ onComplete, part1, part2, sound, skippable 
     const timers = []; const at = (ms, fn) => timers.push(setTimeout(fn, Math.max(0, T(ms) - (performance.now() - t0.current)))); // relativo ao início
     let iv = null; let stopTape = () => {};
     const synth = () => trackMode.current !== 'track' && trackMode.current !== 'loading';
-    at(1000, () => { if (synth()) stopTape = audio.current?.tape((T(4500) - T(1000)) / 1000) || (() => {}); }); // 2) fita de dados até ao último [ OK ]
+    // texto das linhas: teclado de terminal antigo sintetizado e bip de confirmação no [ OK ], por cima da faixa (dados a passar)
+    const typing = () => typeReady.current;
+    at(1000, () => { if (synth() && !typing()) stopTape = audio.current?.tape((T(4500) - T(1000)) / 1000) || (() => {}); }); // 2) fita de dados até ao último [ OK ]
     at(1000, () => { iv = setInterval(() => setDump((d) => [...d.slice(-90), hexLine(), ...(Math.random() < 0.5 ? [hexLine()] : [])]), 26); });
     const span = 3400 / CHECKS.length;
     CHECKS.forEach(([label, res], i) => {
       const start = 1100 + i * span;
       at(start, () => setLines((l) => [...l, { label, res: res(), ts: stamp(T(start) + Math.random() * 12), shown: 0, ok: false }]));
-      for (let s = 1; s <= 10; s++) at(start + (span * 0.75 * s) / 10, () => setLines((l) => l.map((x, j) => (j === i ? { ...x, shown: Math.ceil((label.length * s) / 10) } : x))));
-      at(start + span * 0.85, () => { setLines((l) => l.map((x, j) => (j === i ? { ...x, ok: true } : x))); if (synth()) audio.current?.tick(); });
+      for (let s = 1; s <= 10; s++) at(start + (span * 0.75 * s) / 10, () => { setLines((l) => l.map((x, j) => (j === i ? { ...x, shown: Math.ceil((label.length * s) / 10) } : x))); if (typing() && s % 2) audio.current?.key(); });
+      at(start + span * 0.85, () => { setLines((l) => l.map((x, j) => (j === i ? { ...x, ok: true } : x))); if (typing()) audio.current?.ok(); else if (synth()) audio.current?.tick(); });
     });
     at(4500, () => { stopTape(); if (synth()) audio.current?.conclude(); }); // 3) último [ OK ]: conclusão + bip
     // na passagem de uma parte para a outra, a faixa muda logo de velocidade (from = início da parte nova)
     const sync = (from) => { const a = audio.current; if (a && trackMode.current === 'track') a.playTrack(...trackAt(Math.max(performance.now() - t0.current, from + 1), P1, P2)); };
-    at(BASE_A, () => { setPhase('flood'); sync(T(BASE_A)); }); // (a faixa passa à velocidade da parte seguinte) // os dados sobem depressa e cobrem a lista
+    at(BASE_A, () => { setPhase('flood'); audio.current?.setTrackVolume(1); sync(T(BASE_A)); }); // (a faixa passa à velocidade da parte seguinte) // os dados sobem depressa e cobrem a lista
     at(5200, () => { clearInterval(iv); setPhase('off'); }); // ecrã inteiro desbota, encolhe, vira linha e apaga (5,2–5,42 s)
     at(PART1, () => { setPhase('hero'); sync(T(PART1)); });
     for (let k = 1; k <= 20; k++) at(6000 + (3000 * k) / 20, () => { setPct(k * 5); if (synth()) audio.current?.ping(k); });
