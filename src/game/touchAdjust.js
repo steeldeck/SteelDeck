@@ -8,7 +8,7 @@
 import './touchAdjust.css';
 import { t as tr } from '../i18n';
 
-export const TOUCH_GAMES = [['atomicdrag', 'AtonicDrag'], ['erawar', 'Guerra das Eras'], ['space', 'Patrulha Estelar'], ['snake', 'Cobra'], ['pinball', 'FlipperScrap']];
+export const TOUCH_GAMES = [['atomicdrag', 'AtomicDrag'], ['erawar', 'Guerra das Eras'], ['space', 'Patrulha Estelar'], ['snake', 'Cobra'], ['pinball', 'FlipperScrap']];
 export const TOUCH_CHANGED = 'steeldeck:touch-changed';
 export const TOUCH_EDIT = 'steeldeck:touch-edit'; // detail: { game } — o jogo aberto entra no modo de ajuste
 const keyOf = (game) => `sd_touch_${game}_v1`;

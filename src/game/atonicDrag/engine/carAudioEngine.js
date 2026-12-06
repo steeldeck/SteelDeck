@@ -1,4 +1,4 @@
-// AtonicDrag — CarAudioEngine: som do motor por síntese física de ordem de ignição, sem ficheiros.
+// AtomicDrag — CarAudioEngine: som do motor por síntese física de ordem de ignição, sem ficheiros.
 // Receitas dos 8 carros: engine/carAudioProfiles.js. Gerador (cambota, ignições, pulsos, pente do escape, corte de giro):
 // AudioWorkletProcessor em engine/engineWorklet.js, carregado por Blob URL (ou data: URL). Se o browser não o deixar carregar, usa o
 // motor alternativo (engine/carAudioFallback.js) com as mesmas receitas.
@@ -208,7 +208,7 @@ export function createCarAudioEngine(bus, carId, kit = {}) {
   let impl = null; let stopped = false;
   loadEngineWorklet(bus.ctx)
     .then(() => { if (!stopped) impl = buildPhysical(bus, carId, kit); })
-    .catch((err) => { if (!stopped) { impl = createFallbackEngine(bus, carId, kit); console.warn('AtonicDrag: motor alternativo', err?.message || err); } });
+    .catch((err) => { if (!stopped) { impl = createFallbackEngine(bus, carId, kit); console.warn('AtomicDrag: motor alternativo', err?.message || err); } });
   return {
     get kind() { return impl ? impl.kind || 'fallback' : 'loading'; },
     update(st, dt) { if (impl) impl.update(st, dt); },

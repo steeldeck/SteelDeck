@@ -1,4 +1,4 @@
-// AtonicDrag — física e regras da corrida (Parte 7). Sem desenho: só números, para se poder testar à parte.
+// AtomicDrag — física e regras da corrida (Parte 7). Sem desenho: só números, para se poder testar à parte.
 //   Corrida de 1/4 de milha (402,336 m) em reta, 2 faixas: jogador e adversário.
 //   Antes do verde (pré-corrida, regras e números em state/preRace.js), cada carro passa pelas fases físicas:
 //     'burnout' preso pelas dianteiras (line lock): acelerador a fundo = rotação no limite, traseiras a patinar, pneus a

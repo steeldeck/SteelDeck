@@ -1,4 +1,4 @@
-// AtonicDrag — imagens do jogo (peças enviadas pelo utilizador, recortadas em src/game/atonicDrag/assets/).
+// AtomicDrag — imagens do jogo (peças enviadas pelo utilizador, recortadas em src/game/atonicDrag/assets/).
 // img(url) cria a imagem uma vez; .ok fica true quando acabou de carregar (até lá o ecrã desenha sem ela).
 const cache = new Map();
 export function img(url) {

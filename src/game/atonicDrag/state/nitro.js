@@ -1,4 +1,4 @@
-// AtonicDrag — nitro (Parte 5). Carga total de N2O em % da duração da corrida: LV0 0% (sem nitro), LV1 10%, LV2 15%,
+// AtomicDrag — nitro (Parte 5). Carga total de N2O em % da duração da corrida: LV0 0% (sem nitro), LV1 10%, LV2 15%,
 // LV3 20%, LV4 25%, LV5 30%. totalNitroDurationSec = baseRaceDurationSec × (nitroDurationPercent / 100).
 // Cada toque em N2O dá 3 s de impulso enquanto houver carga; a barra gasta-se na proporção do tempo ativo.
 export const NITRO_PERCENT = [0, 10, 15, 20, 25, 30];

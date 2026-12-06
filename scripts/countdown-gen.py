@@ -1,4 +1,4 @@
-# Contagem da partida do AtonicDrag, original e sintetizada: bip de cada luz amarela e o GO da luz verde.
+# Contagem da partida do AtomicDrag, original e sintetizada: bip de cada luz amarela e o GO da luz verde.
 # Uso: python3 scripts/countdown-gen.py src/game/atonicDrag/assets   (precisa de numpy, scipy e ffmpeg)
 import numpy as np, subprocess, sys
 from scipy.signal import butter, sosfilt

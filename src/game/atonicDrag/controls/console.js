@@ -1,4 +1,4 @@
-// AtonicDrag — consola virtual por baixo do ecrã do jogo (3 colunas):
+// AtomicDrag — consola virtual por baixo do ecrã do jogo (3 colunas):
 //   esquerda  direcional circular (analógico); nos menus dá um passo na direção e repete se se mantiver
 //   centro    SAIR, PAUSA, SOM, ECRÃ (pílulas)
 //   direita   + (subir marcha / confirmar), − (descer marcha / voltar), N2O (nitro)

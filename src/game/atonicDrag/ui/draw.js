@@ -1,4 +1,4 @@
-// AtonicDrag — desenho comum da interface (botões, ícones, dinheiro) no canvas, em coordenadas lógicas 960 × 540.
+// AtomicDrag — desenho comum da interface (botões, ícones, dinheiro) no canvas, em coordenadas lógicas 960 × 540.
 export const FOCUS = '#ff6b00'; // contorno do botão selecionado
 export const MONEY = '#f59e0b';
 export const FONT = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';

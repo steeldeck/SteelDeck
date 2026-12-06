@@ -1,4 +1,4 @@
-// AtonicDrag — receitas acústicas dos 8 carros para o motor de áudio físico (engine/carAudioEngine.js + engineWorklet.js).
+// AtomicDrag — receitas acústicas dos 8 carros para o motor de áudio físico (engine/carAudioEngine.js + engineWorklet.js).
 // 100% síntese: nada aqui é uma gravação. O ciclo é sempre de 720° de cambota (4 tempos; no rotativo, 4 ignições a 180°).
 //   idle / red     rotação real (a rotação do jogo 900..9000 é mapeada para esta gama)
 //   fires          [ângulo da ignição 0..720°, peso] — a ordem de ignição real de cada motor

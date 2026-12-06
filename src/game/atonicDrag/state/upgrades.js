@@ -1,4 +1,4 @@
-// AtonicDrag — upgrades (Parte 5): 6 peças, cada uma do nível 0/5 ao 5/5, sempre no carro em uso.
+// AtomicDrag — upgrades (Parte 5): 6 peças, cada uma do nível 0/5 ao 5/5, sempre no carro em uso.
 // Ganho nas barras: +5% do atributo por nível (ver cars.js) — ENGINE / ECU e TURBO em SPEED (o TURBO também liga a pressão
 // do turbo), TRANSMISSION em HANDLING, TIRES e WEIGHT em BRAKES. O NITRO dá a carga de N2O da corrida (ver nitro.js).
 // Preços por nível: ENGINE / ECU, TRANSMISSION, TIRES e WEIGHT $ 100; TURBO e NITRO $ 1,000.

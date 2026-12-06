@@ -1,4 +1,4 @@
-// AtonicDrag — efeito NITRO (N2O) gerado em código (Web Audio, sem ficheiros).
+// AtomicDrag — efeito NITRO (N2O) gerado em código (Web Audio, sem ficheiros).
 // Só tocam nos carros com a peça equipada. Todos vão para o canal dos carros (barra SOM DE CARRO).
 //
 // NITRO — canal próprio: fontes → HPF (TUNING.nitroHighPassFreq, ~700 Hz) → volume → canal dos carros.

@@ -1,4 +1,4 @@
-// AtonicDrag — os carros (recortados das fotos enviadas em assets/car_*.webp; geometria em carModels.js) com a customização:
+// AtomicDrag — os carros (recortados das fotos enviadas em assets/car_*.webp; geometria em carModels.js) com a customização:
 // cor da carroçaria (mantém a luz e os reflexos da foto), vinil, jantes (de origem ou RIM 1-7), cor das jantes e néon.
 // A imagem composta fica em cache por carro + customização (só se recalcula quando algo muda).
 import { img, canvas, rgbOf, recolor, fitted, ctxScale } from './assets';

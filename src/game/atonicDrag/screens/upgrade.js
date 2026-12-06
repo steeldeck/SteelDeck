@@ -1,4 +1,4 @@
-// AtonicDrag — ecrã UPGRADE: separadores no topo "PARTS / UPGRADES" e "CARS / CARROS".
+// AtomicDrag — ecrã UPGRADE: separadores no topo "PARTS / UPGRADES" e "CARS / CARROS".
 // PARTS / UPGRADES (Parte 5, imagens 1-5): título UPGRADES, subtítulo laranja "POWER · STREET · níveis / 30", saldo em cima
 // à direita, 6 cartões (ícone, nome, LV x/5 e 5 pontos; o escolhido com o nome e um traço laranja) e o painel da peça com
 // ícone, nome, LV, CURRENT, NEXT (laranja), PRICE (laranja), botão verde UPGRADE e botão vermelho BACK em baixo à direita.

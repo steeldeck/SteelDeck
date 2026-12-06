@@ -1,4 +1,4 @@
-// AtonicDrag — fundo dos ecrãs Menu Race e VS (imagens de referência do ecrã LOADING TRACK): a garagem às escuras, com
+// AtomicDrag — fundo dos ecrãs Menu Race e VS (imagens de referência do ecrã LOADING TRACK): a garagem às escuras, com
 // um vinhetado, e o painel escuro de cantos redondos por cima.
 import { img } from './assets';
 import { roundRect } from './draw';

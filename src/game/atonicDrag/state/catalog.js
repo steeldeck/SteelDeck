@@ -1,4 +1,4 @@
-// AtonicDrag — catálogo da customização: cores, vinis, jantes, néon, estilos de mostrador e preços (Partes 2 e 3).
+// AtomicDrag — catálogo da customização: cores, vinis, jantes, néon, estilos de mostrador e preços (Partes 2 e 3).
 // Os valores "de origem" (STOCK) são os do carro novo; voltar a STOCK custa $ 0 (exceto a suspensão: $ 400 por qualquer afinação).
 
 export const PRICES = { color: 100, decal: 250, rims: 500, neon: 300, susp: 400, gauge: 1000, gaugeColor: 100 };

@@ -1,4 +1,4 @@
-// AtonicDrag — geometria de cada carro (gerado a partir das fotos enviadas; px da imagem de cada carro).
+// AtomicDrag — geometria de cada carro (gerado a partir das fotos enviadas; px da imagem de cada carro).
 // wheels: [cx, cy, raio do pneu, raio do aro (opcional)] — cx, cy = centro do aro medido na foto · hubs: centro do cubo (eixo) de cada roda, à volta do qual as jantes rodam (na foto fica uns px abaixo do aro, pela perspetiva) · rimR: raio da jante · ground: linha do chão
 // warp: marcos para levar os vinis do carro base para este carro — xs: traseira, roda de trás, roda da frente, frente · ys: tejadilho, embaladeira
 // band: faixa do néon (centro, meia largura, base, topo) · alb: cor da tinta de origem (luz linear) · mode: chroma | white | black

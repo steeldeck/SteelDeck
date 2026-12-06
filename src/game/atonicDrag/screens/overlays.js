@@ -1,4 +1,4 @@
-// AtonicDrag — camadas por cima do ecrã atual: PAUSA, confirmação do SAIR e avisos curtos.
+// AtomicDrag — camadas por cima do ecrã atual: PAUSA, confirmação do SAIR e avisos curtos.
 import { drawButton, roundRect, FONT } from '../ui/draw';
 import { createMenu } from '../ui/menu';
 import { W, H } from '../engine/view';

@@ -1,4 +1,4 @@
-// AtonicDrag — parâmetros de mistura dos sons dos carros, num só sítio para afinar o equilíbrio à mão.
+// AtomicDrag — parâmetros de mistura dos sons dos carros, num só sítio para afinar o equilíbrio à mão.
 // Volumes em ganho linear (1 = sem alteração), frequências em Hz, tempos em segundos, reduções em dB.
 export const TUNING = {
   // master

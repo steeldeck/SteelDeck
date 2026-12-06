@@ -1,4 +1,4 @@
-// AtonicDrag — mostradores (conta-rotações + turbo + barra N2O + mudança + velocidade) a partir das imagens enviadas.
+// AtomicDrag — mostradores (conta-rotações + turbo + barra N2O + mudança + velocidade) a partir das imagens enviadas.
 // Cada estilo tem: face (sem ponteiros nem números dinâmicos), máscara do fundo (cor do mostrador), barra N2O,
 // ponteiro grande e ponteiro do turbo. Os valores (rotação, turbo, mudança, velocidade, nitro) são desenhados por cima.
 // Ângulos em graus no sentido do relógio a partir da direita (90 = para baixo), como no ecrã. Medidas em gaugeMeta.js.

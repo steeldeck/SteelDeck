@@ -2,7 +2,7 @@
 // O menu envia comandos; o jogo em curso executa-os e devolve o estado (em partida, pausado, ecrã inteiro).
 
 export const GAME_IDS = ['erawar', 'space', 'snake', 'pinball', 'atomicdrag'];
-export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'FlipperScrap', atomicdrag: 'AtonicDrag', rom: 'ROM' };
+export const GAME_LABEL = { erawar: 'Guerra das Eras', space: 'Patrulha Estelar', snake: 'Cobra', pinball: 'FlipperScrap', atomicdrag: 'AtomicDrag', rom: 'ROM' };
 
 // ordem da biblioteca ROM (menu ≡ › Ordenar)
 export const ROM_SORTS = [

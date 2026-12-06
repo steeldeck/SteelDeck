@@ -1,4 +1,4 @@
-// AtonicDrag — fotos 3/4 com customização (ecrã VS). Gerado por v34/gen34.py — não editar à mão.
+// AtomicDrag — fotos 3/4 com customização (ecrã VS). Gerado por v34/gen34.py — não editar à mão.
 // paint: máscara da tinta · alb/mode: tinta de origem (como carModels.js) · wheels: jantes das rodas do lado visível
 // dif: luz difusa (R ×127.5) e reflexo (G ×255) da tinta, tirados de fotos coloridas alinhadas · [cx, cy, rx, ry, rotação] · H: homografia foto → carro base de lado (para os vinis) · side: x onde começa o lado (vinis)
 /* eslint-disable */

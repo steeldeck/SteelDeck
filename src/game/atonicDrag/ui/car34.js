@@ -1,4 +1,4 @@
-// AtonicDrag — carro em vista 3/4 (as fotos do ecrã de compra) para o ecrã VS, com a customização: cor (mesma fórmula
+// AtomicDrag — carro em vista 3/4 (as fotos do ecrã de compra) para o ecrã VS, com a customização: cor (mesma fórmula
 // dos carros de lado: mantém a luz e os reflexos da foto), vinil (levado do carro de lado pela homografia do lado
 // visível), jantes (as de origem recoloridas ou RIM 1-7 deformadas para a elipse de cada roda) e néon (brilho no chão,
 // por baixo do carro). Centrado pela carroçaria e assente na linha do chão; mirror = virado para a direita (as fotos estão

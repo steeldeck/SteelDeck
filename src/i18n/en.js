@@ -1850,7 +1850,7 @@ export default {
   "Repor botões": "Reset buttons",
   "Botões no ecrã repostos.": "On-screen buttons reset.",
   "Em «Ajustar no ecrã» toca num botão e arrasta-o para onde der mais jeito; muda também o tamanho e a opacidade de cada um. O menu ≡ também se pode mudar de sítio. Na barra, ECRÃ DEITADO ajusta também o ecrã inteiro na horizontal. Fica guardado logo.": "In «Adjust on screen» tap a button and drag it wherever suits you best; you can also change each one's size and opacity. The ≡ menu can be moved too. In the bar, ECRÃ DEITADO also adjusts the landscape full screen. Saved right away.",
-  "Abre o AtonicDrag e volta aqui (menu ≡ › Ajustar controlos) para arrastar os botões no ecrã. A opacidade e o tamanho ficam guardados logo.": "Open AtonicDrag and come back here (≡ menu › Adjust controls) to drag the on-screen buttons. Opacity and size are saved right away.",
+  "Abre o AtomicDrag e volta aqui (menu ≡ › Ajustar controlos) para arrastar os botões no ecrã. A opacidade e o tamanho ficam guardados logo.": "Open AtomicDrag and come back here (≡ menu › Adjust controls) to drag the on-screen buttons. Opacity and size are saved right away.",
   "Dentro de uma ROM: arrasta os botões, muda tamanho, opacidade e disposição, e mostra/esconde botões.": "Inside a ROM: drag the buttons, change size, opacity and layout, and show/hide buttons.",
   "Os botões no ecrã ficam guardados logo.": "On-screen buttons are saved right away.",
   "Opacidade dos botões": "Button opacity",
@@ -1879,5 +1879,5 @@ export default {
   "FLIPPER DIREITO": "RIGHT FLIPPER",
   "ECRÃ INTEIRO": "FULL SCREEN",
   "ECRÃ NORMAL": "NORMAL SCREEN",
-  "Demo do AtonicDrag: duas IAs a correr": "AtonicDrag demo: two AIs racing",
+  "Demo do AtomicDrag: duas IAs a correr": "AtomicDrag demo: two AIs racing",
 };

@@ -1,4 +1,4 @@
-// AtonicDrag — APOSTAS (Parte 8, com os limites por IA da Parte 9), escolhidas no ecrã VS depois de o rival ser sorteado.
+// AtomicDrag — APOSTAS (Parte 8, com os limites por IA da Parte 9), escolhidas no ecrã VS depois de o rival ser sorteado.
 //   DINHEIRO: de $ 10 até ao teto da IA (FÁCIL $ 500, MÉDIA $ 2,000, PRO sem teto) e nunca acima do saldo. Com menos de
 //             $ 10 a aposta em dinheiro fica bloqueada (corre-se sem aposta). Ganhar: + o DOBRO do valor apostado (aposta $ 10 →
 //             ganha $ 20); perder: − o valor

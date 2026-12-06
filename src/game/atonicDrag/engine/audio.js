@@ -1,4 +1,4 @@
-// AtonicDrag — MOTOR DE ÁUDIO (Parte 10). Web Audio sintetizado (funciona sem ficheiros) com 3 canais SEPARADOS:
+// AtomicDrag — MOTOR DE ÁUDIO (Parte 10). Web Audio sintetizado (funciona sem ficheiros) com 3 canais SEPARADOS:
 //
 //   master ── isMuted (botão SOM: 0 / 1, com rampa curta para não estalar)
 //     ├── system  sons de sistema: seleção ('move'), ok, voltar, negado, spray (customização), aparafusadora pneumática

@@ -1,4 +1,4 @@
-// AtonicDrag — PRÉ-CORRIDA (burnout + staging), antes do sinal verde. Só regras e números (sem desenho), para afinar aqui.
+// AtomicDrag — PRÉ-CORRIDA (burnout + staging), antes do sinal verde. Só regras e números (sem desenho), para afinar aqui.
 //
 // BURNOUT ESTÁTICO = jogo de controlo da barra, na própria linha de partida (é ela a zona de burnout; o carro nunca
 // avança antes do verde). Regras exatas, sem aleatoriedade, iguais para o jogador e para a IA

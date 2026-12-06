@@ -1,4 +1,4 @@
-// AtonicDrag — HUD da corrida (Parte 7), medido na imagem 1: barra das luzes no topo (4 luzes: amarela, amarela, verde,
+// AtomicDrag — HUD da corrida (Parte 7), medido na imagem 1: barra das luzes no topo (4 luzes: amarela, amarela, verde,
 // vermelha) e cronómetro 00.000 no canto superior direito. Contagem (pré-corrida): Amarelo → Amarelo → Verde; o vermelho
 // só acende na queima de largada. Nos lados da barra, as lâmpadas pequenas PRE-STAGE e STAGE de cada carro (jogador à
 // esquerda, aro laranja como a seta do minimapa; adversário à direita, aro verde). Em baixo, a barra de temperatura dos

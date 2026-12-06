@@ -1,4 +1,4 @@
-// AtonicDrag — sons dos carros. MOTOR: síntese física por ordem de ignição (engine/carAudioEngine.js, receitas dos 8 carros
+// AtomicDrag — sons dos carros. MOTOR: síntese física por ordem de ignição (engine/carAudioEngine.js, receitas dos 8 carros
 // em engine/carAudioProfiles.js) — sem ficheiros. NITRO: em qualquer carro com a peça (gerado em código, engine/carFx.js).
 // O turbo (de série ou peça TURBO) é feito pelo motor. Tudo no canal dos carros (barra SOM DE CARRO e pausa).
 //   startCarSound(id, { turbo, nitro })  ao entrar na corrida / no TEST

@@ -1,4 +1,4 @@
-// AtonicDrag — lista de botões de um ecrã com um selecionado (foco). O direcional muda o foco; + ou toque escolhe.
+// AtomicDrag — lista de botões de um ecrã com um selecionado (foco). O direcional muda o foco; + ou toque escolhe.
 import { inRect } from './draw';
 
 const STEP = { left: [-1, 'h'], right: [1, 'h'], up: [-1, 'v'], down: [1, 'v'] };

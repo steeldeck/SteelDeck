@@ -1,4 +1,4 @@
-// AtonicDrag — modo TEST na oficina (UPGRADE): o carro parado, 1 só marcha, para ouvir o motor e experimentar a resposta.
+// AtomicDrag — modo TEST na oficina (UPGRADE): o carro parado, 1 só marcha, para ouvir o motor e experimentar a resposta.
 // Usa os mesmos sistemas da corrida, sem lógica nova:
 //   física   state/race.js stepCar na fase parada ('hold': a rotação sobe ao ritmo do burnout até ao corte de giro e
 //            oscila no limitador; 'burnout': as traseiras patinam). Segurar o corte BURN_AFTER s → burnout.

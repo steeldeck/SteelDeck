@@ -1,4 +1,4 @@
-// AtonicDrag — pista da corrida (Parte 7). Ordem das imagens: partida (imagem 1) → escombros → bancada / torre de
+// AtomicDrag — pista da corrida (Parte 7). Ordem das imagens: partida (imagem 1) → escombros → bancada / torre de
 // iluminação → ponte destruída / vedação / barris → meta FINISH. Para a velocidade no ecrã ser a de um carro real (a 160
 // km/h o fundo passa a ~2 ecrãs por segundo, como no vídeo de referência), a pista é longa: os 402 m são ~41 000 px da
 // imagem 1 e as secções do meio repetem-se em ciclo sem costura (escombros 3×, bancada 7×, ponte 8×; peças feitas em

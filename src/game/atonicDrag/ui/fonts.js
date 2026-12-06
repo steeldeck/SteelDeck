@@ -1,4 +1,4 @@
-// AtonicDrag — letras dos ecrãs (como nas imagens de referência): títulos em Barlow muito carregada, saldo e CART em
+// AtomicDrag — letras dos ecrãs (como nas imagens de referência): títulos em Barlow muito carregada, saldo e CART em
 // letra condensada (Anton), subtítulos em Barlow Semi Condensed e etiquetas em Barlow negrito.
 // Carrega as Google Fonts uma vez; enquanto não chegam, o canvas usa as alternativas.
 export const DISPLAY = '"Anton", Impact, "Arial Narrow", sans-serif';

@@ -1,4 +1,4 @@
-// AtonicDrag — ecrã GARAGE (menu inicial) com as imagens enviadas: a garagem vazia de fundo, o carro do jogador
+// AtomicDrag — ecrã GARAGE (menu inicial) com as imagens enviadas: a garagem vazia de fundo, o carro do jogador
 // em uso (com a customização guardada) no mesmo sítio da imagem de referência, o saldo no canto superior direito e os
 // 3 botões-imagem: Customize e Upgrade à esquerda, Race à direita.
 // Direcional esquerda/direita: Customize -> Upgrade -> Race. + (ou toque) abre o ecrã escolhido.

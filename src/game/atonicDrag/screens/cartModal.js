@@ -1,4 +1,4 @@
-// AtonicDrag — janela CART do Customize (como na imagem de referência): lista das alterações com o preço de cada uma
+// AtomicDrag — janela CART do Customize (como na imagem de referência): lista das alterações com o preço de cada uma
 // e um X para a retirar, TOTAL, BACK e APPLY · $ total. Nada fica guardado antes do APPLY.
 // APPLY: se o saldo não chega mostra INSUFFICIENT FUNDS e não compra; senão desconta, guarda o carro e os mostradores comprados.
 // Controlos: direcional entre os X, BACK e APPLY; + carrega; − fecha (= BACK).

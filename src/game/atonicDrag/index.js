@@ -1,4 +1,4 @@
-// AtonicDrag — jogo de drag race (arranque em reta). Monta o jogo num elemento: ecrã 16:9 em cima e consola por baixo.
+// AtomicDrag — jogo de drag race (arranque em reta). Monta o jogo num elemento: ecrã 16:9 em cima e consola por baixo.
 //   mountAtonicDrag(el, { onExit }) -> devolve a função que desmonta tudo
 // Parte 1: estrutura, estado global guardado, Garagem (menu inicial), ecrãs provisórios e todos os controlos ligados.
 // Partes 2-3: imagens enviadas (garagem, carro, botões), Customize completo com carrinho, mostradores e minimapa.
@@ -32,7 +32,7 @@ import { createConfirm, drawPause, drawToast } from './screens/overlays';
 export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = false } = {}) {
   const root = document.createElement('div');
   root.className = 'ad';
-  root.innerHTML = '<div class="ad-viewport"><canvas class="ad-canvas" aria-label="AtonicDrag"></canvas></div>';
+  root.innerHTML = '<div class="ad-viewport"><canvas class="ad-canvas" aria-label="AtomicDrag"></canvas></div>';
   // o ecrã inteiro é pedido para esta caixa (e não para .ad): o browser bloqueia transform no elemento em ecrã inteiro,
   // e o .ad tem de poder rodar 90° (ad-rot)
   const shell = document.createElement('div'); shell.className = 'ad-shell'; shell.appendChild(root);

@@ -1,4 +1,4 @@
-// AtonicDrag — catálogo de carros (Parte 4), do mais lento ao mais rápido (ordem das imagens enviadas, do mais rápido para
+// AtomicDrag — catálogo de carros (Parte 4), do mais lento ao mais rápido (ordem das imagens enviadas, do mais rápido para
 // o mais lento: NIGHT BLOWER, STORM R, ROTOR 7, VOLT S, ROSSO 8, VERDE V10, STALLION GT, STREET Z).
 // O carro base (branco) é grátis e já é do jogador; cada carro seguinte custa + $ 1,000 que o anterior.
 // Balanceamento: SPEED, HANDLING e BRAKES de fábrica (0 a 100), sempre a subir ao longo da lista; o último (NIGHT BLOWER,

@@ -1,4 +1,4 @@
-// AtonicDrag — CORRIDA (Parte 7). Pista contínua das imagens 1 → 4 (partida, escombros, bancada, ponte, meta FINISH),
+// AtomicDrag — CORRIDA (Parte 7). Pista contínua das imagens 1 → 4 (partida, escombros, bancada, ponte, meta FINISH),
 // os dois carros alinhados na partida como na imagem 1 (jogador na faixa de baixo, adversário na de cima), luzes no topo,
 // cronómetro 00.000 em cima à direita, minimapa em baixo à esquerda e mostradores em baixo à direita.
 //   Pré-corrida (regras e parâmetros em state/preRace.js): os carros começam na zona de burnout, atrás da linha.

@@ -1,4 +1,4 @@
-// AtonicDrag — música de fundo 16-bit (composição original, sintetizada): synth-rock de corrida de alta energia em lá
+// AtomicDrag — música de fundo 16-bit (composição original, sintetizada): synth-rock de corrida de alta energia em lá
 // menor, 138 BPM, ciclo de 8 compassos em loop contínuo. Vozes: baixo pulsante em colcheias com saltos de oitava (onda
 // quadrada filtrada), melodia principal (quadrada com vibrato), arpejo de semicolcheias (dente de serra, discreto) e bateria
 // eletrónica (bombo, tarola, pratos de choque). Agendada com antecedência no relógio do Web Audio (sem falhas de tempo).

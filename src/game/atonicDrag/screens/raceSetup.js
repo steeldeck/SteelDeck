@@ -1,4 +1,4 @@
-// AtonicDrag — MENU RACE (Partes 8-9, imagem 2 de referência). Abre ao carregar em Race na Garagem.
+// AtomicDrag — MENU RACE (Partes 8-9, imagem 2 de referência). Abre ao carregar em Race na Garagem.
 //   Cabeçalho: RACE, saldo e o resumo do carro em uso (NOME · POWER · STREET · N GEARS · 1/4 MILE)
 //   ADVERSÁRIO   IA FÁCIL · IA MÉDIA · IA PRO (por baixo: limites da aposta, upgrades e carros possíveis dessa IA)
 //   TRANSMISSÃO  MANUAL · AUTO

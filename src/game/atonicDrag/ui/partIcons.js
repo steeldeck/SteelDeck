@@ -1,4 +1,4 @@
-// AtonicDrag — ícones das peças do ecrã UPGRADES (Parte 5), em traço branco como nas imagens:
+// AtomicDrag — ícones das peças do ecrã UPGRADES (Parte 5), em traço branco como nas imagens:
 // pistão (ENGINE / ECU), caracol (TURBO), alavanca em H (TRANSMISSION), pneu (TIRES), haltere (WEIGHT), garrafa (NITRO).
 // drawPartIcon(ctx, key, cx, cy, size, color): size = altura do ícone em px.
 export function drawPartIcon(ctx, key, cx, cy, size, color = '#fff') {

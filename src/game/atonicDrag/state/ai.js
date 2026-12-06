@@ -1,4 +1,4 @@
-// AtonicDrag — INTELIGÊNCIA ARTIFICIAL do adversário (Parte 9): os três perfis num só sítio, para afinar aqui.
+// AtomicDrag — INTELIGÊNCIA ARTIFICIAL do adversário (Parte 9): os três perfis num só sítio, para afinar aqui.
 //   IA FÁCIL  carros da imagem 1: o padrão (branco) ou o preto (STALLION GT); customização aleatória; sem upgrades (0).
 //             Nunca muda no tempo certo: ou 'burn' (pneus sobreaquecidos no burnout e passagens tarde, presas no limitador)
 //             ou 'lazy' (pneus frios, acelera a meio e passa cedo demais, com o motor sem força). Aposta $ 10 a $ 500.

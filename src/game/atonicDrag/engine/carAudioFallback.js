@@ -1,4 +1,4 @@
-// AtonicDrag — motor de áudio ALTERNATIVO (sem AudioWorklet): só é usado se o browser não deixar carregar o worklet
+// AtomicDrag — motor de áudio ALTERNATIVO (sem AudioWorklet): só é usado se o browser não deixar carregar o worklet
 // do motor físico (engine/carAudioEngine.js). Usa as mesmas receitas (engine/carAudioProfiles.js), adaptadas aqui.
 //
 // Fonte: o ciclo do motor (2 voltas num 4 tempos, 1 volta do excêntrico no rotativo) é desenhado uma vez como forma de

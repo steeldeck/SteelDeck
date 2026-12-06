@@ -1,4 +1,4 @@
-// AtonicDrag — medidas dos mostradores (gerado a partir das imagens enviadas; px de cada imagem recortada).
+// AtomicDrag — medidas dos mostradores (gerado a partir das imagens enviadas; px de cada imagem recortada).
 // big = conta-rotações (centro, raio, ângulo do 0 e do máximo), turbo, ponteiros (pivô no recorte + ângulo em que estavam
 // na imagem), barra N2O (ângulos e cor de origem), caixas da mudança e da velocidade (cor e unidade da imagem).
 // faceMode 'tint': a cor do mostrador pinta o desenho (cabeça e patas do CAT, riscas do DRAGON e do WOLF) em vez do fundo.

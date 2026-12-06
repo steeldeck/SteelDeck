@@ -1,4 +1,4 @@
-// AtonicDrag — ecrã do jogo: canvas com resolução lógica fixa 960 × 540 (16:9), nítido em qualquer densidade de píxeis.
+// AtomicDrag — ecrã do jogo: canvas com resolução lógica fixa 960 × 540 (16:9), nítido em qualquer densidade de píxeis.
 // Também o ciclo de animação (requestAnimationFrame) e a conversão de toques para coordenadas do jogo.
 export const W = 960;
 export const H = 540;

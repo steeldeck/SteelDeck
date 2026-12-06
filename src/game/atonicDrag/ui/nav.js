@@ -1,4 +1,4 @@
-// AtonicDrag — navegação com o direcional entre botões espalhados no ecrã: vai para o botão mais próximo na direção
+// AtomicDrag — navegação com o direcional entre botões espalhados no ecrã: vai para o botão mais próximo na direção
 // carregada (dando prioridade aos que estão na mesma linha/coluna).
 export function nearest(items, i, dir) {
   const a = items[i]; if (!a) return 0;

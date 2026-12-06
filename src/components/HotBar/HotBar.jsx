@@ -17,7 +17,7 @@ export { TABS, useVisibleTabs };
 
 const noContext = () => null;
 
-// dentro de um jogo com lugar próprio para o ≡ (ex.: AtonicDrag, por cima do −), o botão passa para lá e segue-o
+// dentro de um jogo com lugar próprio para o ≡ (ex.: AtomicDrag, por cima do −), o botão passa para lá e segue-o
 // (a página a deslizar, o ajuste dos botões no ecrã); sem lugar visível fica no canto de sempre
 const FAB = 48;
 function useFabSlot() {

@@ -1,4 +1,4 @@
-// AtonicDrag — fotos 3/4 dos carros para o ecrã de compra (UPGRADE → CARS), recortadas e sem marcas.
+// AtomicDrag — fotos 3/4 dos carros para o ecrã de compra (UPGRADE → CARS), recortadas e sem marcas.
 // w, h: tamanho da imagem · base: y da linha do chão · cx0, cx1: x da frente/traseira do carro (sem sombra)
 // Gerado por q/cut.py — não editar à mão.
 import zBuy from '../assets/buy_z.webp';

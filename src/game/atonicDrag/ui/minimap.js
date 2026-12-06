@@ -1,4 +1,4 @@
-// AtonicDrag — minimapa da corrida (imagem enviada): mapa redondo com a faixa da reta ao meio, seta verde = bot,
+// AtomicDrag — minimapa da corrida (imagem enviada): mapa redondo com a faixa da reta ao meio, seta verde = bot,
 // seta laranja = jogador, meta axadrezada à direita. Progresso = clamp(distância / comprimento da pista).
 import { img, fitted, ctxScale } from './assets';
 import mapUrl from '../assets/minimap.webp';

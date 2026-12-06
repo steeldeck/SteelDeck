@@ -1,4 +1,4 @@
-// AtonicDrag — ações do jogo e teclado (para testar no PC).
+// AtomicDrag — ações do jogo e teclado (para testar no PC).
 // As ações são as mesmas para o teclado, para a consola virtual e para os toques no ecrã do jogo:
 //   up / down / left / right  direcional (nos menus: muda o botão selecionado; corrida: manter para cima = acelerador)
 //   plus   botão +  (menus: CONFIRMAR / ENTER; corrida: sobe uma marcha)

@@ -1,4 +1,4 @@
-// AtonicDrag — DEMO para o cartão do jogo na app: parte de uma corrida entre duas IAs sorteadas (screens/race.js em modo
+// AtomicDrag — DEMO para o cartão do jogo na app: parte de uma corrida entre duas IAs sorteadas (screens/race.js em modo
 // demo), a repetir sozinha, sem som e sem mexer no dinheiro nem nos recordes. Nítida em qualquer tamanho (view.js).
 import { createView, startLoop } from './engine/view';
 import { createRace } from './screens/race';

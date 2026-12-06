@@ -1,4 +1,4 @@
-// AtonicDrag — menu do botão SOM: três barras (MÚSICA, SOM DE CARRO e SOM DE SISTEMA) para ouvir só os carros, só a música ou mais um
+// AtomicDrag — menu do botão SOM: três barras (MÚSICA, SOM DE CARRO e SOM DE SISTEMA) para ouvir só os carros, só a música ou mais um
 // do que o outro. Ícone de altifalante riscado = barra a zero; altifalante com ondas = barra no máximo.
 // As barras mudam o som logo; SALVAR DEFINIÇÕES guarda no aparelho e fecha. SOM DE SISTEMA = menus, spray, chave, contagem.
 //   createSoundPanel({ get, set, save, blip }) -> { el, open(), close(), toggle(), isOpen, destroy() }

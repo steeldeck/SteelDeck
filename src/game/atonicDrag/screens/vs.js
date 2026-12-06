@@ -1,4 +1,4 @@
-// AtonicDrag — ecrã VS / APOSTA (Partes 8-9, imagem 3 de referência). Abre em OPÇÕES DE JOGO (Menu Race) com o rival já
+// AtomicDrag — ecrã VS / APOSTA (Partes 8-9, imagem 3 de referência). Abre em OPÇÕES DE JOGO (Menu Race) com o rival já
 // sorteado (game.match): garagem às escuras, painel ao centro com "LOADING TRACK...", "NOME · POWER · STREET  VS  NOME ·
 // POWER · STREET" (o jogador com o nome do carro, o rival com um nome sorteado), a tabela PART / YOU / EDGE / RIVAL e a
 // APOSTA. Carro do jogador no canto de baixo à esquerda e o do rival à direita, virados um para o outro, sem tapar o texto.

@@ -1,4 +1,4 @@
-// AtonicDrag — AudioWorkletProcessor do motor (síntese física por ordem de ignição). Carregado por Blob URL
+// AtomicDrag — AudioWorkletProcessor do motor (síntese física por ordem de ignição). Carregado por Blob URL
 // (engine/carAudioEngine.js), por isso é um texto: funciona sem configurar o bundler e sem pedidos de rede.
 //
 // Por amostra:

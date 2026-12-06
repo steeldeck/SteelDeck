@@ -1,4 +1,4 @@
-// AtonicDrag — painel de afinação do som do motor (só com devTune, no artefacto de testes). Um motor à parte, comandado à
+// AtomicDrag — painel de afinação do som do motor (só com devTune, no artefacto de testes). Um motor à parte, comandado à
 // mão: carro, rotação, acelerador, MUDANÇA, BURNOUT e peça TURBO. Também na consola: window.adAudio
 //   adAudio.car('blower') · adAudio.rpm(6000) · adAudio.throttle(1) · adAudio.shift() · adAudio.burnout(true) · adAudio.stop()
 import { carsBus, unlockAudio } from './audio';

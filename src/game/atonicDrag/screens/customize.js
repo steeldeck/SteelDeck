@@ -1,4 +1,4 @@
-// AtonicDrag — ecrã CUSTOMIZE (Parte 3), montado como nas imagens de referência:
+// AtomicDrag — ecrã CUSTOMIZE (Parte 3), montado como nas imagens de referência:
 // garagem escura de fundo, o carro à esquerda, título e subtítulo em cima à esquerda, BALANCE em cima à direita,
 // painel à direita com as opções da categoria, carrinho (VIEW CART / n ITEMS) e CANCEL, e as categorias em baixo:
 // COLOR, DECAL, RIMS, NEON e GAUGES (o botão GAUGES ocupa o lugar do antigo SUSP, a pedido do utilizador).

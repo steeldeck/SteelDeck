@@ -1,4 +1,4 @@
-// AtonicDrag — estado global do jogo (GameState), guardado neste aparelho em localStorage ('atonicdrag_save_v1').
+// AtomicDrag — estado global do jogo (GameState), guardado neste aparelho em localStorage ('atonicdrag_save_v1').
 // Parte 1: campos iniciais. Partes 2-3: customização completa (cores, vinil, jantes, néon, suspensão, mostradores) e
 // os estilos de mostrador já comprados (ownedGauges). Parte 4: carros comprados (ownedCars), carro em uso (equippedCar)
 // e a afinação guardada de cada carro que não está em uso (cars: { id: { customization, upgrades } }).
