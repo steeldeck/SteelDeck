@@ -10,6 +10,7 @@ import stallionPaint from '../assets/buy_stallion_paint.webp';
 import blowerPaint from '../assets/buy_blower_paint.webp';
 import verdePaint from '../assets/buy_verde_paint.webp';
 import rossoPaint from '../assets/buy_rosso_paint.webp';
+import escadaPaint from '../assets/buy_escada_paint.webp';
 import blowerDif from '../assets/buy_blower_dif.webp';
 
 export const CAR34 = {
@@ -29,4 +30,6 @@ export const CAR34 = {
     side: 262, H: [-2.1372498, 0.0, 1893.6102222, -0.0589389, 0.9243633, 161.0332541, -0.000464, 0.0, 1.0] },
   rosso: { paint: rossoPaint, mode: 'chroma', alb: [0.31118, 0.01518, 0.01699], wheels: [[477.6, 227.6, 36.2, 71.0, 0.023], [795.9, 166.7, 26.8, 58.3, -0.035]],
     side: 262, H: [-2.1799352, -0.0, 1921.7781315, -0.0014128, 0.9770335, 118.8900838, -0.0004431, -0.0, 1.0] },
+  escada: { paint: escadaPaint, mode: 'white', alb: [0.32038, 0.32973, 0.33446], wheels: [[418.4, 387.3, 38.0, 56.2, 0.207], [789.4, 320.0, 22.9, 42.9, 0.085]],
+    side: 291, H: [-1.9079653, -0.0, 1679.9789816, -0.01216, 1.1186081, -87.156774, -0.0005035, 0.0, 1.0] },
 };

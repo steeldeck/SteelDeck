@@ -7,6 +7,15 @@
 // TIRES e WEIGHT em BRAKES (regra da Parte 5).
 
 export const CAR_STEP = 1000;
+// 9.º carro, SECRETO: ESCADA 1.0 (hatchback utilitário de 1990 com escada no tejadilho). Fica escondido até se fazer a
+// sequência ← → → ← no separador CARS do UPGRADE (screens/upgrade.js); passa a ser do jogador (grátis, não se vende) e
+// aparece logo a seguir ao último carro da lista. barBase: as 3 barras de origem a 90% (os upgrades enchem os 10% que faltam).
+// hyper: física própria (state/race.js): de origem 400 m em ~7 s a chegar a 300 km/h; com ENGINE, TURBO, TRANSMISSION,
+// TIRES e WEIGHT no máximo, ~5 s a chegar a 500 km/h (o N2O ainda tira um pouco mais).
+// sellFor: vende-se sempre por $ 10 (com ou sem peças); depois de vendido volta a ficar escondido (é preciso a sequência outra vez).
+// Imagens: assets/car_escada*.webp (de lado) e buy_escada*.webp (3/4), feitas a partir das fotos enviadas, sem marcas.
+export const SECRET_CAR = 'escada';
+export const SECRET_CODE = ['left', 'right', 'right', 'left'];
 
 export const CARS = [
   { id: 'z', name: 'STREET Z', stock: '#ffffff', stats: { speed: 40, handling: 36, brakes: 34 } }, // carro base branco (o mais lento)
@@ -18,10 +27,16 @@ export const CARS = [
   { id: 'storm', name: 'STORM R', stock: '#c9c9cf', stats: { speed: 76, handling: 72, brakes: 70 } }, // coupé prata com faixas azuis
   { id: 'blower', name: 'NIGHT BLOWER', stock: '#141414', stats: { speed: 82, handling: 78, brakes: 76 } }, // topo: muscle preto com blower
 ].map((c, i) => ({ ...c, price: i * CAR_STEP }));
+CARS.push({ id: SECRET_CAR, name: 'ESCADA 1.0', stock: '#b9bcc0', stats: { speed: 100, handling: 100, brakes: 100 }, barBase: 0.9,
+  hyper: { kmh: [300, 500], quarter: [7, 5] }, price: 0, sellFor: 10, secret: true });
 
 export const BASE_CAR = 'z';
 export const carById = (id) => CARS.find((c) => c.id === id) || CARS[0];
 export const isCarId = (id) => CARS.some((c) => c.id === id);
+/** carros que aparecem nas listas: os normais e os secretos já desbloqueados */
+export const visibleCars = (s) => CARS.filter((c) => !c.secret || (s && Array.isArray(s.unlockedCars) && s.unlockedCars.includes(c.id)));
+/** id das imagens do carro (os carros ainda sem imagens próprias usam as de outro) */
+export const artOf = (id) => (CARS.find((c) => c.id === id) || {}).art || id;
 
 // ganho por nível de upgrade (Parte 5): 5% do atributo
 export const UPGRADE_GAIN = 0.05;
@@ -34,10 +49,12 @@ export const STATS = [
 
 /** atributos do carro com os upgrades (níveis 0-5) aplicados */
 export function carStats(id, upgrades = {}) {
-  const base = carById(id).stats; const out = {};
+  const car = carById(id); const base = car.stats; const out = {};
   for (const { key } of STATS) {
     const lv = STAT_UPGRADES[key].reduce((s, k) => s + (upgrades[k] || 0), 0);
-    out[key] = base[key] * (1 + UPGRADE_GAIN * lv);
+    const cap = 100 * (1 + UPGRADE_GAIN * 5 * STAT_UPGRADES[key].length); // valor da barra cheia
+    // barBase: a barra de origem fica nessa fração e os upgrades enchem o resto
+    out[key] = car.barBase ? cap * (car.barBase + (1 - car.barBase) * lv / (5 * STAT_UPGRADES[key].length)) : base[key] * (1 + UPGRADE_GAIN * lv);
   }
   return out;
 }

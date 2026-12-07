@@ -3,13 +3,13 @@
 //   física   state/race.js stepCar na fase parada ('hold': a rotação sobe ao ritmo do burnout até ao corte de giro e
 //            oscila no limitador; 'burnout': as traseiras patinam). Segurar o corte BURN_AFTER s → burnout.
 //   som      engine/carSound.js (motor do carro, turbo e nitro se a peça estiver equipada) — parado ao sair.
-//   nitro    state/nitro.js (carga do nível e impulsos de 3 s); aqui a carga volta a encher para se poder repetir.
+//   nitro    state/nitro.js (depósito do nível, segurar N2O); aqui o depósito volta a encher ao largar o N2O.
 //            Só som (sem chama no ecrã).
 //   desenho  carro da corrida (drawRaceCar), mostrador do carro (drawGaugeAt), fumo e oscilação do burnout.
 // Não mexe no saldo, nos tempos nem no estado guardado. Controlos: GAS (segurar, ou W / ▲ / direcional para cima),
-// N2O (botão, N, Espaço ou Shift esquerdo), STOP (botão, −, Esc ou Backspace).
+// N2O (segurar: botão, Espaço ou Shift esquerdo), STOP (botão, −, Esc ou Backspace).
 import { createCar, carSpec, stepCar, revRateOf, IDLE, REDLINE } from '../state/race';
-import { createNitro } from '../state/nitro';
+import { createNitro, NITRO } from '../state/nitro';
 import { PRE_RACE } from '../state/preRace';
 import { carById } from '../state/cars';
 import { startCarSound, updateCarSound, stopCarSound } from '../engine/carSound';
@@ -61,11 +61,9 @@ export function createTestDrive(game) {
     bar: { x: TUNE.x + 38, y: TUNE.y, w: TUNE.w - 76, h: TUNE.h } });
   const burnRim = () => (tuneOn() ? rimTune : BURN_RIM);
   function nitroPress() {
-    if (!T.nitro.enabled) { game.blip('deny'); game.say('NO NITRO · UPGRADE N2O'); return; }
-    if (T.nitro.active) return;
-    if (!T.nitro.activate()) { T.nitro.reset(); T.nitro.activate(); } // no teste a carga volta a encher
-    game.blip('ok');
+    if (!T.nitro.enabled) { game.blip('deny'); game.say('NO NITRO · UPGRADE N2O'); }
   }
+  const n2oOn = () => T.n2oPad || game.n2oHeld();
   const gasOn = () => T.padHeld || game.gasKeys();
 
   function update(dt) {
@@ -74,14 +72,15 @@ export function createTestDrive(game) {
     if (g && c.limiter) T.limT += dt; else if (!g) T.limT = 0;
     if (!T.burning && T.limT >= BURN_AFTER) T.burning = true;
     if (!g) T.burning = false;
-    const n2o = T.nitro.active;
+    const want = n2oOn() && !!g; // N2O: segurar, com o acelerador
+    if (!want && T.nitro.tank < 100) T.nitro.reset(); // no teste o depósito volta a encher ao largar
     const n = Math.max(1, Math.ceil(dt / STEP)); const h = dt / n;
     for (let i = 0; i < n; i++) {
-      const k = T.burning ? 1 : T.rise * (n2o ? 1.25 : 1); // o N2O dá mais força: a rotação sobe mais depressa
+      T.nitro.update(h, want);
+      const k = T.burning ? 1 : T.rise * (1 + NITRO.SPEED_BOOST * T.nitro.power); // o N2O dá mais força: a rotação sobe mais depressa
       const spin0 = c.rearSpin;
       stepCar(c, h * k, { phase: T.burning ? 'burnout' : 'hold', gas: g });
       if (!T.burning) c.rearSpin = spin0 * Math.exp(-h * 3); // depois do burnout as traseiras abrandam aos poucos (como na corrida)
-      T.nitro.update(h);
     }
     updateCarSound({ rpm: c.rpm, idle: IDLE, redline: REDLINE, gas: g, limiter: !!c.limiter, shifting: false, burnout: T.burning,
       boost: c.boost, nitro: T.nitro.active, speedFrac: 0.25 + 0.5 * c.xe }, dt);
@@ -176,12 +175,12 @@ export function createTestDrive(game) {
     // mostrador do carro (rotação, turbo, N2O)
     drawGaugeAt(ctx, T.cu.gaugeStyle, 845, 438, 92, {
       rpm: c.rpm / 1000, gear: gasOn() || c.rpm > IDLE * 1.2 ? 1 : 'N', speed: 0,
-      turbo: c.boost, turboOff: !c.spec.turbo, nitro: T.nitro.fraction, nitroOff: !T.nitro.enabled,
+      turbo: c.boost, turboOff: !c.spec.turbo, nitro: T.nitro.fraction, nitroOff: !T.nitro.enabled, nitroOn: T.nitro.power,
     }, T.cu);
     if (tuneOn()) drawTune(ctx);
     // botões
     button(ctx, GAS, '#29d369', 'GAS', 'HOLD · W / ▲', gasOn(), '#0d3d1e');
-    button(ctx, N2O, T.nitro.enabled ? '#2f6bff' : '#2a2e3a', 'N2O', T.nitro.enabled ? 'N / SPACE' : 'NOT INSTALLED', T.nitro.active, T.nitro.enabled ? '#fff' : '#8d939c');
+    button(ctx, N2O, T.nitro.enabled ? '#2f6bff' : '#2a2e3a', 'N2O', T.nitro.enabled ? 'HOLD · SPACE' : 'NOT INSTALLED', T.nitro.active, T.nitro.enabled ? '#fff' : '#8d939c');
     button(ctx, STOP, '#93212a', 'STOP', '', false);
     ctx.textAlign = 'center'; ctx.font = capFont(ctx, 700, COND, 7.4); spacing(ctx, 0.6); ctx.fillStyle = '#a9b0ba';
     ctx.fillText('HOLD GAS TO REDLINE · STAY ON THE LIMITER FOR BURNOUT · ESC / − = EXIT', 390, 418); spacing(ctx, 0);
@@ -219,9 +218,9 @@ export function createTestDrive(game) {
         if (inRect(p, b.bar)) { tuneSet(TUNE.min + ((p.x - b.bar.x) / b.bar.w) * (TUNE.max - TUNE.min)); game.blip('move'); return; }
       }
       if (inRect(p, GAS)) T.padHeld = true;
-      else if (inRect(p, N2O)) nitroPress();
+      else if (inRect(p, N2O)) { T.n2oPad = true; nitroPress(); }
     },
-    pointerUp() { if (T) T.padHeld = false; },
+    pointerUp() { if (T) { T.padHeld = false; T.n2oPad = false; } },
     click(p) { if (inRect(p, STOP)) close(); },
     /** só para testes */
     get state() { return T; },

@@ -6,7 +6,7 @@
 // Shift time -6% · Bite -3%, TURBO Top-end power +3%, ENGINE / ECU Torque +4%).
 import { UPGRADE_GAIN } from './cars';
 import { canSpend } from './gameState';
-import { nitroPercent } from './nitro';
+import { nitroDuration } from './nitro';
 
 export const MAX_LEVEL = 5;
 export const PARTS = [
@@ -23,7 +23,7 @@ export const levelOf = (upgrades, key) => Math.max(0, Math.min(MAX_LEVEL, (upgra
 export const totalLevels = (upgrades) => PARTS.reduce((s, p) => s + levelOf(upgrades, p.key), 0);
 /** texto do efeito num nível (CURRENT = nível atual, NEXT = nível seguinte) */
 export function effectText(part, lv) {
-  if (part.nitro) return `N2O charge ${nitroPercent(lv)}%`;
+  if (part.nitro) return lv > 0 ? `N2O tank ${nitroDuration(lv)} s · +25%` : 'No N2O';
   return part.fx.map(([name, sign, per]) => `${name} ${sign}${per * lv}%`).join(' · ');
 }
 /** POWER do subtítulo: potência base (300, classe STREET) com +5% por nível de ENGINE / ECU e TURBO, como a SPEED */

@@ -8,7 +8,7 @@
 // aposta (betType: 'MONEY' = DINHEIRO ou 'CAR' = CARRO) e o último valor apostado (betAmount, regras em bets.js).
 // customization e upgrades são sempre os do carro em uso. O ecrã de arranque é sempre a Garagem (menu inicial).
 import { STOCK, GAUGE_STYLES, gaugeId, cleanCustomization } from './catalog';
-import { BASE_CAR, isCarId } from './cars';
+import { BASE_CAR, isCarId, carById } from './cars';
 
 export const SAVE_KEY = 'atonicdrag_save_v1';
 /** saldo mínimo para poder correr (aposta mínima de todas as IAs): compras, peças e pinturas nunca deixam o saldo abaixo
@@ -37,6 +37,7 @@ export function defaultState() {
     customization: { ...STOCK }, // carro branco de origem (cor, jantes, vinil, néon, suspensão, mostradores): ver catalog.js
     ownedGauges: ['STOCK'], // estilos de mostrador comprados (o padrão é grátis)
     ownedCars: [BASE_CAR], // carros comprados (o branco de origem é do jogador desde o início)
+    unlockedCars: [], // carros secretos desbloqueados (ex.: 'escada', sequência ← → → ← no separador CARS)
     equippedCar: BASE_CAR, // carro em uso
     cars: {}, // afinação guardada dos outros carros comprados
     records: {}, // Top 3 dos tempos (s) por categoria 'carro|AUTO' ou 'carro|MANUAL', do mais rápido para o mais lento
@@ -66,7 +67,8 @@ function sanitize(raw) {
   if (!raw || typeof raw !== 'object') return d;
   const up = raw.upgrades || {};
   const owned = Array.isArray(raw.ownedGauges) ? raw.ownedGauges.map(gaugeId).filter((id) => GAUGE_STYLES.some((g) => g.id === id)) : [];
-  const ownedCars = [...new Set([BASE_CAR, ...(Array.isArray(raw.ownedCars) ? raw.ownedCars.filter(isCarId) : [])])];
+  const unlockedCars = Array.isArray(raw.unlockedCars) ? [...new Set(raw.unlockedCars.filter((id) => isCarId(id) && carById(id).secret))] : [];
+  const ownedCars = [...new Set([BASE_CAR, ...(Array.isArray(raw.ownedCars) ? raw.ownedCars.filter((id) => isCarId(id) && (!carById(id).secret || unlockedCars.includes(id))) : [])])];
   const equippedCar = ownedCars.includes(raw.equippedCar) ? raw.equippedCar : BASE_CAR;
   const cars = {};
   for (const id of ownedCars) {
@@ -87,7 +89,7 @@ function sanitize(raw) {
     upgrades: cleanUpgrades(up),
     customization: cleanCustomization(raw.customization),
     ownedGauges: [...new Set(['STOCK', ...owned])],
-    ownedCars, equippedCar, cars,
+    ownedCars, equippedCar, cars, unlockedCars,
     records: cleanRecords(raw.records),
     currentScreen: SCREENS.includes(raw.currentScreen) ? raw.currentScreen : d.currentScreen,
     fundsReset1: true,
@@ -113,10 +115,13 @@ export function sellValue(price, upgrades = {}, parts = []) {
 export function sellPatch(s, id, price, parts) {
   if (!s.ownedCars.includes(id)) return { ok: false, reason: 'notOwned' };
   if (id === s.equippedCar) return { ok: false, reason: 'equipped' };
-  if (!price) return { ok: false, reason: 'base' };
-  const value = sellValue(price, s.cars[id]?.upgrades, parts);
+  const fixed = carById(id).sellFor; // preço de venda fixo (carro secreto)
+  if (!price && !fixed) return { ok: false, reason: 'base' };
+  const value = fixed || sellValue(price, s.cars[id]?.upgrades, parts);
   const cars = { ...s.cars }; delete cars[id]; // a pintura e as peças vão com o carro
-  return { ok: true, value, patch: { money: s.money + value, ownedCars: s.ownedCars.filter((c) => c !== id), cars } };
+  const patch = { money: s.money + value, ownedCars: s.ownedCars.filter((c) => c !== id), cars };
+  if (fixed) patch.unlockedCars = s.unlockedCars.filter((c) => c !== id); // o secreto volta a ficar escondido
+  return { ok: true, value, patch };
 }
 
 export function loadState() {

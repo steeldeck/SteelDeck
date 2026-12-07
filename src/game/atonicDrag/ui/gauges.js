@@ -76,7 +76,8 @@ function needleIn(id, which, src, hex) {
 /**
  * Desenha um mostrador. (x, y) = canto superior esquerdo; w = largura no ecrã.
  * data = { rpm (milhares, 0..max), turbo (-30..30), gear ('N', 'R', 1..), speed (km/h), nitro (0..1),
- *          turboOff (sem TURBO: mostrador do turbo apagado e ponteiro em repouso), nitroOff (sem NITRO: barra vazia e sem cor) }
+ *          turboOff (sem TURBO: mostrador do turbo apagado e ponteiro em repouso), nitroOff (sem NITRO: barra vazia e sem cor),
+ *          nitroOn (0..1: N2O ativo — a barra acesa brilha) }
  * look = { needleColor, faceColor, nitroColor } ('none' = cores do próprio estilo)
  */
 export function drawGauge(ctx, id, x, y, w, data = {}, look = {}) {
@@ -97,7 +98,13 @@ export function drawGauge(ctx, id, x, y, w, data = {}, look = {}) {
     ctx.save(); ctx.globalAlpha = data.nitroOff ? 0.22 : 0.32; ctx.drawImage(fb, 0, 0, m.w, m.h); ctx.restore();
     if (f > 0) {
       ctx.save(); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, m.w * 2, rad(m.band.a0 - 1), rad(m.band.a0 + f * (m.band.a1 - m.band.a0))); ctx.closePath(); ctx.clip();
-      ctx.drawImage(fb, 0, 0, m.w, m.h); ctx.restore();
+      ctx.drawImage(fb, 0, 0, m.w, m.h);
+      if (data.nitroOn > 0.02) { // N2O ativo: brilho a pulsar na parte acesa
+        const pulse = 0.75 + 0.25 * Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) * 0.03);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, data.nitroOn) * 0.7 * pulse;
+        ctx.shadowColor = bc; ctx.shadowBlur = m.w * 0.04; ctx.drawImage(fb, 0, 0, m.w, m.h);
+      }
+      ctx.restore();
     }
   }
   // ponteiro do turbo

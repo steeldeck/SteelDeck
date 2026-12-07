@@ -1897,7 +1897,7 @@ export default {
   "Direcional direita": "D-pad right",
   "Botão + (confirmar / subir mudança)": "+ button (confirm / shift up)",
   "Botão − (voltar / descer mudança)": "− button (back / shift down)",
-  "Botão N2O (nitro)": "N2O button (nitro)",
+  "Botão N2O (nitro, segurar)": "N2O button (nitro, hold)",
   "ECRÃ (ecrã inteiro)": "SCREEN (full screen)",
   "Treinar tropa 1": "Train unit 1",
   "Treinar tropa 2": "Train unit 2",

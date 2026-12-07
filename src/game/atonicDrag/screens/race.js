@@ -183,19 +183,23 @@ export function createRace(game, { demo = false } = {}) {
       const plPhase = go || R.foul ? 'go' : physPhase(pl);
       if (R.demo && go) { // DEMO: a 2.ª IA conduz depois do seu tempo de reação
         if (R.t >= R.driver2.reaction) { const o = R.driver2.control(pl, h); stepCar(pl, h, { phase: 'go', gas: o.gas, nitro: o.nitro, t: R.t }); } else stepCar(pl, h, { phase: 'hold', gas: 0, t: R.t });
-      } else stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: go && R.nitro.active, t: R.t, ...ramp(pl) });
+      } else {
+        // N2O: só com a tecla premida, depósito > 0, a acelerar, engatado e já a andar (depois da penalização do arranque)
+        const want = plPhase === 'go' && !R.demo && gasIn && game.n2oHeld() && pl.finish === null && pl.gear >= 1 && pl.goT > (pl.penalty || 0);
+        R.nitro.update(h, want);
+        stepCar(pl, h, { phase: plPhase, gas: gasIn, nitro: R.nitro.power, t: R.t, ...ramp(pl) });
+      }
       let btPhase = 'burnout'; let btGas = R.clock >= P.botStartSec && R.botGas ? 1 : 0; let btN2o = false;
       if (go) { // depois do verde: parado até ao tempo de reação, depois conduz
         if (R.t >= R.driver.reaction) { const o = R.driver.control(bt, h); btPhase = 'go'; btGas = o.gas; btN2o = o.nitro; } else { btPhase = 'hold'; btGas = 0; }
       }
       stepCar(bt, h, { phase: btPhase, gas: btGas, nitro: btN2o, t: R.t, ...ramp(bt) });
-      if (go && pl.finish === null) R.nitro.update(h);
     }
     // som do motor: rotação a subir devagar no burnout até ao corte (Zona B) e na corrida pitch pela rotação (Zona A)
     // (gatilho do nitro: R.nitro.active — o mesmo estado que dá o impulso N2O na física, logo a seguir ao verde)
     if (!R.demo) updateCarSound({ rpm: pl.rpm, idle: IDLE, redline: REDLINE, gas: gasIn ? 1 : 0, limiter: !!pl.limiter, shifting: pl.shift > 0,
       burnout: R.phase !== 'go' && !R.foul && pl.pre !== 'go' && gasIn, // burnout na linha: o motor dispara para o corte
-      boost: pl.boost, nitro: R.phase === 'go' && R.nitro.active && pl.finish === null,
+      boost: pl.boost, nitro: R.nitro.active,
       speedFrac: pl.v / pl.spec.vtop[pl.spec.gears - 1] }, dt);
     // efeitos do burnout: tremor da câmara (jogador) e oscilação da traseira (cada carro)
     const burnI = (c) => (c.pre !== 'go' && c.spin ? c.xe : 0);
@@ -357,7 +361,7 @@ export function createRace(game, { demo = false } = {}) {
       if ((R.phase === 'go' || R.foul) && R.mode === 'MANUAL' && (act === 'plus' || act === 'minus')) {
         game.blip(shiftGear(R.player, act === 'plus' ? 1 : -1) ? 'move' : 'deny'); return true;
       }
-      if (act === 'n2o' && R.phase === 'go') { game.blip(R.nitro.activate() ? 'ok' : 'deny'); return true; }
+      if (act === 'n2o' && !R.nitro.enabled) { game.blip('deny'); game.say('NO NITRO · UPGRADE N2O'); return true; } // N2O: segurar (lido em cada passo)
       return true;
     },
     pointerDown() {},
@@ -396,7 +400,7 @@ export function createRace(game, { demo = false } = {}) {
       drawMinimap(ctx, 101, 438, 148, pl.dist / RACE_M, bt.dist / RACE_M);
       drawGaugeAt(ctx, R.cu.gaugeStyle, 845, 438, 92, {
         rpm: pl.rpm / 1000, gear: R.phase === 'go' || R.foul ? pl.gear : 'N', speed: pl.v * 3.6,
-        turbo: pl.boost, turboOff: !pl.spec.turbo, nitro: R.nitro.fraction, nitroOff: !R.nitro.enabled,
+        turbo: pl.boost, turboOff: !pl.spec.turbo, nitro: R.nitro.fraction, nitroOff: !R.nitro.enabled, nitroOn: R.nitro.power,
       }, R.cu);
       // temperatura dos pneus: só antes do verde (desaparece depois)
       const fade = (x) => Math.max(0, 1 - x / P.tempBarFadeSec);

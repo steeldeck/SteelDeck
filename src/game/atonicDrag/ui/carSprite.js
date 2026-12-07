@@ -2,6 +2,7 @@
 // cor da carroçaria (mantém a luz e os reflexos da foto), vinil, jantes (de origem ou RIM 1-7), cor das jantes e néon.
 // A imagem composta fica em cache por carro + customização (só se recalcula quando algo muda).
 import { img, canvas, rgbOf, recolor, fitted, ctxScale } from './assets';
+import { artOf } from '../state/cars';
 import { CAR_MODELS } from './carModels';
 import rim1 from '../assets/rim1.webp';
 import rim2 from '../assets/rim2.webp';
@@ -83,7 +84,7 @@ export const DECAL_BOX = {
 
 // escala de referência: o carro base (1400 px de largura) — w em drawCarSprite é a largura dele no ecrã
 export const CAR_W = 1400; export const CAR_H = 553; export const GROUND = 549;
-const modelOf = (id) => CAR_MODELS[id] || CAR_MODELS.z;
+const modelOf = (id) => CAR_MODELS[id] || CAR_MODELS[artOf(id)] || CAR_MODELS.z;
 /** centro do cubo (eixo) da roda i: as jantes rodam à volta dele */
 const hubOf = (m, i) => (m.hubs ? m.hubs[i] : m.wheels[i]);
 const ready = (m) => img(m.full).ok && img(m.paint).ok && img(m.rim).ok && img(m.gap).ok && (!m.dif || img(m.dif).ok);

@@ -16,7 +16,7 @@ export const GAME_KEYS = [
     ...DIRS('Direcional cima / acelerador', 'Direcional baixo', 'Direcional esquerda', 'Direcional direita'),
     ['plus', 'Botão + (confirmar / subir mudança)', ['Enter', 'ShiftRight']],
     ['minus', 'Botão − (voltar / descer mudança)', ['Backspace', 'Escape']],
-    ['n2o', 'Botão N2O (nitro)', ['Space', 'ShiftLeft']],
+    ['n2o', 'Botão N2O (nitro, segurar)', ['Space', 'ShiftLeft']],
     ['exit', 'SAIR', []], ['pause', 'PAUSA', ['KeyP']], ['sound', 'SOM', ['KeyM']], ['screen', 'ECRÃ (ecrã inteiro)', ['KeyF']],
   ] },
   { id: 'erawar', label: 'Guerra das Eras', actions: [

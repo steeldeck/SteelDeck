@@ -38,6 +38,10 @@ import rossoFull from '../assets/car_rosso.webp';
 import rossoPaint from '../assets/car_rosso_paint.webp';
 import rossoRim from '../assets/car_rosso_rim.webp';
 import rossoGap from '../assets/car_rosso_gap.webp';
+import escadaFull from '../assets/car_escada.webp';
+import escadaPaint from '../assets/car_escada_paint.webp';
+import escadaRim from '../assets/car_escada_rim.webp';
+import escadaGap from '../assets/car_escada_gap.webp';
 
 export const CAR_MODELS = {
   z: { w: 1400, h: 553, ground: 549, wheels: [[288.5, 433.5, 115.5, 86.5], [1117, 432.1, 115.5, 86.5]], hubs: [[288.5, 433.5], [1117, 432.1]], rimR: 88, alb: [0.38891, 0.40983, 0.42051], mode: 'white',
@@ -64,4 +68,7 @@ export const CAR_MODELS = {
   rosso: { w: 1478, h: 411, ground: 406.1, wheels: [[220.8, 279.8, 120.8, 101.6], [1141.7, 283.7, 120.8, 100.6]], hubs: [[226.3, 291.8], [1140.7, 293.7]], rimR: 102.3, alb: [0.20471, 0.00226, 0.00259], mode: 'chroma',
     warp: { xs: [5, 221.3, 1143.1, 1472], ys: [7, 359.0] }, band: { cx: 730.0, a: 671.8, bottom: 380.7, top: 322.1 }, noGaps: false,
     full: rossoFull, paint: rossoPaint, rim: rossoRim, gap: rossoGap },
+  escada: { w: 1194, h: 542, ground: 537.3, wheels: [[172.5, 444.5, 92.8, 64.0], [968.9, 445.5, 92.8, 64.0]], hubs: [[172.5, 444.5], [968.9, 445.5]], rimR: 64.0, alb: [0.35865, 0.37868, 0.38891], mode: 'white',
+    warp: { xs: [6, 172.5, 968.9, 1188], ys: [88, 455.5] }, band: { cx: 597.0, a: 543.7, bottom: 496.3, top: 446.5 }, noGaps: false,
+    full: escadaFull, paint: escadaPaint, rim: escadaRim, gap: escadaGap },
 };

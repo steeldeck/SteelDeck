@@ -4,13 +4,15 @@
 // por baixo do carro). Centrado pela carroçaria e assente na linha do chão; mirror = virado para a direita (as fotos estão
 // todas viradas para a esquerda). A imagem composta fica em cache por carro + customização.
 import { img, canvas, recolor } from './assets';
+import { artOf } from '../state/cars';
 import { BUY_VIEWS } from './buyCars';
 import { CAR34 } from './car34Models';
 import { paintBody, RIM_IMG } from './carSprite';
 
 const PAD = 40; // margem à volta da foto para o brilho do néon
 const models = new Map();
-function modelOf(id) {
+function modelOf(id0) {
+  const id = artOf(id0);
   if (models.has(id)) return models.get(id);
   const v = BUY_VIEWS[id]; const g = CAR34[id];
   const m = v && g ? { id, w: v.w, h: v.h, full: v.src, paint: g.paint, mode: g.mode, alb: g.alb, wheels: g.wheels, H: g.H, side: g.side, dif: g.dif } : null;
@@ -83,8 +85,8 @@ export function car34Image(id, cu) {
 }
 
 /** desenha o carro `id` com a carroçaria bodyW px de largura, centrada em cx e com as rodas em `ground` */
-export function drawCar34(ctx, id, cu, cx, ground, bodyW, { mirror = false } = {}) {
-  const v = BUY_VIEWS[id]; if (!v) return false;
+export function drawCar34(ctx, id0, cu, cx, ground, bodyW, { mirror = false } = {}) {
+  const id = artOf(id0); const v = BUY_VIEWS[id]; if (!v) return false;
   const im = (cu && car34Image(id, cu)) || null;
   const k = bodyW / (v.cx1 - v.cx0);
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -96,4 +98,4 @@ export function drawCar34(ctx, id, cu, cx, ground, bodyW, { mirror = false } = {
   return true;
 }
 /** pré-carrega a foto 3/4 e a máscara da tinta */
-export const preloadCar34 = (id) => { const v = BUY_VIEWS[id]; if (v) img(v.src); const g = CAR34[id]; if (g) { img(g.paint); if (g.dif) img(g.dif); } };
+export const preloadCar34 = (id0) => { const id = artOf(id0); const v = BUY_VIEWS[id]; if (v) img(v.src); const g = CAR34[id]; if (g) { img(g.paint); if (g.dif) img(g.dif); } };

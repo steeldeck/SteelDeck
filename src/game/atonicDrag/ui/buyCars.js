@@ -9,6 +9,7 @@ import stallionBuy from '../assets/buy_stallion.webp';
 import blowerBuy from '../assets/buy_blower.webp';
 import verdeBuy from '../assets/buy_verde.webp';
 import rossoBuy from '../assets/buy_rosso.webp';
+import escadaBuy from '../assets/buy_escada.webp';
 
 export const BUY_VIEWS = {
   z: { src: zBuy, w: 870, h: 381, base: 354.3, cx0: 27.9, cx1: 847.9 },
@@ -18,5 +19,6 @@ export const BUY_VIEWS = {
   stallion: { src: stallionBuy, w: 852, h: 430, base: 387.4, cx0: 26.7, cx1: 846.7 },
   blower: { src: blowerBuy, w: 836, h: 393, base: 362.6, cx0: 7.2, cx1: 827.2 },
   verde: { src: verdeBuy, w: 870, h: 355, base: 322.8, cx0: 27.8, cx1: 847.8 },
+  escada: { src: escadaBuy, w: 864, h: 512, base: 468.9, cx0: 10.0, cx1: 830.0 },
   rosso: { src: rossoBuy, w: 862, h: 358, base: 323.9, cx0: 19.9, cx1: 839.9 },
 };

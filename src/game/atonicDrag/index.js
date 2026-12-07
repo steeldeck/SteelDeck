@@ -49,8 +49,10 @@ export function mountAtonicDrag(host, { onExit, testMoney = false, devTune = fal
   const held = new Set(); let touchHeld = 0; let con = null;
   const gas = () => held.has('up') || touchHeld > 0 || (con ? con.axis.y < -0.42 : false);
   const gasKeys = () => held.has('up') || (con ? con.axis.y < -0.42 : false); // só teclado / direcional (sem toques)
+  // N2O premido: tecla (Espaço / Shift esquerdo, mudável em AJUSTAR CONTROLOS) ou botão N2O da consola a ser seguro
+  const n2oHeld = () => held.has('n2o') || !!con?.el.querySelector('.ad-n2o.is-down');
   // devTune: só no artefacto de testes — ajustes de afinação visíveis (ex.: velocidade das rodas no TEST)
-  const game = { store, session, blip, sfx, say, gas, gasKeys, devTune, match: null, go: (id) => store.set({ currentScreen: id }) };
+  const game = { store, session, blip, sfx, say, gas, gasKeys, n2oHeld, devTune, match: null, go: (id) => store.set({ currentScreen: id }) };
   const screens = {
     GARAGE: createGarage(game),
     CUSTOMIZE: createCustomize(game),

@@ -1,4 +1,4 @@
-// AtomicDrag — receitas acústicas dos 8 carros para o motor de áudio físico (engine/carAudioEngine.js + engineWorklet.js).
+// AtomicDrag — receitas acústicas dos 9 carros para o motor de áudio físico (engine/carAudioEngine.js + engineWorklet.js).
 // 100% síntese: nada aqui é uma gravação. O ciclo é sempre de 720° de cambota (4 tempos; no rotativo, 4 ignições a 180°).
 //   idle / red     rotação real (a rotação do jogo 900..9000 é mapeada para esta gama)
 //   fires          [ângulo da ignição 0..720°, peso] — a ordem de ignição real de cada motor
@@ -99,6 +99,22 @@ export const CAR_AUDIO_PROFILES = {
     comb: { ms: 7, fb: 0.45 }, formants: [[85, 1.4, 1.25], [260, 2.4, 1.0], [900, 3, 0.65]],
     lp: [700, 12000], hp: 24, drive: 3.2, lim: { hz: 9, duty: 0.5, dip: 0.05, pops: 0.45 }, shiftPops: 1,
     blower: { f0: 600, f1: 4800, vol: 0.05 }, gain: 1.05,
+  },
+  // ESCADA 1.0 (carro secreto) — 4 cilindros em linha 1.0 L carburado: ignição a 0/180/360/540° (2.ª ordem dominante),
+  // ralenti irregular de carburador (jitter ±8 % / ±2,5°), batida das válvulas/tuchos a 0,5× (2,5–4 kHz).
+  // Low/Mid até ~3800 rpm: ronco oco de caixa de filtro de ar; High 3800–6800: zumbido agudo e esforçado com chapa fina a
+  // vibrar e saturação assimétrica. Escape fino (pente 4,5 ms, fb 0,40) e formantes 160 / 620 / 1950 Hz. Sem turbo:
+  // assobio do vento na escada do tejadilho (780 + 1560 Hz) nas altas, pipocos em desaceleração, engate da alavanca nas
+  // mudanças, corte de giro tipo distribuidor antigo a 12 Hz (irregular) e guincho de pneus estreitos.
+  escada: {
+    ref: 'fiasa_1_0_carb_1990', idle: 850, red: 6500, fires: even(4, [1, 0.93]),
+    low: { attMs: 0.6, decDeg: 40, decMin: 1.4, decMax: 12 }, high: { decMs: 0.6, ringHz: 1950, ringDec: 0.0026, ring: 0.6, drive: 2.8, asym: 0.35 },
+    jitter: { amp: 0.03, deg: 0.8, ampIdle: 0.08, degIdle: 2.5 }, noiseMix: 0.3, lope: { hz: 2.2, depth: 0.12 }, xfade: [0.44, 0.6],
+    comb: { ms: 4.5, fb: 0.4 }, formants: [[160, 2.2, 1.1], [620, 3, 1.0], [1950, 3.4, 0.9]],
+    lp: [600, 11000], hp: 60, drive: 2.6, lim: { hz: 12, duty: 0.48, dip: 0.06, pops: 0.35, irregular: 0.6 }, shiftPops: 1,
+    valves: { gain: 0.12, hz: 3200, q: 2.5, off: 110 },
+    throttleTau: 0.08, shift: { duck: 0.45, ms: 220, click: 0.5 }, decelPops: { rate: 2.2, from: 0.45 },
+    ladder: { f: [780, 1560], q: 11, from: 4500, vol: 0.05 }, squeal: [2200, 2700], gain: 1,
   },
 };
 

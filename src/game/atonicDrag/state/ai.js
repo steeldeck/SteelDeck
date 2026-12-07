@@ -149,16 +149,15 @@ export function createDriver(difficulty, spec, nitroLevel = 0, rnd = Math.random
     reaction: between(rnd, D.reaction),
     fails: plan.filter((p) => p.kind !== 'perfect').length,
     control(c, dt) {
-      if (c.finish !== null) return { gas: 0, nitro: false };
+      if (c.finish !== null) { nitro.update(dt, false); return { gas: 0, nitro: nitro.power }; }
       if (c.gear >= 1 && c.shift === 0 && c.gear < spec.gears) {
         const p = plan[c.gear - 1]; const x = c.v / spec.vtop[c.gear - 1];
         if (p.kind === 'late') {
           if (c.limiter || x >= 0.999) { lim += dt; if (lim >= p.hold && shiftGear(c, 1)) lim = 0; }
         } else if (x >= p.x && shiftGear(c, 1)) lim = 0;
       }
-      if (D.nitroGear > 0 && c.gear >= D.nitroGear && c.shift === 0) nitro.activate();
-      const on = nitro.active; nitro.update(dt);
-      return { gas, nitro: on };
+      nitro.update(dt, D.nitroGear > 0 && c.gear >= D.nitroGear && c.shift === 0 && gas > 0); // segura o N2O
+      return { gas, nitro: nitro.power };
     },
   };
 }

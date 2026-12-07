@@ -11,6 +11,7 @@
 // o carro em uso nem o carro base.
 // TEST (ao lado de CARS / CARROS): abre o modo de teste do carro (screens/testDrive.js) — no separador CARS o carro
 // escolhido, no PARTS o carro em uso.
+// CARRO SECRETO: no separador CARS, ← → → ← (direcional, teclado ou « ») desbloqueia o ESCADA 1.0 (state/cars.js).
 // Controlos: direcional entre os separadores, os cartões / a lista, UPGRADE (ou BUY / EQUIP) e BACK; + compra (num cartão
 // ou no UPGRADE), troca de separador ou confirma; − volta à Garagem.
 import { formatMoney, roundRect, inRect, FOCUS } from '../ui/draw';
@@ -21,7 +22,7 @@ import { BUY_VIEWS } from '../ui/buyCars';
 import { drawPartIcon } from '../ui/partIcons';
 import { W, H } from '../engine/view';
 import { STOCK } from '../state/catalog';
-import { CARS, STATS, carStats, statFill } from '../state/cars';
+import { STATS, carStats, statFill, visibleCars, artOf, carById, SECRET_CAR, SECRET_CODE } from '../state/cars';
 import { UPGRADE_KEYS, equipPatch, sellPatch, sellValue, canSpend, SPEND_DENY } from '../state/gameState';
 import { PARTS, MAX_LEVEL, MAX_TOTAL, levelOf, totalLevels, effectText, powerOf, buyLevel } from '../state/upgrades';
 import { createTestDrive } from './testDrive';
@@ -50,7 +51,8 @@ const UPG = { x: 743, y: 373, w: 170, h: 47 };
 const BACK5 = { x: 794, y: 488, w: 128, h: 42 };
 // Parte 4
 const LIST = { x: 36, y: 128, w: 396, h: 356 };
-const rowRect = (i) => ({ x: 44, y: 134 + i * 43.5, w: 380, h: 40 });
+// linhas da lista: 8 carros com o passo de origem; com o carro secreto (9) ficam um pouco mais baixas para caber
+const rowRect = (i, n = 8) => { const step = Math.min(43.5, (LIST.h - 9) / n); return { x: 44, y: 134 + i * step, w: 380, h: step - 3.5 }; };
 const BUY = { x: 742, y: 494, w: 188, h: 34 };
 const SELL = { x: 540, y: 494, w: 188, h: 34 };
 const RED = '#e0262d';
@@ -104,6 +106,18 @@ export function createUpgrade(game) {
   let sellArm = null; // carro com a venda à espera de confirmação
 
   const st = () => store.get();
+  const list = () => visibleCars(st()); // carros da lista (os secretos só depois de desbloqueados)
+  // sequência secreta no separador CARS: ← → → ← (teclado, direcional ou as setas « » ao lado do carro)
+  let code = []; let codeT = 0;
+  function secret(dir) {
+    const now = performance.now(); if (now - codeT > 2500) code = []; codeT = now;
+    code = [...code, dir].slice(-SECRET_CODE.length);
+    if (code.join() !== SECRET_CODE.join() || st().unlockedCars.includes(SECRET_CAR)) return;
+    code = [];
+    store.set((x) => ({ unlockedCars: [...x.unlockedCars, SECRET_CAR], ownedCars: [...new Set([...x.ownedCars, SECRET_CAR])] }));
+    sel = list().findIndex((c) => c.id === SECRET_CAR); focusId = 'buy'; sellArm = null;
+    game.sfx('wrench'); game.say(`SECRET CAR UNLOCKED · ${carById(SECRET_CAR).name}`);
+  }
   const owns = (id) => st().ownedCars.includes(id);
   const setupOf = (id) => { // customização e upgrades de cada carro (o em uso, os guardados, ou de origem)
     const s = st();
@@ -119,8 +133,8 @@ export function createUpgrade(game) {
       PARTS.forEach((_, i) => out.push({ id: `part:${i}`, row: i, ...cardRect(i) }));
       out.push({ id: 'upg', ...UPG }); out.push({ id: 'back', ...BACK5 });
     } else {
-      CARS.forEach((_, i) => out.push({ id: `car:${i}`, row: i, ...rowRect(i) }));
-      out.push({ id: 'buy', ...BUY }); if (owns(CARS[sel].id)) out.push({ id: 'sell', ...SELL }); out.push({ id: 'back', ...BACK });
+      list().forEach((_, i, L) => out.push({ id: `car:${i}`, row: i, ...rowRect(i, L.length) }));
+      out.push({ id: 'buy', ...BUY }); if (owns(list()[sel].id)) out.push({ id: 'sell', ...SELL }); out.push({ id: 'back', ...BACK });
     }
     return out;
   }
@@ -134,7 +148,7 @@ export function createUpgrade(game) {
     store.set(r.patch); game.sfx('wrench'); game.say(`${part.label}  LV ${r.level}/${MAX_LEVEL}`);
   }
   function buyOrEquip() {
-    const car = CARS[sel]; const s = st();
+    const car = list()[sel]; const s = st();
     if (car.id === s.equippedCar) { game.blip('deny'); return; }
     if (owns(car.id)) { store.set((x) => equipPatch(x, car.id)); game.blip('ok'); game.say('EQUIPPED'); return; }
     if (!canSpend(s.money, car.price)) { game.blip('deny'); game.say(SPEND_DENY); return; }
@@ -144,23 +158,23 @@ export function createUpgrade(game) {
     });
     game.blip('ok'); game.say('CAR PURCHASED');
   }
-  const sellPrice = (id) => sellValue(CARS.find((c) => c.id === id).price, setupOf(id).upgrades, PARTS);
+  const sellPrice = (id) => carById(id).sellFor || sellValue(list().find((c) => c.id === id).price, setupOf(id).upgrades, PARTS);
   function sellCar() {
-    const car = CARS[sel]; const r = sellPatch(st(), car.id, car.price, PARTS);
+    const car = list()[sel]; const r = sellPatch(st(), car.id, car.price, PARTS);
     if (!r.ok) {
       game.blip('deny'); sellArm = null;
       game.say(r.reason === 'equipped' ? 'EQUIP ANOTHER CAR FIRST' : r.reason === 'base' ? 'BASE CAR · CANNOT SELL' : 'NOT OWNED');
       return;
     }
     if (sellArm !== car.id) { sellArm = car.id; game.blip('move'); game.say(`SELL ${car.name}?  PRESS AGAIN`); return; }
-    store.set(r.patch); sellArm = null; focusId = 'buy'; game.sfx('wrench'); game.say(`CAR SOLD  +${formatMoney(r.value)}`);
+    store.set(r.patch); sellArm = null; focusId = 'buy'; sel = Math.min(sel, list().length - 1); game.sfx('wrench'); game.say(`CAR SOLD  +${formatMoney(r.value)}`);
   }
   function setTab(i) {
     if (i === tab) { game.blip('move'); return; }
     tab = i; focusId = `tab:${i}`; game.blip('ok');
   }
   function openTest() { // CARS: o carro escolhido (de origem se ainda não for teu); PARTS: o carro em uso
-    const id = tab === 1 ? CARS[sel].id : st().equippedCar;
+    const id = tab === 1 ? list()[sel].id : st().equippedCar;
     const s = setupOf(id); const own = owns(id);
     td.open(id, own ? s : { customization: STOCK, upgrades: {} });
   }
@@ -175,7 +189,7 @@ export function createUpgrade(game) {
     if (id === 'sell') { sellCar(); return; }
     if (id === 'back') { game.blip('back'); game.go('GARAGE'); }
   }
-  const pick = (i) => { sellArm = null; sel = (i + CARS.length) % CARS.length; if (focusId.startsWith('car:')) focusId = `car:${sel}`; };
+  const pick = (i) => { sellArm = null; sel = (i + list().length) % list().length; if (focusId.startsWith('car:')) focusId = `car:${sel}`; };
   function move(act) {
     const f = focusId;
     if (f.startsWith('tab:')) {
@@ -206,12 +220,12 @@ export function createUpgrade(game) {
     if (f.startsWith('car:')) {
       const i = Number(f.slice(4));
       if (act === 'up') { if (i === 0) focusId = `tab:${tab}`; else pick(i - 1); return true; }
-      if (act === 'down') { if (i === CARS.length - 1) focusId = 'back'; else pick(i + 1); return true; }
+      if (act === 'down') { if (i === list().length - 1) focusId = 'back'; else pick(i + 1); return true; }
       if (act === 'right') { focusId = 'buy'; return true; }
       return false;
     }
     if (f === 'buy') {
-      if (act === 'left' && owns(CARS[sel].id)) { focusId = 'sell'; return true; }
+      if (act === 'left' && owns(list()[sel].id)) { focusId = 'sell'; return true; }
       if (act === 'left' || act === 'up') { focusId = `car:${sel}`; return true; }
       return false;
     }
@@ -234,7 +248,7 @@ export function createUpgrade(game) {
   }
 
   function drawCarView(ctx, id) {
-    const v = tab === 1 && BUY_VIEWS[id]; const im = v && img(v.src);
+    const v = tab === 1 && BUY_VIEWS[artOf(id)]; const im = v && img(v.src);
     if (im && im.ok) { // CARS: foto 3/4 (imagens 4-11), centrada pela carroçaria e assente na linha do chão
       const k = VIEW34.carW / (v.cx1 - v.cx0);
       const x = VIEW34.cx - ((v.cx0 + v.cx1) / 2) * k; const y = VIEW34.ground - v.base * k;
@@ -305,21 +319,22 @@ export function createUpgrade(game) {
     enter() {
       if (td.active) td.close();
       tab = 0; psel = 0; focusId = 'part:0';
-      sel = Math.max(0, CARS.findIndex((c) => c.id === st().equippedCar));
+      sel = Math.max(0, list().findIndex((c) => c.id === st().equippedCar));
       Object.values(BUY_VIEWS).forEach((v) => img(v.src)); // pré-carrega as fotos 3/4
     },
     action(act) {
       if (td.active) { td.action(act); return; }
       if (act === 'minus') { game.blip('back'); game.go('GARAGE'); return; }
       if (act === 'plus') { press(focusId); return; }
+      if (tab === 1 && (act === 'left' || act === 'right')) secret(act);
       if (['up', 'down', 'left', 'right'].includes(act) && move(act)) game.blip('move');
     },
     pointerUp() { if (td.active) td.pointerUp(); },
     pointerDown(p) { if (td.active) { td.pointerDown(p); return; } const t = targets().find((it) => inRect(p, it)); if (t) focusId = t.id; },
     click(p) {
       if (td.active) { td.click(p); return; }
-      if (tab === 1 && inRect(p, PREV)) { pick(sel - 1); game.blip('move'); return; }
-      if (tab === 1 && inRect(p, NEXT)) { pick(sel + 1); game.blip('move'); return; }
+      if (tab === 1 && inRect(p, PREV)) { pick(sel - 1); game.blip('move'); secret('left'); return; }
+      if (tab === 1 && inRect(p, NEXT)) { pick(sel + 1); game.blip('move'); secret('right'); return; }
       const t = targets().find((it) => inRect(p, it)); if (!t) return;
       focusId = t.id;
       if (t.id.startsWith('car:')) { if (sel !== t.row) sellArm = null; sel = t.row; game.blip('move'); return; } // tocar num carro só o escolhe
@@ -344,8 +359,8 @@ export function createUpgrade(game) {
         drawTabs(ctx);
         // lista dos carros
         box(ctx, LIST, PANEL_BG, 6);
-        CARS.forEach((car, i) => {
-          const r = rowRect(i); const isSel = i === sel;
+        list().forEach((car, i, L) => {
+          const r = rowRect(i, L.length); const isSel = i === sel;
           box(ctx, r, isSel ? 'rgba(255,90,22,0.22)' : ROW_BG, 4);
           if (isSel) { roundRect(ctx, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 4); ctx.lineWidth = 1.2; ctx.strokeStyle = ORANGE; ctx.stroke(); }
           text(ctx, car.name, r.x + 9, r.y + 12.5, { cap: 7, weight: 800, align: 'left', ls: 0.6 });
@@ -356,7 +371,7 @@ export function createUpgrade(game) {
           STATS.forEach((stt, j) => statBar(ctx, stt.label, statFill(stt.key, v[stt.key]), r.x + 9 + j * (cw + 10), r.y + 17.5, cw, { cap: 4.2, bh: 6, gap: 2.2 }));
         });
         // lado direito: carro em destaque
-        const car = CARS[sel]; const id = car.id;
+        const car = list()[sel]; const id = car.id;
         text(ctx, car.name, VIEW.cx, 168, { cap: 16, weight: 400, family: DISPLAY, ls: 1.2, color: '#f6f3ea' });
         const eq = id === s.equippedCar; const own = owns(id);
         const sub = eq ? 'EQUIPPED' : own ? 'OWNED' : `PRICE  ${formatMoney(car.price)}`;
@@ -370,7 +385,7 @@ export function createUpgrade(game) {
         slanted(ctx, BUY, eq ? OFF : LIME);
         text(ctx, lbl, BUY.x + BUY.w / 2, BUY.y + BUY.h / 2 + 4, { cap: 8, weight: 900, ls: 0.8, color: eq ? '#8d939c' : '#123a00' });
         if (own) { // VENDER: cinzento no carro em uso e no carro base
-          const can = !eq && car.price > 0; const armed = can && sellArm === id;
+          const can = !eq && (car.price > 0 || !!car.sellFor); const armed = can && sellArm === id;
           slanted(ctx, SELL, can ? RED : OFF);
           const sl = !can ? 'SELL' : armed ? `CONFIRM · +${formatMoney(sellPrice(id))}` : `SELL  ·  ${formatMoney(sellPrice(id))}`;
           text(ctx, sl, SELL.x + SELL.w / 2, SELL.y + SELL.h / 2 + 4, { cap: 8, weight: 900, ls: 0.8, color: can ? '#fff' : '#8d939c' });

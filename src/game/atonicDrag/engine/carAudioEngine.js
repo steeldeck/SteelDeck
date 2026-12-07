@@ -19,6 +19,15 @@
 //   B → A     o corte desliga e tudo volta em ~100 ms (setTargetAtTime); a cambota nunca para, por isso a Zona A entra
 //             já no tom e na mistura da rotação atual
 //
+// Opcionais por perfil (o ESCADA 1.0 usa-os todos; os outros carros ficam como estavam):
+//   throttleTau        resposta do acelerador (cabo do carburador: ~0,08 s)
+//   shift { duck, ms, click }  ducking da mudança (fração e duração) e engate metálico da alavanca (sem blow-off);
+//                      ao voltar a acelerar, um estalo seco do escape
+//   decelPops { rate, from }   pipocos de carburador em desaceleração (estalos/s acima de `from` da gama de rotação)
+//   ladder { f, q, from, vol } assobio do vento nos degraus da escada no tejadilho: ruído em 2 bandpass ressonantes
+//                      em paralelo (f[0], f[1]); entra acima de `from` rpm e sobe de tom e volume com a rotação
+//   squeal [Hz, Hz]    tom do guincho dos pneus no burnout (pneus estreitos = mais agudo)
+//
 //   createCarAudioEngine(bus, carId, { turbo }) -> { update(state, dt), stop(), kind }
 //   state = { rpm, idle, redline, throttle (0..1), isShifting, isBurnout, limiter, boost (-30..30, peça TURBO) }
 import { TUNING } from './audioTuning';
@@ -69,7 +78,7 @@ function buildPhysical(bus, carId, kit) {
 
   const eng = new AudioWorkletNode(ctx, 'ad-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
-    processorOptions: { idle: p.idle, red: p.red, fires: p.fires, low: p.low, high: p.high, jitter: p.jitter, noiseMix: p.noiseMix, lope: p.lope, comb: p.comb, lim: p.lim },
+    processorOptions: { idle: p.idle, red: p.red, fires: p.fires, low: p.low, high: p.high, jitter: p.jitter, noiseMix: p.noiseMix, lope: p.lope, comb: p.comb, lim: p.lim, valves: p.valves || null },
   });
   const P = (name) => eng.parameters.get(name);
   P('rpm').value = p.idle;
@@ -110,11 +119,31 @@ function buildPhysical(bus, carId, kit) {
   }
   // guincho dos pneus (burnout): 2 triângulos desafinados + ruído em banda estreita
   const scG = gain(0); scG.connect(master);
-  const s1 = osc('triangle', 1960); const s2 = osc('triangle', 2085); const sw = osc('sine', 5.3); const swG = gain(35);
+  const sq = p.squeal || [1960, 2085];
+  const s1 = osc('triangle', sq[0]); const s2 = osc('triangle', sq[1]); const sw = osc('sine', 5.3); const swG = gain(35);
   sw.connect(swG); swG.connect(s1.detune); swG.connect(s2.detune);
   const sMix = gain(0.4); s1.connect(sMix); s2.connect(sMix); sMix.connect(scG);
-  const sn = noise(); const sbp = biquad('bandpass', 2150, 14); const snG = gain(1.2); sn.connect(sbp); sbp.connect(snG); snG.connect(scG);
+  const sn = noise(); const sbp = biquad('bandpass', (sq[0] + sq[1]) / 2 + 40, 14); const snG = gain(1.2); sn.connect(sbp); sbp.connect(snG); snG.connect(scG);
+  // assobio do vento na escada do tejadilho: ruído → 2 bandpass ressonantes em paralelo, volume e tom pela rotação
+  let lad = null;
+  if (p.ladder) {
+    const src = noise(); const pre2 = biquad('highpass', 400, 0.7); src.connect(pre2);
+    const g = gain(0); const b1 = biquad('bandpass', p.ladder.f[0], p.ladder.q); const b2 = biquad('bandpass', p.ladder.f[1], p.ladder.q * 1.1);
+    const g2 = gain(0.6); pre2.connect(b1); pre2.connect(b2); b1.connect(g); b2.connect(g2); g2.connect(g); g.connect(master);
+    lad = { g, b1, b2 };
+  }
   sources.forEach((s) => s.start(t0));
+  // engate da alavanca de câmbio: clique metálico curto em ~1,2 kHz
+  function shiftClick(vol) {
+    const now = ctx.currentTime + 0.005; const s = ctx.createBufferSource(); s.buffer = nb;
+    const bp = biquad('bandpass', 1200, 7); const g = gain(0);
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + 0.002); g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    s.connect(bp); bp.connect(g); g.connect(master); s.start(now, Math.random()); s.stop(now + 0.06);
+    // 2.º toque mais fraco (a alavanca a assentar na grelha)
+    const s2b = ctx.createBufferSource(); s2b.buffer = nb; const bp2 = biquad('bandpass', 1500, 8); const g2b = gain(0);
+    g2b.gain.setValueAtTime(0, now + 0.07); g2b.gain.linearRampToValueAtTime(vol * 0.45, now + 0.072); g2b.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    s2b.connect(bp2); bp2.connect(g2b); g2b.connect(master); s2b.start(now + 0.07, Math.random()); s2b.stop(now + 0.12);
+  }
 
   // flutter ("stututu": ruído em banda modulado por um LFO de 14–22 Hz) e blow-off ("psshh")
   let lastBlow = -1;
@@ -139,7 +168,8 @@ function buildPhysical(bus, carId, kit) {
     end.forEach((n) => n.stop(now + 0.6));
   }
 
-  let thrS = 0; let spool = 0; let fade = 0; let bLvl = 0; let prevShift = false; let prevThr = 0; let stopped = false;
+  let thrS = 0; let spool = 0; let fade = 0; let bLvl = 0; let prevShift = false; let prevThr = 0; let stopped = false; let popAfter = false;
+  const thrTau = p.throttleTau || 0.02;
   return {
     kind: 'physical', profile: p,
     update(st, dt) {
@@ -149,13 +179,13 @@ function buildPhysical(bus, carId, kit) {
       const frac = clamp(((st.rpm ?? idle) - idle) / (red - idle), 0, 1.03);
       const burn = !!st.isBurnout && thr > 0.5;
       const lim = !!st.limiter || (burn && frac > 0.9);
-      thrS += (thr - thrS) * Math.min(1, dt * (thr > thrS ? 14 : 8));
+      thrS += (thr - thrS) * Math.min(1, dt * (p.throttleTau ? 1 / p.throttleTau : thr > thrS ? 14 : 8));
       fade = Math.min(1, fade + dt / 0.5);
       bLvl += ((burn ? 1 : 0) - bLvl) * Math.min(1, dt / 0.1);
       // cambota: rotação real do motor (no burnout dispara para o corte)
       const fr = lim || burn ? 1 : frac;
       set(P('rpm'), burn ? p.red : p.idle + clamp(frac, 0, 1.03) * (p.red - p.idle), 0.02);
-      P('throttle').setTargetAtTime(thr, t, 0.02);
+      P('throttle').setTargetAtTime(thr, t, thrTau);
       P('limiter').setValueAtTime(lim ? 1 : 0, t);
       P('fast').setValueAtTime(burn ? 1 : 0, t);
       // Zona A: crossfade de potência igual pela rotação
@@ -170,8 +200,21 @@ function buildPhysical(bus, carId, kit) {
       set(master.gain, TUNING.engineVolume * p.gain * fade * (idleLvl + (1 - idleLvl) * (0.35 + 0.65 * thrS) * (0.5 + 0.5 * fr)), 0.04);
       // mudança: ducking −40 % durante ~160 ms (envelope), estalos e turbo
       if (shifting && !prevShift) {
-        shiftG.gain.cancelScheduledValues(t); shiftG.gain.setTargetAtTime(0.6, t, 0.015); shiftG.gain.setTargetAtTime(1, t + 0.16, 0.05);
-        if (p.shiftPops && prevThr > 0.5) eng.port.postMessage({ pop: p.shiftPops, amp: 0.7 });
+        const S = p.shift || { duck: 0.4, ms: 160 };
+        shiftG.gain.cancelScheduledValues(t); shiftG.gain.setTargetAtTime(1 - S.duck, t, 0.015); shiftG.gain.setTargetAtTime(1, t + S.ms / 1000, 0.05);
+        if (S.click) { shiftClick(S.click); popAfter = true; } // caixa manual clássica: engate da alavanca; estalo ao retomar
+        else if (p.shiftPops && prevThr > 0.5) eng.port.postMessage({ pop: p.shiftPops, amp: 0.7 });
+      }
+      if (popAfter && !shifting && thr > 0.3) { popAfter = false; eng.port.postMessage({ pop: 1, amp: 0.45 }); }
+      // pipocos de carburador em desaceleração ("poc-poc-pff"): irregulares, só sem acelerador e com rotação alta
+      if (p.decelPops && thr === 0 && !burn && frac > p.decelPops.from && Math.random() < p.decelPops.rate * dt * (frac - p.decelPops.from) / (1 - p.decelPops.from) * 2) {
+        eng.port.postMessage({ pop: 1 + (Math.random() < 0.35 ? 1 : 0), amp: 0.25 + 0.35 * Math.random() });
+      }
+      if (lad) { // vento na escada: acima de ladder.from rpm, sobe com a rotação
+        const rpmNow = burn ? p.red : p.idle + clamp(frac, 0, 1.03) * (p.red - p.idle);
+        const k = smooth(p.ladder.from, p.red, rpmNow);
+        set(lad.b1.frequency, p.ladder.f[0] * (1 + 0.22 * k), 0.08); set(lad.b2.frequency, p.ladder.f[1] * (1 + 0.22 * k), 0.08);
+        set(lad.g.gain, p.ladder.vol * k * fade * (burn ? 0.35 : 1), 0.12); // parado na linha quase não há vento
       }
       // guincho dos pneus no burnout (B → A: desce em ~100 ms)
       set(scG.gain, 0.03 * bLvl * fade, 0.05);

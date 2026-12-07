@@ -9,9 +9,9 @@
 //   MANUAL: + sobe e − desce uma mudança (1 até ao máximo); AUTO: muda sozinha perto do limite, basta acelerar.
 //   Upgrades (Parte 5): ENGINE / ECU binário +4%/nível, TURBO potência em alta +3%/nível (e pressão do turbo), TRANSMISSION
 //   tempo de passagem −6%/nível e embraiagem −3%/nível, TIRES aderência de arranque +3%/nível, WEIGHT massa −3%/nível.
-//   N2O: +20% de potência enquanto o impulso de 3 s está ativo (carga da Parte 5).
+//   N2O: +25% de aceleração e rotação enquanto está ativo, com entrada/saída suave (configuração em nitro.js).
 import { carById } from './cars';
-import { NITRO_SPEED_BOOST } from './nitro';
+import { NITRO } from './nitro';
 import { PRE_RACE, burnState, heatStep, launchPenaltyOf } from './preRace';
 
 export const RACE_M = 402.336; // 1/4 de milha
@@ -23,7 +23,6 @@ export const BURN_FALL_SEC = 4; // ... e do corte ao ralenti ao soltar (desce ao
 export const LIGHT_SEC = PRE_RACE.lightSec; // cada amarelo fica aceso este tempo
 export const SIX_SPEED = ['rotor', 'storm', 'stallion'];
 export const maxGearOf = (id) => (SIX_SPEED.includes(id) ? 6 : 5);
-export const NITRO_POWER = NITRO_SPEED_BOOST; // +20% de potência com o N2O ativo
 
 const MPH = 0.44704;
 const G = 9.81;
@@ -40,9 +39,10 @@ export const powerCurve = (x) => Math.max(0, x * (1 - 1.1 * (x - 0.62) ** 2));
 /** números do carro `id` com os upgrades (níveis 0..5) */
 export function carSpec(id, upgrades = {}) {
   const lv = (k) => upgrades[k] || 0;
-  const S = carById(id).stats.speed;
+  const car = carById(id); const S = car.stats.speed;
+  if (car.hyper) return hyperSpec(car, upgrades);
   const gears = maxGearOf(id);
-  const vTop = (130 + 1.6 * (S - 40)) * MPH; // velocidade no limite da última mudança
+  const vTop = car.topKmh ? car.topKmh / 3.6 : (130 + 1.6 * (S - 40)) * MPH; // velocidade no limite da última mudança (topKmh: fixa)
   const power = (PM0 * (S / 40) ** 1.15 * (1 + 0.04 * lv('engine'))) / (1 - 0.03 * lv('weight'));
   return {
     id, gears,
@@ -53,6 +53,26 @@ export function carSpec(id, upgrades = {}) {
     shiftSec: SHIFT_SEC * (1 - 0.06 * lv('transmission')),
     biteSec: BITE_SEC * (1 - 0.03 * lv('transmission')),
     drag: (PM0 * (S / 40) ** 1.15 * powerCurve(1)) / vTop ** 3 * 0.8,
+  };
+}
+
+// carro secreto (hyper): de origem e com as 5 peças no máximo, velocidade final e potência/aderência afinadas para os
+// tempos de cars.js (hyper.quarter, hyper.kmh); pelo meio, interpolado pelo total de níveis (0..25)
+export const HYPER_TUNE = { power: [1299, 3739], grip: [5, 5], drag: [0.5, 0.3] };
+function hyperSpec(car, upgrades) {
+  const lv = (k) => upgrades[k] || 0;
+  const u = ['engine', 'turbo', 'transmission', 'tires', 'weight'].reduce((s, k) => s + lv(k), 0) / 25;
+  const L = ([a, b]) => a + (b - a) * u;
+  const vTop = L(car.hyper.kmh) / 3.6; const gears = maxGearOf(car.id);
+  const power = L(HYPER_TUNE.power);
+  return {
+    id: car.id, gears,
+    vtop: Array.from({ length: gears }, (_, i) => vTop * ((i + 1) / gears) ** 0.85),
+    power, topEnd: 0.03 * lv('turbo'), turbo: lv('turbo') >= 1,
+    grip: G * L(HYPER_TUNE.grip),
+    shiftSec: SHIFT_SEC * (1 - 0.06 * lv('transmission')),
+    biteSec: BITE_SEC * (1 - 0.03 * lv('transmission')),
+    drag: (power * powerCurve(1)) / vTop ** 3 * L(HYPER_TUNE.drag),
   };
 }
 
@@ -84,13 +104,14 @@ export function shiftGear(c, dir) {
 
 /**
  * avança dt segundos. phase: 'burnout' | 'hold' | 'go'; gas: acelerador (true/false ou 0..1); nitro: impulso N2O
- * ativo; t: tempo de corrida (s desde o verde) no fim do passo, para marcar a chegada exata.
+ * (0..1, o power suavizado do depósito; true = 1); t: tempo de corrida (s desde o verde) no fim do passo, para marcar a chegada exata.
  * riseSec / rate (só parado): tempo de subida ao corte e ritmo (subida e descida), para a linha de partida da corrida
  * ter a mesma rampa do TEST (BURN_RISE_SEC e revRateOf).
  */
 export function stepCar(c, dt, { phase, gas, nitro = false, t = 0, riseSec = 0, rate = 1 }) {
   const s = c.spec; const P = PRE_RACE;
   const g = gas === true ? 1 : Math.max(0, Math.min(1, +gas || 0));
+  const n2o = nitro === true ? 1 : Math.max(0, Math.min(1, +nitro || 0)); // impulso N2O suavizado (0..1)
   if (phase !== 'go') {
     // motor: rotação a seguir o acelerador (no máximo bate no limitador)
     // a acelerar parado a rotação sobe (BURN_RISE_SEC; no burnout BURN_RISE_FAST_SEC, mais lenta no fim); a soltar desce
@@ -139,11 +160,12 @@ export function stepCar(c, dt, { phase, gas, nitro = false, t = 0, riseSec = 0, 
   let a = 0;
   if (throttle && !cut && !c.limiter) {
     const engage = c.gear === 1 ? smooth(0, s.biteSec, c.launch) * 0.8 + 0.2 : 1;
-    const p = s.power * powerCurve(xe) * (1 + s.topEnd * smooth(0.55, 0.85, xe)) * (nitro ? 1 + NITRO_POWER : 1) * engage * throttle;
+    const p = s.power * powerCurve(xe) * (1 + s.topEnd * smooth(0.55, 0.85, xe)) * engage * throttle;
     a = p / Math.max(c.v, 3);
     const grip = s.grip;
     c.spin = a > grip;
     if (c.spin) a = grip * 0.93;
+    a *= 1 + NITRO.SPEED_BOOST * n2o; // N2O: +25% de aceleração (mesmo com as rodas no limite da aderência)
   } else c.spin = false;
   a -= s.drag * c.v * c.v + 0.12 + (throttle ? 0 : 0.5) + (c.limiter && x > 1.005 ? 2 : 0) + (done ? 6 : 0);
   const v0 = c.v;
@@ -158,6 +180,8 @@ export function stepCar(c, dt, { phase, gas, nitro = false, t = 0, riseSec = 0, 
   x = c.v / s.vtop[(c.shift > 0 ? c.shiftTo : c.gear) - 1];
   xe = Math.max(x, throttle ? slipFloor : 0, IDLE / REDLINE);
   let rpm = rpmOf(c, xe);
+  // N2O: a rotação sobe com o impulso (+25%), sem chegar ao corte de giro (o limitador continua a ser o da velocidade)
+  if (n2o > 0 && !c.limiter) rpm = Math.max(rpm, Math.min(rpm * (1 + NITRO.RPM_BOOST * n2o), REDLINE * 0.97));
   if (c.limiter) rpm = REDLINE * (0.985 + 0.025 * Math.abs(Math.sin(performance_now() * 0.045)));
   if (c.spin) rpm = Math.max(rpm, REDLINE * (0.62 + 0.25 * smooth(0, 1, c.temp)));
   c.rpm += (rpm - c.rpm) * Math.min(1, dt * (c.shift > 0 ? 9 : 14));
@@ -170,7 +194,8 @@ export function stepCar(c, dt, { phase, gas, nitro = false, t = 0, riseSec = 0, 
   c.rearSpin = c.spin ? Math.max(c.v / 0.33 + 25, c.rearSpin) : c.v / 0.33;
   c.wheelRear += c.rearSpin * dt;
   // turbo: vácuo em vazio, pressão com carga e rotação (só com TURBO)
-  const bt = s.turbo && throttle && !cut ? -30 + 60 * smooth(0.35, 0.85, c.xe) : -30;
+  let bt = s.turbo && throttle && !cut ? -30 + 60 * smooth(0.35, 0.85, c.xe) : -30;
+  if (n2o > 0 && throttle) bt = Math.max(bt, -30 + 60 * n2o); // o ponteiro do boost reage ao N2O
   c.boost += (bt - c.boost) * Math.min(1, dt * (bt > c.boost ? 2.2 : 5));
 }
 
