@@ -9,6 +9,7 @@ import TabBar from './pipboy/TabBar';
 import { IS_ARTIFACT } from '@/api/base44Client';
 import DashboardTab from './tabs/DashboardTab';
 import WarNewsTab from './tabs/WarNewsTab';
+import NoticiasTab from './tabs/NoticiasTab';
 import EconomyTab from './tabs/EconomyTab';
 import CyberTab from './tabs/CyberTab';
 import StrikesTab from './tabs/StrikesTab';
@@ -58,6 +59,7 @@ export default function App() {
   if (KEEP.includes(activeTab)) kept.current.add(activeTab);
   const elements = {
     dashboard: <DashboardTab onThreatLevelChange={handleThreat} />,
+    noticias: <NoticiasTab />,
     guerra: <WarNewsTab />,
     economia: <EconomyTab />,
     ciber: <CyberTab />,

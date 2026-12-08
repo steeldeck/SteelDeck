@@ -1,4 +1,5 @@
 import { locale, t as tr, isEn } from '../i18n';
+import { dailyItems } from './dailySummary';
 import { getLoc } from '../location';
 import { computeCyberRisk } from '../lib/cyberRisk';
 import { isValidStrikeNotice as ptStrikeValid, strikeSector as ptStrikeSector } from '../lib/strikeFilter';
@@ -108,6 +109,8 @@ async function nwsAlerts(lat, lon, place) {
     alert_type: p.event,
     severity: sev[p.severity] || p.severity || '',
     description: `${p.headline || p.description || ''}${p.ends || p.expires ? ` (${tr('{a} a {b}', { a: fmt(p.onset || p.effective), b: fmt(p.ends || p.expires) })})` : ''}`.trim(),
+    start: new Date(p.onset || p.effective || Date.now()).getTime(), end: new Date(p.ends || p.expires || Date.now()).getTime(),
+    level: { Extreme: 'red', Severe: 'orange' }[p.severity] || 'yellow', // resumo diário
   }));
 }
 
@@ -212,6 +215,7 @@ async function fetchWeatherPT(loc) {
     alert_type: ALERT_TYPE(w.awarenessTypeName),
     severity: LEVEL_PT[w.awarenessLevelID] || w.awarenessLevelID,
     description: `${w.text || ''} (${tr('{a} a {b}', { a: fmt(w.startTime), b: fmt(w.endTime) })})`.trim(),
+    start: new Date(w.startTime).getTime(), end: new Date(w.endTime).getTime(), level: w.awarenessLevelID, // resumo diário
   }));
 
   const locData = locIdx >= 0 ? daily[locIdx] : locDaily;
@@ -390,7 +394,9 @@ export async function fetchWarNews() {
 const scoreFromCount = (count, per10) => clamp(round1(1 + (count / per10) * 9), 1, 10);
 
 export async function fetchDashboard() {
-  const [n, cat] = await Promise.all([fetchNewsFile().catch(() => null), fetchCatastrophes().catch(() => null)]);
+  const [n, cat, wx] = await Promise.all([fetchNewsFile().catch(() => null), fetchCatastrophes().catch(() => null),
+    Promise.race([fetchWeather(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]).catch(() => null)]);
+  const noticias = await import('./noticias').then((m) => m.summaryNoticias(getLoc())).catch(() => []);
   if (!n && !cat) throw new Error(tr('Sem fontes de dados disponíveis'));
   const war = n?.war || [];
   const c = n?.counts || { total: 0, war: 0, prep: 0, econ: 0, cyber: 0 };
@@ -415,6 +421,7 @@ export async function fetchDashboard() {
   const when = n?.generated ? new Date(n.generated).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
   return {
     war_risk, geopolitical_tension, natural_disaster_risk, economic_instability, cyber_risk, strike_index, global_threat_level, critical_events,
+    daily: dailyItems({ n, cat, wx, noticias, strikes: n?.strikes ? cleanStrikes(n.strikes, n.lang) : null }), // resumo diário por aba (filtrado por hoje no ecrã)
     summary: `${tr('Índices calculados automaticamente, não são uma avaliação oficial.')} ${n ? tr('Baseados em {t} notícias de jornais portugueses ({w} sobre conflitos, {e} sobre economia, {c} sobre ciberataques), recolhidas em {when}', { t: c.total, w: c.war, e: c.econ, c: cyberRisk ? cyberRisk.n7 : c.cyber, when }) : tr('Notícias indisponíveis')}${cat ? tr(', e em {n} alertas do GDACS e do USGS.', { n: cats.length }) : '.'}`,
   };
 }

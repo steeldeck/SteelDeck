@@ -5,6 +5,8 @@ import { Loader2, Shield, Skull, AlertTriangle, Globe, TrendingUp } from 'lucide
 import PipBoyHero from '../pipboy/PipBoyHero';
 import { alpha } from '../theme';
 import { t, locale } from '@/i18n';
+import { useVisibleTabs } from '@/components/HotBar/config/tabs';
+import { pickToday } from '@/api/dailySummary';
 
 export default function DashboardTab({ onThreatLevelChange }) {
   const [data, setData] = useState(null);
@@ -191,7 +193,7 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
       <div id="painel-resumo" className="p-4 rounded-sm mb-6" style={{ background: 'rgb(var(--cd) / 0.2)', border: '1px solid rgb(var(--c) / 0.07)' }}>
         <div className="p-3 rounded-sm" style={{ background: 'rgb(var(--cd) / 0.13)' }}>
           <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'rgb(var(--c) / 0.33)' }}>{t('Resumo')}</p>
-          <p className="text-xs leading-relaxed" style={{ color: 'rgb(var(--c) / 0.6)' }}>{data?.summary}</p>
+          <DailySummary items={data?.daily} />
         </div>
       </div>
 
@@ -226,5 +228,25 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
         </div>
       )}
     </div>
+  );
+}
+
+// RESUMO DIÁRIO: 1 linha por aba com o destaque de hoje (src/api/dailySummary.js), pela ordem da barra inferior.
+// Cada linha fica sempre numa só linha: o que não cabe é cortado com reticências (texto completo no title).
+const LINE = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', width: '100%', color: 'rgb(var(--c) / 0.6)' };
+function DailySummary({ items }) {
+  const tabs = useVisibleTabs();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(id); }, []); // muda de dia à meia-noite
+  const best = pickToday(items || [], now);
+  const lines = tabs.filter((tab) => best.has(tab.id)).map((tab) => {
+    const x = best.get(tab.id);
+    return { id: tab.id, text: `* ${t(tab.label)}: ${t(x.type)} - ${x.title}` };
+  });
+  if (!lines.length) lines.push({ id: 'none', text: `* ${t('Sem ocorrências ou alertas registados hoje.')}` });
+  return (
+    <ul className="text-xs leading-relaxed" style={{ minWidth: 0, maxWidth: '100%', listStyle: 'none', margin: 0, padding: 0 }}>
+      {lines.map((l) => <li key={l.id} title={l.text} aria-label={l.text} style={LINE}>{l.text}</li>)}
+    </ul>
   );
 }

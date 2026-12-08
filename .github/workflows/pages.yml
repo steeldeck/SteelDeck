@@ -38,6 +38,9 @@ jobs:
       - name: Recolher notícias
         run: node scripts/fetch-news.mjs
         continue-on-error: true
+      - name: Recolher notícias da aba NOTÍCIAS
+        run: node scripts/fetch-noticias.mjs
+        continue-on-error: true
       - name: Enviar avisos de greve para os telemóveis
         run: node scripts/send-push.mjs
         continue-on-error: true
