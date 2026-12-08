@@ -137,7 +137,8 @@ for (const [cc, feeds] of Object.entries(NATIONAL)) result.countries[cc] = { nat
 result.countries.PT.regions = {};
 for (const [code, name] of Object.entries(DISTRICTS)) {
   const q = code === 'ACORES' || code === 'MADEIRA' ? name : `"${name}" distrito OR concelho OR câmara`;
-  result.countries.PT.regions[code] = await gather([...(REGIONAL[code] || []), { source: 'Google News', url: GN(q), gn: true }], REGIONAL[code] ? 45 : 25);
+  // com jornais da região lidos diretamente (todos com capa), o Google News fica de fora: os links dele não dão acesso à imagem
+  result.countries.PT.regions[code] = REGIONAL[code] ? await gather(REGIONAL[code], 45) : await gather([{ source: 'Google News', url: GN(q), gn: true }], 25);
 }
 mkdirSync('public/data', { recursive: true });
 writeFileSync('public/data/noticias.json', JSON.stringify(result));
