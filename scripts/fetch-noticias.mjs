@@ -27,7 +27,7 @@ const DISTRICTS = { AVR: 'Aveiro', BJA: 'Beja', BRG: 'Braga', BGC: 'Bragança', 
   GDA: 'Guarda', LRA: 'Leiria', LSB: 'Lisboa', PTG: 'Portalegre', PTO: 'Porto', STM: 'Santarém', STB: 'Setúbal', VCT: 'Viana do Castelo',
   VRL: 'Vila Real', VIS: 'Viseu', ACORES: 'Açores', MADEIRA: 'Madeira' };
 const REGIONAL = {
-  BRG: [{ source: 'O Minho', url: 'https://ominho.pt/feed/' }, { source: 'Correio do Minho', url: GN('site:correiodominho.pt'), gn: true }, { source: 'Diário do Minho', url: GN('site:diariodominho.pt'), gn: true }],
+  BRG: [{ source: 'O Minho', url: 'https://ominho.pt/feed/' }, { source: 'Correio do Minho', scrape: true, home: 'https://correiodominho.pt/', linkRe: /correiodominho\.pt\/noticias\/[^/]+\/\d+$/ }, { source: 'Diário do Minho', scrape: true, home: 'https://www.diariodominho.pt/', linkRe: /diariodominho\.pt\/[a-z-]+\/(?:[a-z-]+\/)?20\d\d-\d\d-\d\d-/ }],
   VCT: [{ source: 'O Minho', url: 'https://ominho.pt/feed/' }],
 };
 
@@ -86,11 +86,44 @@ async function addCovers(list) {
   return list;
 }
 
+// Correio do Minho e Diário do Minho não têm RSS: lê a página inicial do jornal e, de cada notícia,
+// o título, o resumo e a capa (og:*) da própria página.
+const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const getHtml = async (u) => (await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; rss-reader)' }, signal: AbortSignal.timeout(15000) })).text();
+const meta = (html, prop) => { const m = html.match(new RegExp(`<meta[^>]+(?:property|name)="${prop}"[^>]+content="([^"]*)"`, 'i')); return m ? text(m[1]) : ''; };
+const ptDate = (s) => { const m = s.match(/(\d{1,2})\s+(?:de\s+)?([A-Za-zçÇ]+)\s+(?:de\s+)?(20\d\d)/); if (!m) return 0; const mo = MESES.indexOf(m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')); return mo < 0 ? 0 : new Date(+m[3], mo, +m[1], 12).getTime(); };
+async function scrapeSite({ source, home, linkRe, max = 15 }) {
+  const html = await getHtml(home);
+  const found = new Map();
+  for (const m of html.matchAll(/href="([^"#]+)"/g)) {
+    const u = new URL(ent(m[1]), home).href; if (!linkRe.test(u) || found.has(u)) continue;
+    found.set(u, ptDate(html.slice(m.index, m.index + 600))); // data que a página inicial mostra junto ao link
+  }
+  // mais recentes primeiro: Correio pelo número no fim do endereço, Diário pela data no endereço
+  const key = (u) => Number((u.match(/\/(\d+)$/) || [])[1]) || Date.parse((u.match(/(20\d\d-\d\d-\d\d)/) || [])[1]) || 0;
+  const links = [...found.keys()].sort((a, b) => key(b) - key(a)).slice(0, max);
+  const out = [];
+  for (let i = 0; i < links.length; i += 6) {
+    out.push(...await Promise.all(links.slice(i, i + 6).map(async (url) => {
+      try {
+        const p = await getHtml(url);
+        const title = (meta(p, 'og:title') || '').replace(/\s+-\s+(Correio do Minho|Diário do Minho)$/i, '');
+        const iso = p.match(/(20\d\d-\d\d-\d\d)[ T](\d\d:\d\d)/);
+        let date = (iso && Date.parse(`${iso[1]}T${iso[2]}:00`)) || found.get(url) || Date.now();
+        if (date > Date.now()) date = Date.now();
+        const image = meta(p, 'og:image');
+        return title ? { source, title, summary: meta(p, 'og:description').slice(0, 260), url, date, image: /^https:/.test(image) && !BAD_IMG.test(image) ? image : '' } : null;
+      } catch { return null; }
+    })));
+  }
+  return out.filter(Boolean);
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function gather(feeds, max = 40) {
   const out = [];
   for (const f of feeds) {
-    try { const items = await readFeed(f); console.log(`${f.source}: ${items.length}`); out.push(...items); }
+    try { const items = f.scrape ? await scrapeSite(f) : await readFeed(f); console.log(`${f.source}: ${items.length}`); out.push(...items); }
     catch (e) { console.warn(`${f.source} (${f.url}): ${e.message}`); }
     if (f.gn) await sleep(800);
   }
@@ -104,7 +137,7 @@ for (const [cc, feeds] of Object.entries(NATIONAL)) result.countries[cc] = { nat
 result.countries.PT.regions = {};
 for (const [code, name] of Object.entries(DISTRICTS)) {
   const q = code === 'ACORES' || code === 'MADEIRA' ? name : `"${name}" distrito OR concelho OR câmara`;
-  result.countries.PT.regions[code] = await gather([...(REGIONAL[code] || []), { source: 'Google News', url: GN(q), gn: true }], 25);
+  result.countries.PT.regions[code] = await gather([...(REGIONAL[code] || []), { source: 'Google News', url: GN(q), gn: true }], REGIONAL[code] ? 45 : 25);
 }
 mkdirSync('public/data', { recursive: true });
 writeFileSync('public/data/noticias.json', JSON.stringify(result));
