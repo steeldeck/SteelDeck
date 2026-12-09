@@ -157,7 +157,7 @@ function Reader({ docId, startPage, onClose }) {
   const [imgUrl, setImgUrl] = useState(null);
   const [page, setPage] = useState(startPage || 1);
   const [zoom, setZoom] = useState(1); // 1 = ajustado
-  const [fit, setFit] = useState(() => localStorage.getItem('rd_fit') || 'width'); // 'width' | 'height'
+  const [fit, setFit] = useState(() => localStorage.getItem('rd_fit') || (window.innerWidth > window.innerHeight ? 'height' : 'width')); // 'width' | 'height' (ecrã deitado/PC: página inteira)
   const [night, setNight] = useState(() => localStorage.getItem('rd_night') === '1');
   const [instant, setInstant] = useState(() => localStorage.getItem('rd_instant') === '1');
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem('rd_font')) || 16);
@@ -236,8 +236,8 @@ function Reader({ docId, startPage, onClose }) {
     if (!pdf || !stageRef.current) return;
     const p = await pdf.getPage(Math.min(page, pdf.numPages));
     const base = p.getViewport({ scale: 1 });
-    const W = stageRef.current.clientWidth - 8; const H = stageRef.current.clientHeight - 8;
-    const fitScale = fit === 'height' ? Math.min(H / base.height, W / base.width) : W / base.width;
+    const W = stageRef.current.clientWidth - 8; const H = stageRef.current.clientHeight - 8 - (chrome ? 108 : 0); // barras por cima da página
+    const fitScale = fit === 'height' ? Math.min(H / base.height, W / base.width) : Math.min(W, 1000) / base.width; // largura limitada a 1000 px no PC
     const css = fitScale * zoom;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const vp = p.getViewport({ scale: css * dpr });
@@ -248,8 +248,8 @@ function Reader({ docId, startPage, onClose }) {
     setDrawn(page);
     // páginas vizinhas já desenhadas em imagem, para a folha virar sem esperas
     for (const n of [page + 1, page - 1]) snap(n, css).catch(() => {});
-  }, [pdf, page, zoom, fit]);
-  useEffect(() => { draw(); }, [draw, fs, chrome]);
+  }, [pdf, page, zoom, fit, chrome]);
+  useEffect(() => { draw(); }, [draw, fs]);
   useEffect(() => { const r = () => draw(); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, [draw]);
 
   useEffect(() => { if (doc) setMeta(`last|${docId}`, page).catch(() => {}); }, [doc, docId, page]); // progresso
