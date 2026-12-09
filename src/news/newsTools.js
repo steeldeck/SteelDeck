@@ -2,7 +2,7 @@
 // e a página (src/tabs/NoticiasTab.jsx). Mesmo padrão das outras abas (economyTools, strikesTools): um store externo
 // lido com useSyncExternalStore, ações puras exportadas e eventos de janela para pedir trabalho à página.
 //
-// Aqui vivem também as funções puras que a página usa: limpeza de texto (HTML cru dos RSS), categoria, "última hora",
+// Aqui vivem também as funções puras que a página usa: limpeza de texto (HTML cru dos RSS), categoria,
 // a filtragem combinada (filterNews) e os "Guardados" persistidos em localStorage (steeldeck_saved_news).
 import { useSyncExternalStore } from 'react';
 
@@ -15,13 +15,12 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Notícia já limpa e classificada, pronta para a página.
- * @typedef {NewsItem & { id: string, category: NewsCategoryId, breaking: boolean }} NewsArticle
+ * @typedef {NewsItem & { id: string, category: NewsCategoryId }} NewsArticle
  */
 
 /**
  * Filtros combináveis aplicados por filterNews (todos em simultâneo, E lógico).
  * @typedef {Object} NewsFilters
- * @property {boolean} onlyBreakingNews        só "última hora / urgentes"
  * @property {NewsCategoryId|null} selectedCategory
  * @property {string|null} selectedSource      nome da fonte tal como aparece no cartão
  * @property {string} searchQuery              termo (título, resumo, fonte), sem distinguir acentos/maiúsculas
@@ -37,7 +36,6 @@ import { useSyncExternalStore } from 'react';
  *   savedItems: NewsArticle[],
  *   sources: Array<[string, number]>,
  *   categories: Array<[NewsCategoryId, number]>,
- *   breakingCount: number,
  *   loading: boolean,
  *   lastSync: number|null,
  *   justSynced: boolean,
@@ -118,15 +116,6 @@ export function categoryOf(a, fallback = 'mundo') {
   return PT_MARK.test(x) ? 'portugal' : fallback;
 }
 
-const BREAKING_RE = /\b(ultima hora|urgente|breaking|alerta|em direto|ao minuto|agora mesmo|de emergencia)\b/;
-const BREAKING_WINDOW = 60 * 60000; // "última hora" = publicada na última hora
-/**
- * Última hora / urgente: palavra de alerta no título/resumo, ou publicada há menos de uma hora.
- * @param {Pick<NewsItem,'title'|'summary'|'date'>} a
- * @param {number} [now]
- */
-export const isBreakingNews = (a, now = Date.now()) => BREAKING_RE.test(normTxt(`${a.title} ${a.summary || ''}`)) || (a.date > 0 && now - a.date >= -5 * 60000 && now - a.date < BREAKING_WINDOW);
-
 /** Identificador estável de uma notícia (URL; sem URL, fonte + título). */
 export const newsId = (a) => (a.url ? a.url : `${normTxt(a.source)}|${normTxt(a.title)}`);
 
@@ -137,10 +126,9 @@ export const newsId = (a) => (a.url ? a.url : `${normTxt(a.source)}|${normTxt(a.
  * @returns {NewsArticle[]}
  */
 export function prepareNews(items, fallbackCategory) {
-  const now = Date.now();
   return (items || []).map((it) => {
     const clean = { ...it, title: sanitizeNewsText(it.title), summary: sanitizeNewsText(it.summary), source: sanitizeNewsText(it.source) || '—' };
-    return { ...clean, id: newsId(clean), category: categoryOf(clean, fallbackCategory), breaking: isBreakingNews(clean, now) };
+    return { ...clean, id: newsId(clean), category: categoryOf(clean, fallbackCategory) };
   }).filter((a) => a.title);
 }
 
@@ -152,23 +140,21 @@ export function prepareNews(items, fallbackCategory) {
  */
 export function filterNews(base, f) {
   const q = normTxt(f.searchQuery.trim());
-  return base.filter((a) => (!f.onlyBreakingNews || a.breaking)
-    && (!f.selectedCategory || a.category === f.selectedCategory)
+  return base.filter((a) => (!f.selectedCategory || a.category === f.selectedCategory)
     && (!f.selectedSource || a.source === f.selectedSource)
     && (!q || normTxt(`${a.title} ${a.summary} ${a.source}`).includes(q)));
 }
 
 /**
- * Contagens por fonte e por categoria (para os submenus), mais as de última hora.
+ * Contagens por fonte e por categoria (para os submenus).
  * @param {NewsArticle[]} base
  */
 export function newsFacets(base) {
-  const src = new Map(); const cat = new Map(); let breaking = 0;
-  for (const a of base) { src.set(a.source, (src.get(a.source) || 0) + 1); cat.set(a.category, (cat.get(a.category) || 0) + 1); if (a.breaking) breaking++; }
+  const src = new Map(); const cat = new Map();
+  for (const a of base) { src.set(a.source, (src.get(a.source) || 0) + 1); cat.set(a.category, (cat.get(a.category) || 0) + 1); }
   return {
     sources: /** @type {Array<[string, number]>} */ ([...src].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
     categories: /** @type {Array<[NewsCategoryId, number]>} */ (NEWS_CATEGORIES.filter((c) => cat.has(c.id)).map((c) => [c.id, cat.get(c.id)])),
-    breakingCount: breaking,
   };
 }
 
@@ -188,7 +174,6 @@ function writeSaved(items) { try { localStorage.setItem(SAVED_KEY, JSON.stringif
 const initialSaved = typeof localStorage !== 'undefined' ? readSaved() : [];
 /** @type {NewsToolsState} */
 let state = {
-  onlyBreakingNews: false,
   selectedCategory: null,
   selectedSource: null,
   searchQuery: '',
@@ -199,7 +184,6 @@ let state = {
   savedNewsIds: initialSaved.map((a) => a.id),
   sources: [],
   categories: [],
-  breakingCount: 0,
   loading: false,
   lastSync: null,
   justSynced: false,
@@ -235,8 +219,6 @@ export function reportNewsLoading(loading, ok = true) {
 }
 
 // ── handlers do menu ≡ (nomes do contrato da aba) ──
-/** 🚨 Alterna "só última hora / urgentes". */
-export const onToggleBreakingNews = () => set({ onlyBreakingNews: !state.onlyBreakingNews });
 /** 🏷️ Escolhe a categoria (null = TODAS). @param {NewsCategoryId|null} selectedCategory */
 export const onSelectCategory = (selectedCategory) => set({ selectedCategory });
 /** 📰 Escolhe a fonte (null = TODAS). @param {string|null} selectedSource */
@@ -252,9 +234,9 @@ export const onToggleSavedNews = () => set({ showSavedOnly: !state.showSavedOnly
 /** Abre/fecha um submenu do ≡ (só um de cada vez). @param {'category'|'source'} sub */
 export const toggleNewsSub = (sub) => set({ sub: state.sub === sub ? null : sub });
 /** Há algum filtro a reduzir a lista? */
-export const newsFiltered = (s = state) => s.onlyBreakingNews || !!s.selectedCategory || !!s.selectedSource || !!s.searchQuery.trim();
+export const newsFiltered = (s = state) => !!s.selectedCategory || !!s.selectedSource || !!s.searchQuery.trim();
 /** Repõe todos os filtros (mantém o modo guardados/feed). */
-export const resetNewsFilters = () => set({ onlyBreakingNews: false, selectedCategory: null, selectedSource: null, searchQuery: '', sub: null });
+export const resetNewsFilters = () => set({ selectedCategory: null, selectedSource: null, searchQuery: '', sub: null });
 
 /** Guarda/remove uma notícia dos "Ler depois" (persistido em localStorage). @param {NewsArticle} article */
 export function toggleSavedArticle(article) {

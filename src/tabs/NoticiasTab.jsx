@@ -7,7 +7,7 @@ import { countryName } from '@/geo/country';
 import { noticiasFor, resolvePlace, useNoticiasPrefs, setNoticiasPrefs, DISTRICTS } from '@/api/noticias';
 import { t, locale } from '@/i18n';
 import {
-  useNewsTools, reportNews, reportNewsLoading, prepareNews, filterNews, newsFacets, isBreakingNews, newsFiltered, resetNewsFilters,
+  useNewsTools, reportNews, reportNewsLoading, prepareNews, filterNews, newsFacets, newsFiltered, resetNewsFilters,
   setNewsSearchQuery, closeNewsSearch, toggleSavedArticle, onToggleSavedNews, onNewsRefreshRequest, onNewsSearchFocusRequest, onScrollNewsToTop,
   categoryLabel, NEWS_TOP_ID,
 } from '@/news/newsTools';
@@ -42,11 +42,10 @@ function Thumb({ item }) {
 function Card({ item, saved }) {
   const when = new Date(item.date).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
-    <li className="flex gap-3 p-2.5 rounded-md rd-card" style={item.breaking ? { ...box, border: `1px solid ${RED}66`, boxShadow: `inset 0 0 0 1px rgb(0 0 0 / 0.4), 0 0 10px ${RED}22` } : box}>
+    <li className="flex gap-3 p-2.5 rounded-md rd-card" style={box}>
       <Thumb item={item} />
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="flex items-center gap-1.5 min-w-0">
-          {item.breaking && <span className="shrink-0 px-1 rounded-sm text-[8px] font-bold uppercase tracking-wider" style={{ color: RED, border: `1px solid ${RED}88`, textShadow: `0 0 6px ${RED}` }}>{t('Última hora')}</span>}
           <span className="text-[10px] uppercase tracking-wider truncate flex-1" style={{ color: 'rgb(var(--c) / 0.75)' }}>{item.source} · {t(categoryLabel(item.category))}</span>
           <button type="button" onClick={() => toggleSavedArticle(item)} aria-pressed={saved} aria-label={saved ? t('Remover dos guardados') : t('Guardar para ler depois')}
             title={saved ? t('Remover dos guardados') : t('Guardar para ler depois')} className="shrink-0 p-0.5 -m-0.5 rounded-sm" style={{ color: saved ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.45)', filter: saved ? 'drop-shadow(0 0 4px rgb(var(--c) / 0.7))' : undefined }}>
@@ -133,9 +132,9 @@ export default function NoticiasTab() {
   // feed limpo (sem HTML) e classificado; nunca muta state.items
   const fallbackCategory = level !== 'global' && place.country === 'PT' ? 'portugal' : 'mundo';
   const feed = useMemo(() => prepareNews(state.items, fallbackCategory), [state.items, fallbackCategory]);
-  // base = feed ou guardados (a "última hora" dos guardados é recalculada: o tempo passou desde que foram guardados)
-  const base = useMemo(() => (tools.showSavedOnly ? tools.savedItems.map((a) => ({ ...a, breaking: isBreakingNews(a) })) : feed), [tools.showSavedOnly, tools.savedItems, feed]);
-  const shown = useMemo(() => filterNews(base, tools), [base, tools.onlyBreakingNews, tools.selectedCategory, tools.selectedSource, tools.searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+  // base = feed ou guardados
+  const base = useMemo(() => (tools.showSavedOnly ? tools.savedItems : feed), [tools.showSavedOnly, tools.savedItems, feed]);
+  const shown = useMemo(() => filterNews(base, tools), [base, tools.selectedCategory, tools.selectedSource, tools.searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedSet = useMemo(() => new Set(tools.savedNewsIds), [tools.savedNewsIds]);
   // fontes/categorias/contagens reais para os submenus do ≡
   useEffect(() => { reportNews(newsFacets(base)); }, [base]);
@@ -185,7 +184,6 @@ export default function NoticiasTab() {
           <p className="text-[10px] uppercase tracking-wider mb-2 flex flex-wrap gap-1.5 items-center" style={{ color: 'rgb(var(--c) / 0.7)' }} role="status">
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#ff0000', boxShadow: '0 0 6px #ff0000' }} aria-hidden="true" />
             {tools.showSavedOnly && <span className="px-1.5 rounded-sm" style={chip}>🔖 {t('Guardados')} ({tools.savedNewsIds.length})</span>}
-            {tools.onlyBreakingNews && <span className="px-1.5 rounded-sm" style={{ border: `1px solid ${RED}88`, color: RED }}>🚨 {t('Última hora')}</span>}
             {tools.selectedCategory && <span className="px-1.5 rounded-sm" style={chip}>🏷️ {t(categoryLabel(tools.selectedCategory))}</span>}
             {tools.selectedSource && <span className="px-1.5 rounded-sm" style={chip}>📰 {tools.selectedSource}</span>}
             {tools.searchQuery.trim() && <span className="px-1.5 rounded-sm" style={chip}>«{tools.searchQuery.trim()}»</span>}

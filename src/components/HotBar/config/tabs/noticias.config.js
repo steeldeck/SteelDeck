@@ -1,12 +1,12 @@
 // NOTÍCIAS — feed global, nacional e regional (ecrã em src/tabs/NoticiasTab.jsx; estado em src/news/newsTools.js)
-// Menu ≡ «FERRAMENTAS · NOTÍCIAS»: 7 ferramentas, por esta ordem. Os filtros combinam-se entre si (ver filterNews).
+// Menu ≡ «FERRAMENTAS · NOTÍCIAS»: 6 ferramentas, por esta ordem. Os filtros combinam-se entre si (ver filterNews).
 import { Newspaper } from 'lucide-react';
 import {
-  useNewsTools, onToggleBreakingNews, onSelectCategory, onSelectSource, onFocusNewsSearch, onToggleSavedNews,
+  useNewsTools, onSelectCategory, onSelectSource, onFocusNewsSearch, onToggleSavedNews,
   onRefreshNewsFeed, onScrollNewsToTop, toggleNewsSub, categoryLabel,
 } from '@/news/newsTools';
 import { t } from '@/i18n';
-import { hhmm, queryBadge, countBadge, allOption } from '../helpers';
+import { hhmm, queryBadge, allOption } from '../helpers';
 
 const LIST = 'noticias-lista'; // secção da lista de cartões (destacada depois de filtrar)
 
@@ -20,16 +20,10 @@ export default {
   tab: { id: 'noticias', path: '/noticias', label: 'Notícias', icon: Newspaper },
   ariaLabel: 'Ferramentas das notícias',
   minWidth: 240,
-  fitViewport: true, // 7 itens + submenus: altura limitada ao ecrã, com scroll interno e barra âmbar
+  fitViewport: true, // 6 itens + submenus: altura limitada ao ecrã, com scroll interno e barra âmbar
   useContext: useNewsTools,
   items: [
-    // 1. 🚨 Última hora / urgentes (indicador vermelho quando há notícias de última hora)
-    { id: 'breaking', label: 'Última hora / Urgentes', symbol: '🚨', toggle: true, shortcut: 'u',
-      isActive: (/** @type {S} */ s) => s.onlyBreakingNews, alert: (/** @type {S} */ s) => s.breakingCount > 0,
-      badge: (/** @type {S} */ s) => countBadge(s.onlyBreakingNews, s.breakingCount),
-      run: (_s, api) => { onToggleBreakingNews(); api.focus(LIST); } },
-
-    // 2. 🏷️ Filtrar por categoria (chips inline com as categorias presentes no feed)
+    // 1. 🏷️ Filtrar por categoria (chips inline com as categorias presentes no feed)
     { id: 'category', label: 'Filtrar por categoria', symbol: '🏷️',
       isActive: (/** @type {S} */ s) => !!s.selectedCategory,
       badge: (/** @type {S} */ s) => t(categoryLabel(s.selectedCategory)).toUpperCase(),
@@ -44,7 +38,7 @@ export default {
         onPick: (o, _s, api) => { onSelectCategory(/** @type {any} */ (o.id)); toggleNewsSub('category'); api.goSection(LIST); },
       } },
 
-    // 3. 📰 Filtrar por fonte (lista gerada a partir das fontes reais carregadas)
+    // 2. 📰 Filtrar por fonte (lista gerada a partir das fontes reais carregadas)
     { id: 'source', label: 'Filtrar por fonte', symbol: '📰',
       isActive: (/** @type {S} */ s) => !!s.selectedSource,
       badge: (/** @type {S} */ s) => (s.selectedSource ? s.selectedSource.toUpperCase() : t('TODAS')),
@@ -58,22 +52,22 @@ export default {
         onPick: (o, _s, api) => { onSelectSource(o.id); toggleNewsSub('source'); api.goSection(LIST); },
       } },
 
-    // 4. 🔍 Pesquisar: fecha o menu e abre/foca a barra de pesquisa no topo da aba (com ✕ para limpar)
+    // 3. 🔍 Pesquisar: fecha o menu e abre/foca a barra de pesquisa no topo da aba (com ✕ para limpar)
     { id: 'search', label: 'Pesquisar / Palavra-chave', symbol: '🔍', shortcut: 's',
       isActive: (/** @type {S} */ s) => !!s.searchQuery.trim(), badge: (/** @type {S} */ s) => queryBadge(s.searchQuery),
       run: () => onFocusNewsSearch() },
 
-    // 5. 🔖 Guardados / ler depois (persistidos em localStorage: steeldeck_saved_news)
+    // 4. 🔖 Guardados / ler depois (persistidos em localStorage: steeldeck_saved_news)
     { id: 'saved', label: 'Guardados / Ler depois', symbol: '🔖', toggle: true, shortcut: 'g',
       isActive: (/** @type {S} */ s) => s.showSavedOnly, badge: (/** @type {S} */ s) => `(${s.savedNewsIds.length})`,
       run: (_s, api) => { onToggleSavedNews(); api.focus(LIST); } },
 
-    // 6. ↻ Atualizar feed (o menu fica aberto para se ver o estado da sincronização)
+    // 5. ↻ Atualizar feed (o menu fica aberto para se ver o estado da sincronização)
     { id: 'refresh', label: 'Atualizar feed', symbol: '↻', shortcut: 'r', keepOpen: true,
       busy: (/** @type {S} */ s) => s.loading, disabledWhen: (/** @type {S} */ s) => s.loading, badge: refreshBadge,
       run: () => onRefreshNewsFeed() },
 
-    // 7. ↑ Voltar ao topo (scroll suave; espera o menu sair)
+    // 6. ↑ Voltar ao topo (scroll suave; espera o menu sair)
     { id: 'top', label: 'Voltar ao topo', symbol: '↑', runDelay: 120, run: () => onScrollNewsToTop() },
   ],
 };
