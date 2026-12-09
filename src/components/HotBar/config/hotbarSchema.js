@@ -77,6 +77,8 @@
  * @property {(ctx: HotBarCtx) => ({text: string, color?: string} | null)} [status]  linha de estado acima dos itens
  * @property {(ctx: HotBarCtx) => boolean} [fabAlert]       ponto vermelho no botão ≡
  * @property {number} [minWidth]                            largura mínima dos itens (px)
+ * @property {boolean} [fitViewport]                        menu com altura limitada ao ecrã visível (100dvh, acima do ≡ e da barra inferior),
+ *                                                          scroll interno e barra de scroll âmbar (abas com muitos itens/submenus)
  * @property {HotBarItemConfig[]} [items]                   sem itens -> o menu mostra a navegação entre abas
  */
 

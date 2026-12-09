@@ -7,6 +7,15 @@ import HotBarMenuItem from './HotBarMenuItem';
 import { runItem } from './hotbarActions';
 import { val } from './config/hotbarSchema';
 
+// config.fitViewport: nunca passa do ecrã visível (dvh desconta as barras do browser móvel) nem desce sobre o ≡/barra inferior
+const FIT_STYLE = {
+  bottom: '136px',
+  maxHeight: 'min(70vh, calc(100dvh - 136px - env(safe-area-inset-top, 0px) - 12px))',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
+  paddingRight: '4px',
+};
+
 const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 export default function HotBarMenu({ open, config, items, ctx, api, title }) {
@@ -46,8 +55,8 @@ export default function HotBarMenu({ open, config, items, ctx, api, title }) {
           data-hotbar-menu=""
           role="group"
           aria-label={t(config.ariaLabel)}
-          className="fixed z-50 right-4 flex flex-col gap-1.5 no-scrollbar"
-          style={{ bottom: '136px', maxHeight: '62vh', overflowY: 'auto' }}
+          className={`fixed z-50 right-4 flex flex-col gap-1.5 ${config.fitViewport ? 'hotbar-scroll' : 'no-scrollbar'}`}
+          style={config.fitViewport ? FIT_STYLE : { bottom: '136px', maxHeight: '62vh', overflowY: 'auto' }}
         >
           {title && <p className="px-1 text-[10px] uppercase tracking-widest text-right font-bold" style={{ color: config.titleColor || 'rgb(var(--c) / 0.6)', textShadow: config.titleColor ? `0 0 8px ${config.titleColor}88` : undefined }}>{title}</p>}
           {status?.text && (

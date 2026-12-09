@@ -97,7 +97,7 @@ export default function HotBarMenuItem({ item, ctx, api, index, minWidth = 220 }
         }}
       >
         {item.symbol
-          ? <span className="w-8 text-center text-sm font-bold tabular-nums" aria-hidden="true" style={{ color: item.symbolColor, textShadow: tone?.bg ? `0 0 8px ${RED}` : undefined }}>{item.symbol}</span>
+          ? <span className={`w-8 text-center text-sm font-bold tabular-nums ${busy ? 'animate-spin' : ''}`} aria-hidden="true" style={{ color: item.symbolColor, textShadow: tone?.bg ? `0 0 8px ${RED}` : undefined }}>{item.symbol}</span>
           : Icon && <Icon size={16} className={busy ? 'animate-spin' : ''} aria-hidden="true" />}
         <span className="text-xs uppercase tracking-wider flex-1 text-left">{label}</span>
         {badge?.text && (
