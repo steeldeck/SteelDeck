@@ -1,9 +1,10 @@
 // Definições > Cópia de segurança: ID do utilizador, Exportar tudo (pasta ou descarga), Enviar por email e Importar tudo.
 import React, { useRef, useState } from 'react';
 import { DatabaseBackup, Download, Upload, Mail, Pencil, Check, X, FolderDown } from 'lucide-react';
-import { getUserId, setUserId, createBackup, saveBackupFile, shareBackupByEmail, readBackup, restoreBackup } from './backupManager';
+import { getUserId, setUserId } from './backupManager';
+import { useBackupFlow, exportToDevice, emailBackup, openBackupFile, setIncludeMaps } from './backupFlow';
 import { t } from '@/i18n';
-import RestoreDialog from './RestoreDialog';
+import BackupDialogs from './BackupDialogs';
 
 const box = { background: 'rgb(var(--cd) / 0.4)', border: '1px solid rgb(var(--c) / 0.2)' };
 const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c) / 0.3)', color: 'rgb(var(--c))' };
@@ -13,45 +14,15 @@ export default function BackupSection() {
   const [uid, setUid] = useState(getUserId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(uid);
-  const [includeMaps, setIncludeMaps] = useState(false);
-  const [busy, setBusy] = useState('');
-  const [msg, setMsg] = useState(null); // { text, err }
-  const [pending, setPending] = useState(null); // backup lido, à espera de Substituir / Fundir
+  const flow = useBackupFlow(); const { busy, includeMaps } = flow;
+  const [idMsg, setIdMsg] = useState(null);
+  const msg = idMsg || flow.msg;
   const fileRef = useRef(null);
-  const say = (text, err = false) => setMsg({ text, err });
-
+  const say = (text, err = false) => setIdMsg({ text, err });
   const saveId = () => { try { setUid(setUserId(draft)); setEditing(false); say(t('✔ ID atualizado.')); } catch (e) { say(e.message, true); } };
-  const make = async () => createBackup({ includeMaps, onProgress: (m) => setBusy(m) });
-
-  const exportAll = async () => {
-    setBusy(t('A preparar o backup…')); setMsg(null);
-    try {
-      const { file } = await make();
-      const r = await saveBackupFile(file);
-      if (r.method === 'cancelled') say(t('Cancelado.'));
-      else say(r.method === 'folder' ? t('✔ Backup guardado em {p} ({s}).', { p: r.path, s: MB(file.size) }) : t('✔ Backup descarregado: {p} ({s}). Guarda-o num sítio seguro (nuvem, PC ou cartão).', { p: r.path, s: MB(file.size) }));
-    } catch (e) { say(t('Não foi possível criar o backup: {e}', { e: e.message }), true); } finally { setBusy(''); }
-  };
-  const email = async () => {
-    setBusy(t('A preparar o backup…')); setMsg(null);
-    try {
-      const { file, summary } = await make();
-      const r = await shareBackupByEmail(file, summary);
-      say(r.method === 'share' ? t('✔ Backup partilhado.') : r.method === 'mailto' ? t('Abri o email com o assunto preenchido. O ficheiro foi descarregado: anexa-o antes de enviar.') : t('Cancelado.'));
-    } catch (e) { say(e.message, true); } finally { setBusy(''); }
-  };
-  const pick = async (file) => {
-    if (!file) return; setMsg(null); setBusy(t('A verificar o ficheiro…'));
-    try { setPending(await readBackup(file)); } catch (e) { say(e.message, true); } finally { setBusy(''); if (fileRef.current) fileRef.current.value = ''; }
-  };
-  const restore = async (mode) => {
-    const b = pending; setPending(null); setBusy(t('A restaurar…'));
-    try {
-      const r = await restoreBackup(b, mode, (m) => setBusy(m));
-      say(t('✔ Restauro concluído ({n} registos). A app vai recarregar…', { n: r.written }));
-      setTimeout(() => location.reload(), 1500);
-    } catch (e) { say(t('O restauro falhou: {e}', { e: e.message }), true); } finally { setBusy(''); }
-  };
+  const exportAll = () => { setIdMsg(null); exportToDevice(); };
+  const email = () => { setIdMsg(null); emailBackup(); };
+  const pick = (file) => { setIdMsg(null); if (file) openBackupFile(file); if (fileRef.current) fileRef.current.value = ''; };
 
   return (
     <section id="set-backup" className="p-3 rounded-sm mb-4" style={box}>
@@ -99,8 +70,8 @@ export default function BackupSection() {
       {busy && <p role="status" className="text-[11px] mt-2 animate-pulse" style={{ color: '#ffaa00' }}>{busy}</p>}
       {msg && <p role="status" className="text-[11px] mt-2" style={{ color: msg.err ? '#ef4444' : '#ffaa00' }}>{msg.text}</p>}
 
-      {/* Confirmação do restauro: substituir ou fundir */}
-      <RestoreDialog pending={pending} onPick={restore} onCancel={() => setPending(null)} />
+      {/* palavra-passe, escolha do email e confirmação do restauro */}
+      <BackupDialogs />
     </section>
   );
 }

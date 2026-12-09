@@ -1,15 +1,23 @@
-// Cópia de segurança completa da app num único ficheiro .zip (fflate, já incluído na app — sem servidores):
-//   manifest.json          -> versão, data, ID do utilizador, lista de bases de dados e esquema de cada store
-//   localStorage.json      -> todas as chaves (definições, pinos, conversas, ativos, filtros…)
-//   idb/<base>/<store>.json -> registos de cada IndexedDB (documentos, músicas, mapas offline opcionais)
-//   blobs/<n>              -> ficheiros binários (PDF, imagens, áudio, mosaicos…) referenciados pelos registos
-// Restauro: valida o ficheiro e pergunta se SUBSTITUI os dados atuais ou FUNDE com os existentes.
-import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
+// Cópia de segurança da app num .zip protegido por palavra-passe (AES-256 WinZip, src/backup/zipCrypto.js — sem servidores):
+//   manifest.json                 -> versão, data, ID do utilizador, bases de dados e esquema de cada store
+//   tema/tema.json                -> tema e aspeto que o utilizador estava a usar
+//   idu/idu.json                  -> ficha IDU (identificação, contactos de emergência, ficha médica)
+//   api/chaves.json               -> chaves API e modo da IA
+//   radios/memorias.json          -> memórias e países dos rádios
+//   dados/localStorage.json, dados/idb/<base>/<store>.json, dados/blobs/<n> -> tudo o resto (é daqui que o restauro lê)
+// Ficam de fora: ROMs dos jogos e documentos da Base de Conhecimento (só entra o GUIA DE SOBREVIVÊNCIA STEELDECK).
+// Restauro: pede a palavra-passe, valida e pergunta se SUBSTITUI os dados atuais ou FUNDE com os existentes.
+import { unzipSync, strToU8, strFromU8 } from 'fflate';
 import { t } from '@/i18n';
+import { zipEncrypted, unzipEncrypted, isEncryptedZip, WrongPassword } from './zipCrypto';
 
 export const BACKUP_FORMAT = 'steeldeck-backup';
-export const BACKUP_VERSION = 1;
-const APP_DBS = ['pipboy_kb', 'pipboy_music', 'steeldeck_maps']; // bases conhecidas (o browser pode listar mais)
+export const BACKUP_VERSION = 2;
+const APP_DBS = ['pipboy_kb', 'pipboy_music', 'steeldeck_maps'];
+// fora do backup: ROMs dos jogos e os documentos da Base de Conhecimento (só fica o GUIA DE SOBREVIVÊNCIA STEELDECK)
+const SKIP_DBS = ['steeldeck_roms'];
+const GUIDE_FILE = 'GUIA DE SOBREVIVENCIA STEELDECK.pdf';
+const KEEP_ROW = { pipboy_kb: { docs: (k, v) => !!v?.system || String(k).startsWith(`${GUIDE_FILE}|`), files: (k) => String(k).startsWith(`${GUIDE_FILE}|`) } };
 const MAPS_DB = 'steeldeck_maps';
 const USER_KEY = 'sd_user_id';
 
@@ -42,7 +50,7 @@ function openExisting(name) {
 async function dbNames() {
   const names = new Set(APP_DBS);
   try { if (indexedDB.databases) for (const d of await indexedDB.databases()) if (d.name) names.add(d.name); } catch { /* browser sem a função */ }
-  return [...names];
+  return [...names].filter((n) => !SKIP_DBS.includes(n));
 }
 
 // Converte valores com Blobs / TypedArrays / Datas para JSON + ficheiros binários
@@ -80,7 +88,8 @@ async function dumpDb(name, blobs, onProgress) {
     const rows = [];
     await new Promise((res, rej) => {
       const c = st.openCursor();
-      c.onsuccess = (e) => { const cur = e.target.result; if (!cur) { res(); return; } rows.push({ k: encodeValue(cur.key, blobs), v: encodeValue(cur.value, blobs) }); cur.continue(); };
+      const keep = KEEP_ROW[name]?.[sn];
+      c.onsuccess = (e) => { const cur = e.target.result; if (!cur) { res(); return; } if (keep && !keep(cur.key, cur.value)) { cur.continue(); return; } rows.push({ k: encodeValue(cur.key, blobs), v: encodeValue(cur.value, blobs) }); cur.continue(); };
       c.onerror = () => rej(c.error);
     });
     data[sn] = rows; onProgress?.(`${name}/${sn}: ${rows.length}`);
@@ -91,11 +100,19 @@ async function dumpDb(name, blobs, onProgress) {
 
 // ---------- EXPORTAR TUDO ----------
 // opts.includeMaps: inclui os mapas offline (podem ser centenas de MB)
-export async function createBackup({ includeMaps = false, onProgress } = {}) {
+export async function createBackup({ includeMaps = false, password, onProgress } = {}) {
+  if (!password || password.length < 4) throw new Error(t('A palavra-passe tem de ter pelo menos 4 caracteres.'));
   const userId = getUserId();
   const blobs = []; const files = {};
   const ls = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); ls[k] = localStorage.getItem(k); }
-  files['localStorage.json'] = strToU8(JSON.stringify(ls));
+  files['dados/localStorage.json'] = strToU8(JSON.stringify(ls));
+  // pastas à parte, fáceis de encontrar quando se abre o zip
+  const pick = (keys) => Object.fromEntries(keys.filter((k) => ls[k] != null).map((k) => { try { return [k, JSON.parse(ls[k])]; } catch { return [k, ls[k]]; } }));
+  let settings = {}; try { settings = JSON.parse(ls.pb_settings || '{}'); } catch { /* */ }
+  files['tema/tema.json'] = strToU8(JSON.stringify({ theme: settings.theme ?? null, mascot: settings.mascot ?? null, definicoes: settings }, null, 2));
+  files['idu/idu.json'] = strToU8(JSON.stringify(pick(['sd_idu']), null, 2));
+  files['api/chaves.json'] = strToU8(JSON.stringify(pick(['pb_ai_config', 'sd_ai_mode']), null, 2));
+  files['radios/memorias.json'] = strToU8(JSON.stringify(pick(['rf_memories_v3', 'rf_countries']), null, 2));
   const dbs = [];
   for (const name of await dbNames()) {
     if (name === MAPS_DB && !includeMaps) continue;
@@ -103,19 +120,18 @@ export async function createBackup({ includeMaps = false, onProgress } = {}) {
     const d = await dumpDb(name, blobs, onProgress).catch(() => null);
     if (!d) continue;
     dbs.push(d.schema);
-    for (const [sn, rows] of Object.entries(d.data)) files[`idb/${name}/${sn}.json`] = strToU8(JSON.stringify(rows));
+    for (const [sn, rows] of Object.entries(d.data)) files[`dados/idb/${name}/${sn}.json`] = strToU8(JSON.stringify(rows));
   }
   onProgress?.(t('A juntar {n} ficheiros…', { n: blobs.length }));
-  for (let i = 0; i < blobs.length; i++) files[`blobs/${i}`] = [new Uint8Array(await blobs[i].arrayBuffer()), { level: 0 }]; // binários já vêm comprimidos
+  for (let i = 0; i < blobs.length; i++) files[`dados/blobs/${i}`] = new Uint8Array(await blobs[i].arrayBuffer());
   const created = new Date();
   const manifest = {
     format: BACKUP_FORMAT, version: BACKUP_VERSION, app: 'SteelDeck', appVersion: (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : document.querySelector('meta[name="sd-version"]')?.content) || 'web',
     userId, created: created.toISOString(), includeMaps, databases: dbs, blobs: blobs.length,
-    counts: { localStorage: Object.keys(ls).length, records: dbs.reduce((s, d) => s + d.stores.reduce((acc, st) => acc + (JSON.parse(strFromU8(files[`idb/${d.name}/${st.name}.json`])).length), 0), 0) },
+    counts: { localStorage: Object.keys(ls).length, records: dbs.reduce((s, d) => s + d.stores.reduce((acc, st) => acc + (JSON.parse(strFromU8(files[`dados/idb/${d.name}/${st.name}.json`])).length), 0), 0) },
   };
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2));
-  onProgress?.(t('A comprimir…'));
-  const zip = zipSync(files, { level: 6 });
+  const zip = await zipEncrypted(files, password, (i, n) => onProgress?.(t('A encriptar {i}/{n}…', { i, n })));
   const p2 = (n) => String(n).padStart(2, '0');
   const stamp = `${created.getFullYear()}-${p2(created.getMonth() + 1)}-${p2(created.getDate())}_${p2(created.getHours())}-${p2(created.getMinutes())}`;
   const name = `backup_${safeId(userId)}_${stamp}.zip`;
@@ -160,25 +176,46 @@ export function downloadFile(file) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
 }
 
-// ---------- ENVIAR POR EMAIL (Web Share com anexo; senão mailto + descarga) ----------
-export async function shareBackupByEmail(file, summary) {
+// ---------- ENVIAR POR EMAIL ----------
+// 'share': partilha do sistema (telemóvel) com o ficheiro já anexado.
+// gmail / outlook / yahoo / mailto: abre a escrita do email com assunto e texto; o .zip é descarregado para anexar
+// (nenhum serviço de email deixa um site anexar ficheiros sozinho).
+export const EMAIL_PROVIDERS = [
+  { id: 'gmail', label: 'Gmail', url: (s, b) => `https://mail.google.com/mail/?view=cm&fs=1&su=${s}&body=${b}` },
+  { id: 'outlook', label: 'Outlook / Hotmail', url: (s, b) => `https://outlook.live.com/mail/0/deeplink/compose?subject=${s}&body=${b}` },
+  { id: 'yahoo', label: 'Yahoo Mail', url: (s, b) => `https://compose.mail.yahoo.com/?subject=${s}&body=${b}` },
+  { id: 'mailto', label: 'App de email do dispositivo', url: (s, b) => `mailto:?subject=${s}&body=${b}` },
+];
+export const canShareFile = (file) => !!(navigator.canShare && navigator.canShare({ files: [file || new File([''], 'x.zip', { type: 'application/zip' })] }));
+export async function shareBackupByEmail(file, summary, provider = 'mailto') {
   const date = new Date().toLocaleDateString('pt-PT');
   const subject = `Backup App Sobrevivência - ID: ${getUserId()} - ${date}`;
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (provider === 'share') {
     try { await navigator.share({ files: [file], title: subject, text: `${subject}\n\n${summary}` }); return { method: 'share' }; }
-    catch (e) { if (e?.name === 'AbortError') return { method: 'cancelled' }; }
+    catch (e) { if (e?.name === 'AbortError') return { method: 'cancelled' }; provider = 'mailto'; }
   }
-  downloadFile(file); // o utilizador anexa o ficheiro que acabou de descarregar
-  const body = `${summary}\n\nO ficheiro "${file.name}" foi descarregado para este dispositivo (pasta Transferências). Anexa-o a este email antes de enviar.`;
-  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  return { method: 'mailto' };
+  const p = EMAIL_PROVIDERS.find((x) => x.id === provider) || EMAIL_PROVIDERS[3];
+  downloadFile(file);
+  const body = `${summary}\n\nO ficheiro "${file.name}" foi descarregado para este dispositivo (pasta Transferências). Anexa-o a este email antes de enviar.\nO ficheiro está protegido por palavra-passe: não a escrevas neste email.`;
+  const url = p.url(encodeURIComponent(subject), encodeURIComponent(body));
+  if (p.id === 'mailto') window.location.href = url; else window.open(url, '_blank', 'noopener');
+  return { method: 'compose', provider: p.label };
 }
 
 // ---------- IMPORTAR TUDO ----------
 // Lê e valida o ficheiro. Devolve { manifest, files } ou lança erro com a razão.
-export async function readBackup(file) {
-  let files;
-  try { files = unzipSync(new Uint8Array(await file.arrayBuffer())); } catch { throw new Error(t('O ficheiro não é um .zip válido.')); }
+export class NeedPassword extends Error {}
+export const needsPassword = async (file) => isEncryptedZip(new Uint8Array(await file.arrayBuffer()));
+export async function readBackup(file, password) {
+  let files; const buf = new Uint8Array(await file.arrayBuffer());
+  if (isEncryptedZip(buf)) {
+    if (!password) throw new NeedPassword(t('Este backup está protegido. Escreve a palavra-passe.'));
+    try { files = await unzipEncrypted(buf, password); } catch (e) { throw e instanceof WrongPassword ? new NeedPassword(t('Palavra-passe errada.')) : new Error(t('O ficheiro está danificado.')); }
+  } else {
+    try { files = unzipSync(buf); } catch { throw new Error(t('O ficheiro não é um .zip válido.')); }
+  }
+  // backups novos guardam os dados em dados/: volta aos caminhos que o restauro usa
+  for (const k of Object.keys(files)) if (k.startsWith('dados/')) files[k.slice(6)] = files[k];
   if (!files['manifest.json']) throw new Error(t('Falta o manifest.json: não é um backup da SteelDeck.'));
   let manifest; try { manifest = JSON.parse(strFromU8(files['manifest.json'])); } catch { throw new Error(t('manifest.json danificado.')); }
   if (manifest.format !== BACKUP_FORMAT) throw new Error(t('Este ficheiro não é um backup da SteelDeck.'));

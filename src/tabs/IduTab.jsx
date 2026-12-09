@@ -5,8 +5,8 @@ import { IdCard, UserRound, Contact, HeartPulse, Phone, Pencil, Save, X, AlertTr
 import { Header, card } from './IndicatorParts';
 import { useIdu, saveProfile, emptyProfile, ageFrom, BLOOD_GROUPS, useEditRequest, clearEditRequest, isEmpty } from '@/idu/iduStore';
 import { useSos, stopAllSos, toggleSosStrobe } from '@/idu/sos';
-import { useBackupFlow, confirmRestore, cancelRestore } from '@/backup/backupFlow';
-import RestoreDialog from '@/backup/RestoreDialog';
+import { useBackupFlow } from '@/backup/backupFlow';
+import BackupDialogs from '@/backup/BackupDialogs';
 import { t, locale } from '@/i18n';
 
 const RED = '#ef4444';
@@ -191,7 +191,7 @@ function ImportStatus() {
           {b.busy || b.msg.text}
         </p>
       )}
-      <RestoreDialog pending={b.pending} onPick={confirmRestore} onCancel={cancelRestore} />
+      <BackupDialogs />
     </>
   );
 }

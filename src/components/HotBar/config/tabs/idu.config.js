@@ -41,9 +41,9 @@ export default {
     { id: 'contact', label: 'Ligar contacto', symbol: '📲', alert: noContact, badge: contactBadge, run: () => callContact() },
     // backup completo da app (ficha IDU incluída), sem mapas offline: para trocar de telemóvel sem perder dados
     { id: 'sep-backup', type: 'separator' },
-    { id: 'backup-device', label: 'Backup p/ dispositivo', symbol: '💾', keepOpen: true, disabledWhen: (c) => !!c.backup.busy,
+    { id: 'backup-device', label: 'Backup p/ dispositivo', symbol: '💾', disabledWhen: (c) => !!c.backup.busy,
       badge: () => '.ZIP', run: () => exportToDevice() },
-    { id: 'backup-email', label: 'Backup por email', symbol: '✉️', keepOpen: true, disabledWhen: (c) => !!c.backup.busy,
+    { id: 'backup-email', label: 'Backup por email', symbol: '✉️', disabledWhen: (c) => !!c.backup.busy,
       badge: () => 'EMAIL', run: () => emailBackup() },
     // síncrono no clique (o seletor de ficheiros exige o gesto); a confirmação Fundir/Substituir aparece na aba
     { id: 'backup-import', label: 'Importar perfil', symbol: '📥', disabledWhen: (c) => !!c.backup.busy,
