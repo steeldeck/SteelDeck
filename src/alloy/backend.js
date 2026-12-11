@@ -4,14 +4,14 @@ import { useSyncExternalStore } from 'react';
 import { progress } from './alloyStore';
 import { t } from '@/i18n';
 
-export const ALLOY_BACKEND_URL = ''; // valor por omissão (vazio = sem servidor; o utilizador cola o seu no menu ≡)
+export const ALLOY_BACKEND_URL = 'https://steeldeck.onrender.com'; // servidor por omissão (o utilizador pode trocar no menu ≡)
 const KEY = 'alloy_backend_url';
 let state = { url: read(), status: 'unknown' }; // status: unknown | checking | online | offline
 const subs = new Set();
 const set = (p) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useBackend = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 export const backendUrl = () => state.url;
-function read() { try { return (localStorage.getItem(KEY) || ALLOY_BACKEND_URL).replace(/\/+$/, ''); } catch { return ALLOY_BACKEND_URL; } }
+function read() { try { const v = localStorage.getItem(KEY); return (v === null ? ALLOY_BACKEND_URL : v).replace(/\/+$/, ''); } catch { return ALLOY_BACKEND_URL; } }
 
 export function setBackendUrl(u) {
   const v = String(u || '').trim().replace(/\/+$/, '');
