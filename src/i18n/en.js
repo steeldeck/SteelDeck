@@ -2079,4 +2079,10 @@ export default {
   "Servidor Alloy-C": "Alloy-C server",
   "Servidores gratuitos demoram a arrancar ({s} s)": "Free servers take a while to start ({s} s)",
   "Sistema operacional - conversor multimédia compatível com PDF, MP3 e MP4.": "System operational - multimedia converter for PDF, MP3 and MP4.",
+  "Sem servidor": "No server",
+  "A verificar…": "Checking…",
+  "Servidor usado pelo conversor Alloy-C para links (páginas web → PDF, áudio/vídeo → MP3/MP4). Deixa vazio para converter só neste aparelho.": "Server used by the Alloy-C converter for links (web pages → PDF, audio/video → MP3/MP4). Leave empty to convert only on this device.",
+  "Endereço do servidor": "Server address",
+  "Testar ligação": "Test connection",
+  "Repor padrão": "Reset to default",
 };
