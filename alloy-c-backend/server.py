@@ -1,7 +1,7 @@
 """Alloy-C backend (um só ficheiro).
-- PDF: Chromium headless (Playwright) abre a página e gera um PDF A4.
-- MP3/MP4: yt-dlp + ffmpeg convertem links de vídeo/áudio (MP3 320/192/128 kbps, MP4 1080p/720p/480p).
-Endpoints: GET /health · POST /api/convert/url (devolve o ficheiro) · POST /convert + GET /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
+- PDF: Chromium headless (Playwright) abre a página e gera um PDF A4 (sem limite de tempo).
+- MP3/MP4: yt-dlp + ffmpeg convertem links de vídeo/áudio com cooldown de 10 min por IP após download.
+Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /convert + GET /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
 """
 import asyncio
 import glob
@@ -16,9 +16,9 @@ import time
 import uuid
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -31,16 +31,22 @@ TTL = 600  # ficheiros prontos vivem 10 minutos
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SECONDS = 15 * 60
 
+# Limites de pedidos por utilizador (IP)
+MAX_REQ_PER_MIN = 5          # máximo de pedidos por minuto (anti-spam)
+MEDIA_COOLDOWN_SECONDS = 600  # 10 minutos (600s) entre conversões MP3/MP4; PDF = 0s
+
 app = FastAPI(title="Alloy-C")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
-    expose_headers=["X-Filename", "X-File-Size"],
+    expose_headers=["X-Filename", "X-File-Size", "Retry-After"],
 )
 os.makedirs(TMP, exist_ok=True)
 JOBS: dict = {}
+REQ_HISTORY: dict[str, list[float]] = {}
+MEDIA_COOLDOWN: dict[str, float] = {}
 
 
 class ConvertReq(BaseModel):
@@ -48,6 +54,44 @@ class ConvertReq(BaseModel):
     format: str
     quality: str = ""
     job_id: str = ""
+
+
+def get_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def get_media_remaining(ip: str) -> int:
+    until = MEDIA_COOLDOWN.get(ip, 0)
+    rem = int(until - time.time())
+    return max(0, rem)
+
+
+def check_rate_limit(ip: str, fmt: str):
+    now = time.time()
+    recent = [t for t in REQ_HISTORY.get(ip, []) if now - t < 60]
+    if len(recent) >= MAX_REQ_PER_MIN:
+        wait_min = max(1, int(60 - (now - recent[0])))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Limite de pedidos por minuto atingido. Aguarda {wait_min}s.",
+            headers={"Retry-After": str(wait_min)},
+        )
+    recent.append(now)
+    REQ_HISTORY[ip] = recent
+
+    # PDF não tem limitação de tempo; MP3 e MP4 respeitam o intervalo de 10 minutos
+    if fmt in ("mp3", "mp4"):
+        rem = get_media_remaining(ip)
+        if rem > 0:
+            mins, secs = divmod(rem, 60)
+            raise HTTPException(
+                status_code=429,
+                detail=f"Aguarda {mins:02d}:{secs:02d} para converter outro MP3 ou MP4 (PDF continua livre).",
+                headers={"Retry-After": str(rem)},
+            )
 
 
 def check_url(u: str) -> str:
@@ -62,10 +106,6 @@ def check_url(u: str) -> str:
     except socket.gaierror:
         raise HTTPException(400, "Não foi possível encontrar o site (DNS).")
     return u.strip()
-
-
-def mb(b):
-    return f"{b / 1048576:.1f} MB"
 
 
 def setp(job, pct, phase, detail=""):
@@ -140,12 +180,13 @@ def fetch_media_file(
 
     if cookies_txt:
         cookie_map = {}
+        skip_names = {"YSC", "VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA"}
         for raw in cookies_txt.replace("\r\n", "\n").splitlines():
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
             parts = line.split("\t") if "\t" in line else line.split()
-            if len(parts) >= 7:
+            if len(parts) >= 7 and parts[5] not in skip_names:
                 key = (parts[0], parts[2], parts[5])
                 cookie_map[key] = "\t".join(parts[:6] + [" ".join(parts[6:])])
         lines = ["# Netscape HTTP Cookie File", *cookie_map.values()]
@@ -157,10 +198,13 @@ def fetch_media_file(
             "--cookies",
             cookies_path,
             "--extractor-args",
-            "youtube:player_client=tv,mweb,web",
+            "youtube:player_client=tv,mweb,web;player_skip=webpage,configs",
         ]
     else:
-        extra = ["--extractor-args", "youtube:player_client=tv,android_vr,mweb,web"]
+        extra = [
+            "--extractor-args",
+            "youtube:player_client=tv,android_vr,mweb,web;player_skip=webpage,configs",
+        ]
 
     if fmt == "mp3":
         cmd = ["yt-dlp", *extra, "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
@@ -195,6 +239,7 @@ def fetch_media_file(
             (l for l in reversed(err_lines) if l.startswith("ERROR:")),
             err_lines[-1] if err_lines else "Erro ao descarregar o link.",
         )
+        warn_msg = next((l for l in err_lines if l.startswith("WARNING:")), "")
         full_err = "\n".join(err_lines)
         if "Sign in to confirm" in full_err:
             if cookie_count > 0:
@@ -207,8 +252,9 @@ def fetch_media_file(
                 )
             raise RuntimeError("O YouTube bloqueou o IP do servidor. Adiciona a variável YT_COOKIES no Render.")
         if "page needs to be reloaded" in full_err:
+            extra_info = f" ({warn_msg})" if warn_msg else ""
             raise RuntimeError(
-                "A sessão do YouTube rodou/expirou ('page needs to be reloaded'). Exporta novos cookies numa janela anónima (fecha a janela no X logo após copiar) e atualiza YT_COOKIES no Render."
+                f"O YouTube bloqueou a extração no servidor ('page needs to be reloaded'){extra_info}. Atualiza o Dockerfile com nodejs e yt-dlp recente."
             )
         raise RuntimeError(err_msg)
 
@@ -240,7 +286,6 @@ async def download(job, url, fmt, quality):
     )
 
 
-# esconde avisos de cookies, popups e barras fixas que tapam o texto no PDF
 CLEAN_CSS = """
 [id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=popup i],[class*=modal i],[class*=newsletter i],
 [class*=paywall i],[aria-modal=true],iframe[src*=ads],.ad,.ads,[class*=advert i]{display:none!important}
@@ -332,6 +377,8 @@ async def worker(job_id, req: ConvertReq):
             else:
                 raise RuntimeError("Formato desconhecido.")
             os.remove(src)
+            if job.get("ip"):
+                MEDIA_COOLDOWN[job["ip"]] = time.time() + MEDIA_COOLDOWN_SECONDS
         job.update(file=out, name=os.path.basename(out), done_at=time.time())
         setp(job, 100, "Concluído", os.path.basename(out))
         job["status"] = "done"
@@ -356,10 +403,21 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/cooldown")
+async def cooldown_status(request: Request):
+    ip = get_client_ip(request)
+    return {
+        "remaining": get_media_remaining(ip),
+        "cooldown_seconds": MEDIA_COOLDOWN_SECONDS,
+    }
+
+
 @app.post("/convert")
-async def convert(req: ConvertReq):
+async def convert(req: ConvertReq, request: Request):
     if req.format not in ("pdf", "mp3", "mp4"):
         raise HTTPException(400, "Formato inválido.")
+    ip = get_client_ip(request)
+    check_rate_limit(ip, req.format)
     url = check_url(req.url)
     if any(j["url"] == url and j["format"] == req.format and j["status"] == "running" for j in JOBS.values()):
         raise HTTPException(409, "Este link já está a ser convertido.")
@@ -371,6 +429,7 @@ async def convert(req: ConvertReq):
     JOBS[job_id] = {
         "url": url,
         "format": req.format,
+        "ip": ip,
         "status": "running",
         "pct": 0,
         "phase": "A analisar link…",
@@ -383,9 +442,9 @@ async def convert(req: ConvertReq):
 
 
 @app.post("/api/convert/url")
-async def convert_url(req: ConvertReq):
+async def convert_url(req: ConvertReq, request: Request):
     """Conversão numa só chamada: espera pelo fim e devolve o ficheiro (X-Filename, X-File-Size)."""
-    job_id = (await convert(req))["job_id"]
+    job_id = (await convert(req, request))["job_id"]
     job = JOBS[job_id]
     try:
         await asyncio.wait_for(asyncio.shield(job["task"]), timeout=MAX_SECONDS)
@@ -396,6 +455,8 @@ async def convert_url(req: ConvertReq):
         err = job.get("error") or "Conversão cancelada."
         cleanup(job_id)
         raise HTTPException(422, err)
+    if req.format in ("mp3", "mp4") and job.get("ip"):
+        MEDIA_COOLDOWN[job["ip"]] = time.time() + MEDIA_COOLDOWN_SECONDS
     size = os.path.getsize(job["file"])
     return FileResponse(
         job["file"],
@@ -437,10 +498,13 @@ async def progress(job_id: str):
 
 
 @app.get("/download/{job_id}")
-async def download_file(job_id: str):
+async def download_file(job_id: str, request: Request):
     job = JOBS.get(job_id)
     if not job or job.get("status") != "done":
         raise HTTPException(404, "Ficheiro não disponível.")
+    if job.get("format") in ("mp3", "mp4"):
+        ip = job.get("ip") or get_client_ip(request)
+        MEDIA_COOLDOWN[ip] = time.time() + MEDIA_COOLDOWN_SECONDS
     return FileResponse(job["file"], filename=job["name"], background=BackgroundTask(cleanup, job_id))
 
 
@@ -480,7 +544,14 @@ async def janitor():
                     cleanup(jid)
                 elif now - j["created"] > MAX_SECONDS + TTL:
                     await cancel(jid)
-            for d in os.listdir(TMP):  # pastas órfãs (reinícios)
+            for ip in list(REQ_HISTORY.keys()):
+                REQ_HISTORY[ip] = [t for t in REQ_HISTORY[ip] if now - t < 60]
+                if not REQ_HISTORY[ip]:
+                    del REQ_HISTORY[ip]
+            for ip, until in list(MEDIA_COOLDOWN.items()):
+                if until <= now:
+                    del MEDIA_COOLDOWN[ip]
+            for d in os.listdir(TMP):
                 if d not in JOBS:
                     shutil.rmtree(os.path.join(TMP, d), ignore_errors=True)
             await asyncio.sleep(60)
