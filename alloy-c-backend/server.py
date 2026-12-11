@@ -139,19 +139,26 @@ def fetch_media_file(
     cookie_count = 0
 
     if cookies_txt:
-        lines = ["# Netscape HTTP Cookie File"]
+        cookie_map = {}
         for raw in cookies_txt.replace("\r\n", "\n").splitlines():
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
             parts = line.split("\t") if "\t" in line else line.split()
             if len(parts) >= 7:
-                lines.append("\t".join(parts[:6] + [" ".join(parts[6:])]))
-        cookie_count = len(lines) - 1
+                key = (parts[0], parts[2], parts[5])
+                cookie_map[key] = "\t".join(parts[:6] + [" ".join(parts[6:])])
+        lines = ["# Netscape HTTP Cookie File", *cookie_map.values()]
+        cookie_count = len(cookie_map)
         cookies_path = os.path.join(out_dir, "yt_cookies.txt")
         with open(cookies_path, "w", encoding="utf-8") as cf:
             cf.write("\n".join(lines) + "\n")
-        extra = ["--cookies", cookies_path]
+        extra = [
+            "--cookies",
+            cookies_path,
+            "--extractor-args",
+            "youtube:player_client=tv,mweb,web",
+        ]
     else:
         extra = ["--extractor-args", "youtube:player_client=tv,android_vr,mweb,web"]
 
@@ -192,13 +199,17 @@ def fetch_media_file(
         if "Sign in to confirm" in full_err:
             if cookie_count > 0:
                 raise RuntimeError(
-                    f"O YouTube rejeitou os cookies ({cookie_count} lidos). Exporta novos cookies numa janela anónima com sessão iniciada e atualiza YT_COOKIES no Render."
+                    f"O YouTube rejeitou os cookies ({cookie_count} únicos lidos). Exporta novos cookies numa janela anónima com sessão iniciada e atualiza YT_COOKIES no Render."
                 )
             if cookies_txt:
                 raise RuntimeError(
                     "A variável YT_COOKIES no Render está mal formatada (0 cookies válidos encontrados). Cola o conteúdo completo do ficheiro Netscape .txt."
                 )
             raise RuntimeError("O YouTube bloqueou o IP do servidor. Adiciona a variável YT_COOKIES no Render.")
+        if "page needs to be reloaded" in full_err:
+            raise RuntimeError(
+                "A sessão do YouTube rodou/expirou ('page needs to be reloaded'). Exporta novos cookies numa janela anónima (fecha a janela no X logo após copiar) e atualiza YT_COOKIES no Render."
+            )
         raise RuntimeError(err_msg)
 
     files = [
