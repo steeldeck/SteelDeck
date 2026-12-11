@@ -5,6 +5,7 @@
 import { startJob, progress, finishJob, failJob, saveFile, fmtMB, getAlloy } from './alloyStore';
 import { t } from '@/i18n';
 import { backendUrl, convertRemote } from './backend';
+import "./cooldown.js";
 
 const LAME = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
@@ -207,4 +208,4 @@ export function pdfStudio(files, compress) {
     return { blob: new Blob([bytes], { type: 'application/pdf' }), name, kind: 'pdf', meta: `${fmtMB(before)} → ${fmtMB(bytes.length)}` };
   });
 }
-import "./cooldown.js";
+
