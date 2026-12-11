@@ -10,6 +10,8 @@ import { IS_ARTIFACT } from '@/api/base44Client';
 import DashboardTab from './tabs/DashboardTab';
 import WarNewsTab from './tabs/WarNewsTab';
 import NoticiasTab from './tabs/NoticiasTab';
+import AlloyTab from './tabs/AlloyTab';
+import AlloyMiniBar from './alloy/AlloyMiniBar';
 import EconomyTab from './tabs/EconomyTab';
 import CyberTab from './tabs/CyberTab';
 import StrikesTab from './tabs/StrikesTab';
@@ -60,6 +62,7 @@ export default function App() {
   const elements = {
     dashboard: <DashboardTab onThreatLevelChange={handleThreat} />,
     noticias: <NoticiasTab />,
+    alloy: <AlloyTab />,
     guerra: <WarNewsTab />,
     economia: <EconomyTab />,
     ciber: <CyberTab />,
@@ -83,6 +86,7 @@ export default function App() {
       <div className="sticky z-30" style={{ top: 'env(safe-area-inset-top, 0px)' }}>
         <StatusBar threatLevel={threatLevel} />
         {!IS_ARTIFACT && <StrikeBanner />}
+        <AlloyMiniBar />
         {IS_ARTIFACT && SIMULATED.includes(activeTab) && (
           <div className="sim-banner px-4 py-1.5 text-[10px] uppercase tracking-wider text-center" style={{ background: '#331a00', color: '#ffaa00', borderBottom: '1px solid #ffaa0044' }}>
             {t('Simulação — dados gerados por IA sem internet. Não são reais.')}

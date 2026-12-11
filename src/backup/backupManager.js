@@ -15,7 +15,7 @@ export const BACKUP_FORMAT = 'steeldeck-backup';
 export const BACKUP_VERSION = 2;
 const APP_DBS = ['pipboy_kb', 'pipboy_music', 'steeldeck_maps'];
 // fora do backup: ROMs dos jogos e os documentos da Base de Conhecimento (só fica o GUIA DE SOBREVIVÊNCIA STEELDECK)
-const SKIP_DBS = ['steeldeck_roms'];
+const SKIP_DBS = ['steeldeck_roms', 'alloy_c']; // alloy_c: ficheiros convertidos (podem ser grandes)
 const GUIDE_FILE = 'GUIA DE SOBREVIVENCIA STEELDECK.pdf';
 const KEEP_ROW = { pipboy_kb: { docs: (k, v) => !!v?.system || String(k).startsWith(`${GUIDE_FILE}|`), files: (k) => String(k).startsWith(`${GUIDE_FILE}|`) } };
 const MAPS_DB = 'steeldeck_maps';

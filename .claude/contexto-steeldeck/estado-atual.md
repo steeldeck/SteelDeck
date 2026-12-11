@@ -1,6 +1,6 @@
 # Estado atual (atualizar no fim de cada alteração relevante)
 
-_Última atualização: 2026-12-11_
+_Última atualização: 2026-12-11 (Alloy-C)_
 
 ## Artefactos de teste (claude.ai)
 - App: https://claude.ai/artifact/BigHXvwQaDJUV8MHfaGFSt (index.html com app.js/app.css/assets/*.js e `data/*.json`)
@@ -8,6 +8,11 @@ _Última atualização: 2026-12-11_
 - Numa sessão nova: `Artifact read` do URL antes de publicar (o ficheiro local da sessão anterior não existe).
 
 ## Feito recentemente
+- **ALLOY-C** (aba `/alloy`): `src/tabs/AlloyTab.jsx`, `src/alloy/{alloyStore,engine}.js`, `AlloyMiniBar.jsx`, menu ≡ `alloy.config.js` (extrair áudio, estúdio PDF, limpar histórico, monitor+notificações).
+  Motor só no browser: MP3 = WebAudio + lamejs (CDN jsdelivr, carregado a pedido); PDF = pdf-lib (CDN) para juntar + pdfjs a redesenhar em JPEG para comprimir (fica o original se não reduzir).
+  Links só diretos com CORS; YouTube/streaming recusados (termos + sem servidor); página web→PDF impossível sem servidor (mensagem com alternativa). MP4 não recodifica (só passa MP4/MOV/WEBM).
+  Servidor opcional `alloy-c-backend/` (FastAPI+ffmpeg+Chromium; /health, /api/convert/url, /convert+/progress SSE+/download+/cancel; download isolado em `fetch_media_file`). App: `src/alloy/backend.js`, URL no menu ≡ "Servidor Alloy-C" (ONLINE/OFFLINE). Qualidades MP3 320/192/128, MP4 1080/720/480, PDF A4/E-book. PDF do histórico abre no leitor (importa para o Manual).
+  Histórico em IndexedDB `alloy_c` (fora do backup). Painel: "Índice: X" substituído pela barra ALLOY-C (`AlloyPanelBar` em `src/pipboy/PipBoyHero.jsx`).
 - **NOTÍCIAS** (`src/tabs/NoticiasTab.jsx`, `src/api/noticias.js`, `scripts/fetch-noticias.mjs` → `public/data/noticias.json`):
   barra `| GLOBAL > PAÍS > REGIÃO |`, local GPS ou manual, cards estilo biblioteca com capa (og:image da página).
   Braga/Viana: O Minho (RSS) + Correio do Minho e Diário do Minho (raspagem da página inicial), sem Google News.

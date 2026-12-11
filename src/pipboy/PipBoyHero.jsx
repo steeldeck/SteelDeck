@@ -8,6 +8,7 @@ import { t, locale, tempVal, windVal, windUnit, tempUnit } from '@/i18n';
 import { useMascot } from '@/theme';
 import { isFemale, mascotName } from '@/mascot';
 import { useNowPlaying, toggleNowPlaying } from '@/audio/useNowPlaying';
+import { useAlloy } from '@/alloy/alloyStore';
 
 const levelColor = (v) => (v >= 8 ? '#ff0000' : v >= 6 ? '#ff6600' : v >= 4 ? '#ffaa00' : 'rgb(var(--c))');
 
@@ -26,6 +27,21 @@ function useGo() {
   const navigate = useNavigate();
   return (go) => (typeof go === 'function' ? go() : navigate(go));
 }
+function AlloyPanelBar() {
+  const { job } = useAlloy();
+  const active = job && !job.error;
+  const pct = active ? job.pct : 0;
+  const label = !active ? 'ALLOY-C • 0%' : job.done ? `ALLOY-C • ${t('Concluído')}` : `ALLOY-C • ${job.phase.replace(/…$/, '')}: ${Math.round(pct)}%`;
+  return (
+    <Tap go="/alloy" label={`${label}. ${t('Abrir Alloy-C')}`} style={{ marginTop: 28, marginBottom: 24 }}>
+      <p className="text-center text-sm sm:text-base font-bold uppercase tracking-wider mb-2" style={{ color: '#ffaa00', textShadow: '0 0 10px #ffaa0066' }}>{label}</p>
+      <div className="h-2.5 rounded-sm overflow-hidden" style={{ border: '1px solid rgb(var(--c) / 0.45)', background: 'rgb(var(--cb))' }}>
+        <div className="h-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #ff6600, #ffcc00)', transition: 'width .3s ease-out', boxShadow: pct ? '0 0 8px #ffaa0088' : 'none' }} />
+      </div>
+    </Tap>
+  );
+}
+
 function Tap({ go, label, className = '', style, children }) {
   const open = useGo();
   return (
@@ -185,7 +201,8 @@ export default function PipBoyHero({ data }) {
         <Metric label={t('Instab. económica')} value={Number(data?.economic_instability) || 0} go="/economia" hint={t('Abrir separador Economia')} />
         <Metric label={t('Greves')} value={Number(data?.strike_index) || 0} align="right" go="/greves" hint={t('Abrir separador Greves')} />
       </div>
-      <p className="text-center text-sm uppercase mt-3 mb-4" style={{ color: '#ffaa00' }}>{t('Índice:')}{' '}{g.toFixed(1)}</p>
+      {/* Alloy-C: mesma barra do nível global; vazia sem conversão, enche durante o download/conversão; toque abre a aba */}
+      <AlloyPanelBar />
 
       {/* Alertas e clima */}
       <div className="pb-wx relative overflow-hidden rounded-xl p-3" style={{ background: 'linear-gradient(rgb(var(--c) / 0.16), rgb(var(--cd) / 0.7))', border: '1px solid rgb(var(--c) / 0.35)' }}>
