@@ -1,0 +1,29 @@
+# Estado atual (atualizar no fim de cada alteração relevante)
+
+_Última atualização: 2026-12-11_
+
+## Artefactos de teste (claude.ai)
+- App: https://claude.ai/artifact/BigHXvwQaDJUV8MHfaGFSt (index.html com app.js/app.css/assets/*.js e `data/*.json`)
+- Jogo AtomicDrag: https://claude.ai/artifact/9hSjJWoPfqwN4EeUwSMBQ5 · duplicado 1gKaaQYfua9hnwijNwymm9 (não apagar sem pedido)
+- Numa sessão nova: `Artifact read` do URL antes de publicar (o ficheiro local da sessão anterior não existe).
+
+## Feito recentemente
+- **NOTÍCIAS** (`src/tabs/NoticiasTab.jsx`, `src/api/noticias.js`, `scripts/fetch-noticias.mjs` → `public/data/noticias.json`):
+  barra `| GLOBAL > PAÍS > REGIÃO |`, local GPS ou manual, cards estilo biblioteca com capa (og:image da página).
+  Braga/Viana: O Minho (RSS) + Correio do Minho e Diário do Minho (raspagem da página inicial), sem Google News.
+  Outros distritos: Google News (sem capa). Outros países/cidades: GDELT em direto (1 pedido/5 s, cache 15 min).
+  Menu ≡ com 6 ferramentas (categoria, fonte, pesquisa, guardados, atualizar, topo).
+- **Resumo diário** no Painel (`src/api/dailySummary.js`): 1 linha por aba `* Aba: Tipo - título`, prioridade Alerta > Aviso > Greve > Notícia.
+- **Backup** zip WinZip AES-256 com senha: pastas `tema/ idu/ api/ radios/ dados/`; sem ROMs nem documentos da BC (só o Guia).
+  Email: Partilhar (anexa) / Gmail / Outlook / Yahoo / mailto (descarrega o zip para anexar). Import pede senha. Abre em 7-Zip/WinRAR (Explorador do Windows não).
+- **Leitor PDF** (`src/pipboy/DocLibrary.jsx`): no PC abre em página inteira, sem ficar sob as barras; largura máx. 1000 px.
+- **AtomicDrag**: carro secreto ESCADA 1.0 (hyper, 7 s→5 s nos 400 m, vende por $10).
+
+## Decisões técnicas
+- Browser não lê RSS/Google News (CORS) → recolha no Actions. GDELT tem CORS.
+- Links do Google News não dão a página real → sem capa (decodificação foi bloqueada nesta sessão).
+- Encriptação: AES próprio em JS (testado com vetor FIPS-197) + PBKDF2/HMAC-SHA1 do WebCrypto.
+
+## Pendente / ideias
+- Confirmar que o zip de backup abre no 7-Zip.
+- Capas para distritos sem jornal regional direto.
