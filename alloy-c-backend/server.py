@@ -80,27 +80,50 @@ async def run_ffmpeg(job, src, out, args):
 
 
 def fetch_media_file(url: str, fmt: str, quality: str, out_dir: str, *, on_progress=None, should_cancel=None) -> str:
-    """Descarrega o ficheiro de áudio/vídeo do link para out_dir e devolve o caminho.
-    fmt/quality ficam disponíveis para quem quiser trocar esta função por outra forma de obter o ficheiro.
-    on_progress(pct 0-100, texto) e should_cancel() são opcionais."""
-    import urllib.request
-    dest = os.path.join(out_dir, "src")
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Alloy-C"})
-    with urllib.request.urlopen(req, timeout=30) as r, open(dest, "wb") as f:
-        if "text/html" in r.headers.get("content-type", ""):
-            raise RuntimeError("O link aponta para uma página, não para um ficheiro de áudio/vídeo direto.")
-        total = int(r.headers.get("content-length") or 0); got = 0; t0 = time.time()
-        while True:
-            if should_cancel and should_cancel(): raise asyncio.CancelledError()
-            chunk = r.read(256 * 1024)
-            if not chunk: break
-            f.write(chunk); got += len(chunk)
-            if got > MAX_BYTES: raise RuntimeError("Ficheiro demasiado grande (máx. 500 MB).")
-            if on_progress:
-                speed = got / max(0.2, time.time() - t0)
-                on_progress(got / total * 100 if total else min(100, got / 4e6),
-                            f"{mb(got)} de {mb(total)} • {mb(speed)}/s" if total else f"{mb(got)} • {mb(speed)}/s")
-    return dest
+    import glob, os, subprocess
+
+    if should_cancel and should_cancel():
+        raise RuntimeError("Cancelado pelo utilizador.")
+
+    if on_progress:
+        on_progress(10, "A obter vídeo/áudio...")
+
+    out_tpl = os.path.join(out_dir, "media.%(ext)s")
+
+    if fmt == "mp3":
+        cmd = ["yt-dlp", "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
+    else:
+        height = "".join(c for c in (quality or "1080") if c.isdigit()) or "1080"
+        cmd = [
+            "yt-dlp",
+            "-f", f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
+            "--merge-output-format", "mp4",
+            "--no-playlist",
+            "-o", out_tpl,
+            url,
+        ]
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    while proc.poll() is None:
+        if should_cancel and should_cancel():
+            proc.terminate()
+            raise RuntimeError("Cancelado pelo utilizador.")
+        try:
+            proc.wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            pass
+
+    if proc.returncode != 0:
+        err = (proc.stderr.read() or "").strip().splitlines()
+        raise RuntimeError(err[-1] if err else "Erro ao descarregar o link.")
+
+    files = [f for f in glob.glob(os.path.join(out_dir, "media.*")) if not f.endswith(".part")]
+    if not files:
+        raise RuntimeError("Ficheiro descarregado não encontrado.")
+
+    if on_progress:
+        on_progress(60, "A converter...")
+    return files[0]
 
 
 async def download(job, url, fmt, quality):
