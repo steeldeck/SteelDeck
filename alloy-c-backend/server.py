@@ -89,13 +89,22 @@ def fetch_media_file(url: str, fmt: str, quality: str, out_dir: str, *, on_progr
         on_progress(10, "A obter vídeo/áudio...")
 
     out_tpl = os.path.join(out_dir, "media.%(ext)s")
+    extra = ["--extractor-args", "youtube:player_client=tv,android_vr,mweb,web"]
+
+    cookies_txt = os.environ.get("YT_COOKIES", "").strip()
+    if cookies_txt:
+        cookies_path = "/tmp/yt_cookies.txt"
+        with open(cookies_path, "w", encoding="utf-8") as cf:
+            cf.write(cookies_txt + "\n")
+        extra += ["--cookies", cookies_path]
 
     if fmt == "mp3":
-        cmd = ["yt-dlp", "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
+        cmd = ["yt-dlp", *extra, "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
     else:
         height = "".join(c for c in (quality or "1080") if c.isdigit()) or "1080"
         cmd = [
             "yt-dlp",
+            *extra,
             "-f", f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
             "--merge-output-format", "mp4",
             "--no-playlist",
@@ -115,7 +124,10 @@ def fetch_media_file(url: str, fmt: str, quality: str, out_dir: str, *, on_progr
 
     if proc.returncode != 0:
         err = (proc.stderr.read() or "").strip().splitlines()
-        raise RuntimeError(err[-1] if err else "Erro ao descarregar o link.")
+        last = err[-1] if err else "Erro ao descarregar o link."
+        if "Sign in to confirm" in last:
+            raise RuntimeError("O YouTube bloqueou o IP do servidor. Adiciona a variável YT_COOKIES no Render.")
+        raise RuntimeError(last)
 
     files = [f for f in glob.glob(os.path.join(out_dir, "media.*")) if not f.endswith(".part")]
     if not files:
