@@ -12,6 +12,7 @@ const set = (p) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useBackend = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 export const backendUrl = () => state.url;
 function read() { try { const v = localStorage.getItem(KEY); return (!v ? ALLOY_BACKEND_URL : v).replace(/\/+$/, ''); } catch { return ALLOY_BACKEND_URL; } }
+
 export function setBackendUrl(u) {
   const v = String(u || '').trim().replace(/\/+$/, '');
   if (v && !/^https:\/\/[^\s/]+/.test(v)) throw new Error(t('O endereço do servidor tem de começar por https://'));
