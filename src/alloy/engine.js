@@ -207,3 +207,4 @@ export function pdfStudio(files, compress) {
     return { blob: new Blob([bytes], { type: 'application/pdf' }), name, kind: 'pdf', meta: `${fmtMB(before)} → ${fmtMB(bytes.length)}` };
   });
 }
+import "./cooldown.js";
