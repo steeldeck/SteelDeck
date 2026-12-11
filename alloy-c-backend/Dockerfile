@@ -1,5 +1,5 @@
 # Alloy-C backend: FastAPI + ffmpeg + Chromium headless (Playwright). Porta 7860 (Hugging Face Spaces); Render usa $PORT.
-FROM FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
