@@ -24,7 +24,6 @@ export const STREAMING = /(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagr
 export function validateUrl(u) {
   let url; try { url = new URL(String(u).trim()); } catch { return t('Link inválido. Confirma o endereço (tem de começar por https://).'); }
   if (!/^https?:$/.test(url.protocol)) return t('Link inválido. Confirma o endereço (tem de começar por https://).');
-  if (!backendUrl() && STREAMING.test(url.hostname)) return t('Links de serviços de streaming (YouTube, TikTok, Instagram…) não são suportados: os termos desses serviços não permitem descarregar. Usa um link direto para um ficheiro (.mp4, .mp3, .pdf…) ou carrega o ficheiro.');
   return null;
 }
 
