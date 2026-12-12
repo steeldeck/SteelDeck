@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, AlertTriangle, Link2, FolderOpen, Clipboard, FileText, Music, Play, ChevronDown, Zap, X, Download, ExternalLink, Share2, Trash2, CassetteTape as Cassette, RotateCcw } from 'lucide-react';
 import { useAlloy, loadFiles, getBlob, deleteFile, cancelJob, resetJob, onAlloyRequest, fmtMB, toast } from '@/alloy/alloyStore';
 import { convert, extractAudio, pdfStudio } from '@/alloy/engine';
+import { useCooldown, syncCooldown, fmtLeft } from '@/alloy/cooldown';
+import { serverFor } from '@/alloy/backend';
 import { t } from '@/i18n';
 import { useNavigate } from 'react-router-dom';
 import { importFile, requestOpen } from '@/lib/kb';
@@ -18,7 +20,7 @@ const PROFILES = {
 const ACCEPT = { pdf: '.pdf,image/jpeg,image/png,image/webp', mp3: 'video/*,audio/*,.mkv,.mov', mp4: 'video/mp4,video/quicktime,video/webm,.mov' };
 const hazard = `repeating-linear-gradient(135deg, ${GOLD} 0 6px, #141414 6px 12px)`;
 
-function ConvertBar({ onStart }) {
+function ConvertBar({ onStart, wait = 0 }) {
   const { job } = useAlloy();
   const busy = job && !job.error;
   if (job?.error) {
@@ -46,9 +48,16 @@ function ConvertBar({ onStart }) {
           {!job.done && <button type="button" onClick={cancelJob} className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-sm text-[11px] uppercase tracking-wider" style={{ border: `1px solid ${GOLD}`, color: GOLD, background: '#141414cc' }}><X size={12} /> {t('Cancelar')}</button>}
         </div>
       ) : (
-        <button type="button" onClick={onStart} className="absolute inset-0 flex items-center justify-center gap-3 font-bold uppercase tracking-widest text-base" style={{ color: GOLD }}>
-          <Zap size={18} /> {t('Converter agora')} <Zap size={18} />
-        </button>
+        wait > 0 ? (
+          <button type="button" disabled className="absolute inset-0 flex flex-col items-center justify-center font-bold uppercase tracking-widest cursor-not-allowed" style={{ color: GOLD, opacity: 0.6 }}>
+            <span className="text-[13px]">⏱ {t('Próximo MP3/MP4 em {t}', { t: fmtLeft(wait) })}</span>
+            <span className="text-[9px] font-normal tracking-wider opacity-80">{t('PDF e ficheiros do aparelho continuam livres')}</span>
+          </button>
+        ) : (
+          <button type="button" onClick={onStart} className="absolute inset-0 flex items-center justify-center gap-3 font-bold uppercase tracking-widest text-base" style={{ color: GOLD }}>
+            <Zap size={18} /> {t('Converter agora')} <Zap size={18} />
+          </button>
+        )
       )}
     </div>
   );
@@ -125,7 +134,10 @@ export default function AlloyTab() {
   useEffect(() => onAlloyRequest((w) => { if (w === 'extract') videoRef.current?.click(); if (w === 'studio') studioRef.current?.click(); }), []);
   const pickFormat = (f) => { setFormat(f); setProfile(PROFILES[f][0][0]); };
   const paste = async () => { try { setUrl((await navigator.clipboard.readText()).trim()); } catch { toast(t('Não foi possível colar. Cola com toque longo no campo.'), true); } };
-  const start = () => convert(mode === 'link' ? { url } : { file }, format, profile);
+  const left = useCooldown();
+  const wait = mode === 'link' && format !== 'pdf' ? left : 0; // só conversões MP3/MP4 por link usam o servidor
+  useEffect(() => { serverFor('mp3').then(syncCooldown); }, []);
+  const start = () => { if (!wait) convert(mode === 'link' ? { url } : { file }, format, profile); };
 
   const srcBtn = (id, Icon, label) => (
     <button type="button" onClick={() => { setMode(id); if (id === 'file') fileRef.current?.click(); }} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-md text-[12px] uppercase tracking-wider"
@@ -173,7 +185,7 @@ export default function AlloyTab() {
         </select>
         <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>
-      <ConvertBar onStart={start} />
+      <ConvertBar onStart={start} wait={wait} />
       {tst && <p role="status" className="mt-2 text-[11px]" style={{ color: tst.err ? '#ef4444' : GOLD }}>{tst.text}</p>}
 
       <h3 className="mt-6 mb-2 text-sm uppercase tracking-wider">{t('Histórico de conversões ({n})', { n: files.length })}</h3>

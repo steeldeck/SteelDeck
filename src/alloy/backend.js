@@ -1,16 +1,28 @@
 // ALLOY-C — ligação ao servidor opcional (alloy-c-backend/: FastAPI + ffmpeg + Chromium).
 // Usado só no modo CONVERSOR DE LINK. URL configurável no menu ≡ (guardado no aparelho).
+//
+// Servidor em casa (opcional): o PC corre alloy-c-backend/local/start_alloy.py, abre um túnel Cloudflare
+// e publica o endereço num GitHub Gist (VITE_ALLOY_GIST_ID). Com o servidor por omissão escolhido,
+// MP3/MP4 vão para o PC (IP de casa: o YouTube não bloqueia) e PDF continua no Render.
+// Se o PC estiver desligado, tudo vai para o Render como antes.
 import { useSyncExternalStore } from 'react';
 import { progress } from './alloyStore';
+import { startCooldown, cooldownLeft, fmtLeft, COOLDOWN_SEC } from './cooldown';
 import { t } from '@/i18n';
 
 export const ALLOY_BACKEND_URL = 'https://steeldeck.onrender.com'; // servidor por omissão (o utilizador pode trocar no menu ≡)
+const GIST_ID = import.meta.env.VITE_ALLOY_GIST_ID || '';
+const GIST_FILE = 'alloy-api.json';
+const HOME_TTL = 2 * 60 * 1000;
 const KEY = 'alloy_backend_url';
-let state = { url: read(), status: 'unknown' }; // status: unknown | checking | online | offline
+let state = { url: read(), status: 'unknown', home: '' }; // status: unknown | checking | online | offline · home: URL do PC (ou '')
+let homeAt = 0;
+let homeInflight = null;
 const subs = new Set();
 const set = (p) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useBackend = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 export const backendUrl = () => state.url;
+export const homeServerEnabled = () => !!GIST_ID;
 function read() { try { const v = localStorage.getItem(KEY); return (!v ? ALLOY_BACKEND_URL : v).replace(/\/+$/, ''); } catch { return ALLOY_BACKEND_URL; } }
 
 export function setBackendUrl(u) {
@@ -20,37 +32,75 @@ export function setBackendUrl(u) {
   set({ url: v, status: 'unknown' });
   if (v) checkBackend();
 }
+
+async function ping(base, timeout) {
+  try {
+    const r = await fetch(`${base}/health`, { cache: 'no-store', signal: AbortSignal.timeout(timeout) });
+    return r.ok && (await r.json()).status === 'ok';
+  } catch { return false; }
+}
 // /health — também "acorda" servidores gratuitos parados (pode demorar ~1 min)
 export async function checkBackend(timeout = 8000) {
   if (!state.url) { set({ status: 'offline' }); return false; }
   set({ status: 'checking' });
-  try {
-    const r = await fetch(`${state.url}/health`, { signal: AbortSignal.timeout(timeout) });
-    const ok = r.ok && (await r.json()).status === 'ok';
-    set({ status: ok ? 'online' : 'offline' }); return ok;
-  } catch { set({ status: 'offline' }); return false; }
+  const ok = await ping(state.url, timeout);
+  set({ status: ok ? 'online' : 'offline' }); return ok;
 }
-async function wake(signal) {
+
+/** Procura o servidor em casa no Gist (cache de 2 min). Devolve o URL ou ''. */
+export function findHome(force = false) {
+  if (!GIST_ID) return Promise.resolve('');
+  if (!force && Date.now() - homeAt < HOME_TTL) return Promise.resolve(state.home);
+  if (homeInflight) return homeInflight;
+  homeInflight = (async () => {
+    let url = '';
+    try {
+      const r = await fetch(`https://api.github.com/gists/${GIST_ID}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(6000) });
+      if (r.ok) {
+        const f = (await r.json()).files?.[GIST_FILE];
+        const j = f ? JSON.parse(f.content) : null;
+        if (j?.online && /^https:\/\/[^\s/]+/.test(j.api || '')) url = j.api.replace(/\/+$/, '');
+      }
+    } catch { /* sem rede ou limite da API do GitHub */ }
+    if (url && !(await ping(url, 6000))) url = '';
+    homeAt = Date.now();
+    set({ home: url });
+    return url;
+  })().finally(() => { homeInflight = null; });
+  return homeInflight;
+}
+const forgetHome = () => { homeAt = 0; set({ home: '' }); };
+
+// Sites que o servidor em casa aceita (o resto, p.ex. ficheiros diretos, vai para o servidor por omissão).
+const HOME_SITES = /^https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|dailymotion\.com|twitch\.tv|soundcloud\.com)(\/|$|\?|:)/i;
+
+/** Servidor a usar para este formato/link. Endereço personalizado no menu ≡ tem sempre prioridade. */
+export async function serverFor(format, url = 'https://www.youtube.com/') {
+  if (!state.url) return '';
+  if (state.url !== ALLOY_BACKEND_URL || format === 'pdf' || !HOME_SITES.test(String(url).trim())) return state.url;
+  return (await findHome()) || state.url;
+}
+
+async function wake(base, signal) {
   for (let i = 0; i < 12; i++) { // até ~90 s
     if (signal.aborted) throw new DOMException('cancel', 'AbortError');
     progress(t('A acordar servidor…'), 0, i ? t('Servidores gratuitos demoram a arrancar ({s} s)', { s: i * 8 }) : '');
-    if (await checkBackend(8000)) return;
+    if (await ping(base, 8000)) { if (base === state.url) set({ status: 'online' }); return; }
   }
-  throw new Error(t('O servidor Alloy-C não responde. Confirma o endereço no menu ≡ ou tenta mais tarde.'));
+  if (base === state.url) set({ status: 'offline' });
+  const err = new Error(t('O servidor Alloy-C não responde. Confirma o endereço no menu ≡ ou tenta mais tarde.'));
+  err.unreachable = true;
+  throw err;
 }
 const errText = async (r) => { try { const j = await r.json(); return j.detail || j.error; } catch { return ''; } };
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const id = setTimeout(res, ms);
+  signal.addEventListener('abort', () => { clearTimeout(id); rej(new DOMException('cancel', 'AbortError')); }, { once: true });
+});
 
-/** Converte um link no servidor com progresso real (SSE). Devolve { blob, name }. */
-export async function convertRemote(url, format, quality, signal) {
-  await wake(signal);
-  const base = state.url;
-  const jobId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const r = await fetch(`${base}/convert`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, format, quality, job_id: jobId }), signal });
-  if (!r.ok) throw new Error((await errText(r)) || t('O servidor recusou o pedido (erro {s}).', { s: r.status }));
-  const cancel = () => { fetch(`${base}/cancel/${jobId}`, { method: 'POST' }).catch(() => {}); };
-  signal.addEventListener('abort', cancel, { once: true });
-  // progresso em tempo real
-  const fin = await new Promise((res, rej) => {
+// Progresso por SSE — só para servidores antigos sem /status.
+function waitSSE(base, jobId, signal) {
+  return new Promise((res, rej) => {
     const es = new EventSource(`${base}/progress/${jobId}`);
     signal.addEventListener('abort', () => { es.close(); rej(new DOMException('cancel', 'AbortError')); }, { once: true });
     es.onmessage = (e) => {
@@ -60,9 +110,59 @@ export async function convertRemote(url, format, quality, signal) {
     };
     es.onerror = () => { es.close(); rej(new Error(t('Ligação ao servidor perdida durante a conversão.'))); };
   });
+}
+
+// Progresso por consulta a cada segundo (/status) — funciona através do túnel Cloudflare, que não suporta SSE.
+async function waitJob(base, jobId, signal) {
+  let fails = 0; let first = true;
+  for (;;) {
+    let r;
+    try { r = await fetch(`${base}/status/${jobId}`, { cache: 'no-store', signal }); } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+      if (++fails > 8) throw new Error(t('Ligação ao servidor perdida durante a conversão.'));
+      await sleep(1500, signal); continue;
+    }
+    if (r.status === 404 && first && (await errText(r.clone())) === 'Not Found') return waitSSE(base, jobId, signal);
+    first = false;
+    if (!r.ok) throw new Error((await errText(r)) || t('Ligação ao servidor perdida durante a conversão.'));
+    fails = 0;
+    const m = await r.json();
+    if (m.status === 'running') progress(m.phase || t('A converter…'), Math.min(97, m.pct || 0), m.detail || '');
+    else if (m.status === 'done') return m;
+    else throw new Error(m.error || t('Conversão cancelada.'));
+    await sleep(1000, signal);
+  }
+}
+
+async function convertOn(base, url, format, quality, signal) {
+  await wake(base, signal);
+  const jobId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const r = await fetch(`${base}/convert`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, format, quality, job_id: jobId }), signal });
+  if (r.status === 429 && format !== 'pdf') startCooldown(Number(r.headers.get('Retry-After')) || 60);
+  if (!r.ok) throw new Error((await errText(r)) || t('O servidor recusou o pedido (erro {s}).', { s: r.status }));
+  const cancel = () => { fetch(`${base}/cancel/${jobId}`, { method: 'POST' }).catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
+  const fin = await waitJob(base, jobId, signal);
   progress(t('A transferir para o aparelho…'), 98, fin.name || '');
   const d = await fetch(`${base}/download/${jobId}`, { signal });
   if (!d.ok) throw new Error((await errText(d)) || t('Não foi possível receber o ficheiro do servidor.'));
   signal.removeEventListener('abort', cancel);
+  if (format !== 'pdf') startCooldown(COOLDOWN_SEC);
   return { blob: await d.blob(), name: fin.name || `alloy.${format}` };
+}
+
+/** Converte um link no servidor com progresso real. Devolve { blob, name }. */
+export async function convertRemote(url, format, quality, signal) {
+  if (format !== 'pdf' && cooldownLeft() > 0) {
+    throw new Error(t('Aguarda {t} para converter outro MP3 ou MP4 (PDF continua livre).', { t: fmtLeft(cooldownLeft()) }));
+  }
+  const base = await serverFor(format, url);
+  try {
+    return await convertOn(base, url, format, quality, signal);
+  } catch (e) {
+    // O PC desligou-se a meio do arranque: tenta uma vez no servidor por omissão.
+    const network = e instanceof TypeError || e?.unreachable;
+    if (base !== state.url && network && !signal.aborted) { forgetHome(); return convertOn(state.url, url, format, quality, signal); }
+    throw e;
+  }
 }

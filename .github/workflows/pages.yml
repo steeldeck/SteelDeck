@@ -53,6 +53,8 @@ jobs:
         run: node scripts/fetch-stations.mjs
         continue-on-error: true
       - run: npm run build
+        env:
+          VITE_ALLOY_GIST_ID: ${{ vars.ALLOY_GIST_ID }} # Gist com o endereço do servidor em casa (Settings → Variables)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,6 @@
+{
+  "github_token": "COLOCA_AQUI_O_TOKEN_COM_PERMISSAO_GIST",
+  "gist_id": "COLOCA_AQUI_O_ID_DO_GIST_DO_ENDERECO",
+  "cookies_browser": "firefox:AlloyBot",
+  "port": 8787
+}

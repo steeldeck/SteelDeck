@@ -1,7 +1,7 @@
 """Alloy-C backend (um só ficheiro).
 - PDF: Chromium headless (Playwright) abre a página e gera um PDF A4 (sem limite de tempo).
 - MP3/MP4: yt-dlp + ffmpeg com cascata de 10 fallbacks e persistência de cookies (Render + GitHub Gist).
-Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /convert + GET /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
+Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /convert + GET /status/{id} (JSON) ou /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
 """
 import asyncio
 import glob
@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import socket
 import subprocess
 import threading
@@ -78,7 +79,36 @@ class ConvertReq(BaseModel):
     job_id: str = ""
 
 
+# Modo "servidor em casa": cookies lidos diretamente de um perfil do browser (ex.: "firefox:AlloyBot").
+# Definido pelo alloy-c-backend/local/start_alloy.py. Vazio = modo Render (YT_COOKIES / Gist).
+COOKIES_BROWSER = os.environ.get("ALLOY_COOKIES_BROWSER", "").strip()
+YTDLP = [sys.executable, "-m", "yt_dlp"]  # não depende do PATH (Windows)
+# No PC de casa só aceitamos sites de vídeo/áudio conhecidos: um link qualquer podia redirecionar
+# para a rede de casa (router, NAS…). PDF fica no servidor principal.
+LOCAL_ALLOWED_HOSTS = (
+    "youtube.com", "youtu.be", "vimeo.com", "tiktok.com", "instagram.com", "facebook.com", "fb.watch",
+    "twitter.com", "x.com", "dailymotion.com", "twitch.tv", "soundcloud.com",
+)
+
+
+def check_local_mode(url: str, fmt: str):
+    if not COOKIES_BROWSER:
+        return
+    if fmt == "pdf":
+        raise HTTPException(400, "PDF não é feito no servidor em casa.")
+    host = (urlparse(url).hostname or "").lower()
+    if not any(host == h or host.endswith("." + h) for h in LOCAL_ALLOWED_HOSTS):
+        raise HTTPException(400, "O servidor em casa só aceita links de sites de vídeo/áudio (YouTube, Vimeo, TikTok…).")
+
+
 def get_client_ip(request: Request) -> str:
+    # Pedidos vindos do túnel Cloudflare chegam de 127.0.0.1; o IP real vem no CF-Connecting-IP.
+    # Só confiamos nesse cabeçalho quando a ligação é local (senão qualquer um o podia falsificar).
+    peer = request.client.host if request.client else ""
+    if peer in ("127.0.0.1", "::1"):
+        cf = request.headers.get("cf-connecting-ip", "").strip()
+        if cf:
+            return cf
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
         return xff.split(",")[0].strip()
@@ -382,7 +412,10 @@ def fetch_media_file(
 
     out_tpl = os.path.join(out_dir, "media.%(ext)s")
     cookies_txt = os.environ.get("YT_COOKIES", "").strip()
-    job_cookie_file, cookie_count = prepare_job_cookies(out_dir)
+    if COOKIES_BROWSER:
+        job_cookie_file, cookie_count = None, 0
+    else:
+        job_cookie_file, cookie_count = prepare_job_cookies(out_dir)
     user_agent = os.environ.get("YT_USER_AGENT", "").strip() or DEFAULT_USER_AGENT
     js_args = _detect_js_runtime_args()
     ejs_args = ["--remote-components", "ejs:github"]
@@ -402,8 +435,12 @@ def fetch_media_file(
     strategies: list[tuple[str, list[str], str, bool]] = []
 
     # 1 a 5: Estratégias autenticadas (com cookies + renovação automática de sessão)
-    if job_cookie_file:
-        cookie_base = ["--cookies", job_cookie_file, "--user-agent", user_agent, "--sleep-requests", "1"]
+    if job_cookie_file or COOKIES_BROWSER:
+        if COOKIES_BROWSER:
+            # Lê o perfil dedicado no momento: sem ficheiros para expirar nem para renovar à mão.
+            cookie_base = ["--cookies-from-browser", COOKIES_BROWSER, "--sleep-requests", "1"]
+        else:
+            cookie_base = ["--cookies", job_cookie_file, "--user-agent", user_agent, "--sleep-requests", "1"]
         strategies.extend([
             (
                 "Cliente TV autenticado",
@@ -495,7 +532,7 @@ def fetch_media_file(
             on_progress(pct, f"Tentativa {idx}/{total}: {label}…")
 
         _clean_partial_files(out_dir)
-        cmd = ["yt-dlp", "--no-playlist", "--no-warnings", *extra_args, "-f", fmt_selector]
+        cmd = [*YTDLP, "--no-playlist", "--no-warnings", *extra_args, "-f", fmt_selector]
         if fmt == "mp4":
             cmd += ["--merge-output-format", "mp4"]
         cmd += ["-o", out_tpl, url]
@@ -508,7 +545,7 @@ def fetch_media_file(
                 if not f.endswith(".part") and not f.endswith("yt_cookies.txt") and os.path.getsize(f) > 1024
             ]
             if files:
-                if used_cookies:
+                if used_cookies and job_cookie_file:
                     persist_rotated_cookies(job_cookie_file)
                 if on_progress:
                     on_progress(60, "A converter…")
@@ -524,6 +561,10 @@ def fetch_media_file(
         err_lines[-1] if err_lines else "Não foi possível descarregar o vídeo após 10 tentativas.",
     )
     if "Sign in to confirm" in full_err:
+        if COOKIES_BROWSER:
+            raise RuntimeError(
+                f"O YouTube pediu sessão iniciada. Abre o perfil '{COOKIES_BROWSER}' no browser, confirma que tens sessão no YouTube e fecha-o."
+            )
         if cookie_count > 0:
             raise RuntimeError(
                 f"O YouTube rejeitou os cookies ({cookie_count} lidos) em todas as rotas. Exporta novos cookies numa janela anónima e atualiza YT_COOKIES no Render."
@@ -671,6 +712,8 @@ async def worker(job_id, req: ConvertReq):
 
 @app.get("/health")
 async def health():
+    if COOKIES_BROWSER:
+        return {"status": "ok", "mode": "local", "cookies_browser": COOKIES_BROWSER.split(":")[0]}
     count = ensure_master_cookies()
     gist_active = bool(os.environ.get("GITHUB_TOKEN", "").strip() and os.environ.get("COOKIE_GIST_ID", "").strip())
     return {
@@ -696,6 +739,7 @@ async def convert(req: ConvertReq, request: Request):
     ip = get_client_ip(request)
     check_rate_limit(ip, req.format)
     url = check_url(req.url)
+    check_local_mode(url, req.format)
     if any(j["url"] == url and j["format"] == req.format and j["status"] == "running" for j in JOBS.values()):
         raise HTTPException(409, "Este link já está a ser convertido.")
     job_id = re.sub(r"[^\w-]", "", req.job_id)[:40] or uuid.uuid4().hex
@@ -745,6 +789,15 @@ async def convert_url(req: ConvertReq, request: Request):
             "Access-Control-Expose-Headers": "X-Filename, X-File-Size",
         },
     )
+
+
+@app.get("/status/{job_id}")
+async def status(job_id: str):
+    """Estado da tarefa em JSON (o site consulta a cada segundo; funciona através do túnel Cloudflare, que não suporta SSE)."""
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "Tarefa não encontrada.")
+    return {k: job.get(k) for k in ("status", "pct", "phase", "detail", "error", "name")}
 
 
 @app.get("/progress/{job_id}")
@@ -813,7 +866,8 @@ async def cancel(job_id: str):
 
 @app.on_event("startup")
 async def janitor():
-    await asyncio.to_thread(ensure_master_cookies)
+    if not COOKIES_BROWSER:
+        await asyncio.to_thread(ensure_master_cookies)
 
     async def loop():
         while True:

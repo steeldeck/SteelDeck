@@ -5,3 +5,9 @@ artifact
 public/radio-steeldeck.html
 public/data
 __pycache__/
+
+# Alloy — servidor em casa (segredos e ficheiros locais)
+alloy-c-backend/local/alloy_config.json
+alloy-c-backend/local/cloudflared*
+alloy-c-backend/local/*.log*
+*cookies*.txt
