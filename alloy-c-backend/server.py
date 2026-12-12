@@ -1,6 +1,6 @@
 """Alloy-C backend (um só ficheiro).
 - PDF: Chromium headless (Playwright) abre a página e gera um PDF A4 (sem limite de tempo).
-- MP3/MP4: yt-dlp + ffmpeg convertem links de vídeo/áudio com cooldown de 10 min por IP após download.
+- MP3/MP4: yt-dlp + ffmpeg com cascata de 10 fallbacks e persistência de cookies (Render + GitHub Gist).
 Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /convert + GET /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
 """
 import asyncio
@@ -13,7 +13,10 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from urllib.parse import urlparse
 
@@ -35,6 +38,24 @@ MAX_SECONDS = 15 * 60
 # Limites de pedidos por utilizador (IP)
 MAX_REQ_PER_MIN = 5           # máximo de pedidos por minuto (anti-spam)
 MEDIA_COOLDOWN_SECONDS = 600  # 10 minutos (600s) entre conversões MP3/MP4; PDF = 0s
+
+# Persistência e maximização de vida útil dos cookies no Render + GitHub Gist
+MASTER_COOKIES_PATH = "/tmp/alloy_master_cookies.txt"
+COOKIE_META_PATH = "/tmp/alloy_master_cookies.meta"
+COOKIE_LOCK = threading.Lock()
+VOLATILE_COOKIES = {
+    "YSC",
+    "VISITOR_INFO1_LIVE",
+    "VISITOR_PRIVACY_METADATA",
+    "GPS",
+    "PREF",
+    "CONSISTENCY",
+}
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/134.0.0.0 Safari/537.36"
+)
 
 app = FastAPI(title="Alloy-C")
 app.add_middleware(
@@ -99,7 +120,7 @@ def check_url(u: str) -> str:
     p = urlparse(u.strip())
     if p.scheme not in ("http", "https") or not p.hostname:
         raise HTTPException(400, "Link inválido.")
-    try:  # não deixar o servidor ser usado para chegar à rede interna
+    try:
         for info in socket.getaddrinfo(p.hostname, None):
             ip = ipaddress.ip_address(info[4][0])
             if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
@@ -117,6 +138,161 @@ def cleanup(job_id):
     job = JOBS.pop(job_id, None)
     if job:
         shutil.rmtree(job["dir"], ignore_errors=True)
+
+
+# --- GESTÃO E PERSISTÊNCIA DE COOKIES (RENDER + GITHUB GIST) ---
+
+
+def normalize_netscape_cookies(raw_txt: str, strip_volatile: bool = True) -> tuple[str, int]:
+    cookie_map: dict[tuple[str, str, str], str] = {}
+    for raw in raw_txt.replace("\r\n", "\n").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t") if "\t" in line else line.split()
+        if len(parts) >= 7:
+            name = parts[5]
+            if strip_volatile and name in VOLATILE_COOKIES:
+                continue
+            key = (parts[0], parts[2], name)
+            cookie_map[key] = "\t".join(parts[:6] + [" ".join(parts[6:])])
+    if not cookie_map:
+        return "", 0
+    lines = ["# Netscape HTTP Cookie File", *cookie_map.values()]
+    return "\n".join(lines) + "\n", len(cookie_map)
+
+
+def pull_cookies_from_github_gist() -> str:
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    gist_id = os.environ.get("COOKIE_GIST_ID", "").strip()
+    if not token or not gist_id:
+        return ""
+    req = urllib.request.Request(
+        f"https://api.github.com/gists/{gist_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "Alloy-C-Backend",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            files = data.get("files") or {}
+            entry = files.get("yt_cookies.txt") or next(iter(files.values()), None)
+            if entry and entry.get("content"):
+                return entry["content"].strip()
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def push_cookies_to_github_gist(cookies_content: str):
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    gist_id = os.environ.get("COOKIE_GIST_ID", "").strip()
+    if not token or not gist_id or not cookies_content.strip():
+        return
+    payload = json.dumps({"files": {"yt_cookies.txt": {"content": cookies_content}}}).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://api.github.com/gists/{gist_id}",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "Alloy-C-Backend",
+        },
+        method="PATCH",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def ensure_master_cookies() -> int:
+    """Carrega os cookies mais recentes (GitHub Gist ou YT_COOKIES do Render) para o ficheiro mestre."""
+    env_cookies = os.environ.get("YT_COOKIES", "").strip()
+    env_hash = hashlib.sha256(env_cookies.encode("utf-8")).hexdigest()[:16] if env_cookies else ""
+
+    with COOKIE_LOCK:
+        saved_hash = ""
+        if os.path.exists(COOKIE_META_PATH):
+            try:
+                with open(COOKIE_META_PATH, "r", encoding="utf-8") as mf:
+                    saved_hash = mf.read().strip()
+            except OSError:
+                pass
+
+        # Se YT_COOKIES mudou no Render ou ainda não existe ficheiro mestre, inicializa
+        if not os.path.exists(MASTER_COOKIES_PATH) or saved_hash != env_hash:
+            source_txt = env_cookies
+            # Se existir backup mais recente no GitHub Gist para a mesma conta, dá prioridade ao Gist
+            gist_txt = pull_cookies_from_github_gist()
+            if gist_txt and ("LOGIN_INFO" in gist_txt or "__Secure-3PSID" in gist_txt):
+                if not env_cookies or saved_hash == env_hash:
+                    source_txt = gist_txt
+
+            if not source_txt:
+                return 0
+
+            normalized, count = normalize_netscape_cookies(source_txt, strip_volatile=True)
+            if count > 0:
+                with open(MASTER_COOKIES_PATH, "w", encoding="utf-8") as cf:
+                    cf.write(normalized)
+                with open(COOKIE_META_PATH, "w", encoding="utf-8") as mf:
+                    mf.write(env_hash)
+                return count
+            return 0
+
+        try:
+            with open(MASTER_COOKIES_PATH, "r", encoding="utf-8") as cf:
+                _, count = normalize_netscape_cookies(cf.read(), strip_volatile=False)
+                return count
+        except OSError:
+            return 0
+
+
+def prepare_job_cookies(out_dir: str) -> tuple[str | None, int]:
+    count = ensure_master_cookies()
+    if count <= 0 or not os.path.exists(MASTER_COOKIES_PATH):
+        return None, 0
+    job_cookie_file = os.path.join(out_dir, "yt_cookies.txt")
+    with COOKIE_LOCK:
+        shutil.copy2(MASTER_COOKIES_PATH, job_cookie_file)
+    return job_cookie_file, count
+
+
+def persist_rotated_cookies(job_cookie_file: str | None):
+    """Guarda os cookies renovados pelo yt-dlp (SIDCC / PSIDTS) após cada download bem-sucedido."""
+    if not job_cookie_file or not os.path.exists(job_cookie_file):
+        return
+    try:
+        with open(job_cookie_file, "r", encoding="utf-8") as cf:
+            updated_raw = cf.read()
+        normalized, count = normalize_netscape_cookies(updated_raw, strip_volatile=False)
+        if count <= 0:
+            return
+        with COOKIE_LOCK:
+            old_content = ""
+            if os.path.exists(MASTER_COOKIES_PATH):
+                with open(MASTER_COOKIES_PATH, "r", encoding="utf-8") as mf:
+                    old_content = mf.read()
+            if normalized != old_content:
+                with open(MASTER_COOKIES_PATH, "w", encoding="utf-8") as mf:
+                    mf.write(normalized)
+                threading.Thread(
+                    target=push_cookies_to_github_gist,
+                    args=(normalized,),
+                    daemon=True,
+                ).start()
+    except OSError:
+        pass
+
+
+# --- CONVERSÃO FFMPEG E MOTOR YT-DLP COM FALLBACK TOTAL ---
 
 
 async def run_ffmpeg(job, src, out, args):
@@ -160,6 +336,38 @@ async def run_ffmpeg(job, src, out, args):
         raise RuntimeError("O ffmpeg não conseguiu converter (ficheiro corrompido ou formato não suportado).")
 
 
+def _detect_js_runtime_args() -> list[str]:
+    node_bin = shutil.which("node") or shutil.which("nodejs")
+    if node_bin:
+        return ["--js-runtimes", f"node:{node_bin}"]
+    deno_bin = shutil.which("deno")
+    if deno_bin:
+        return ["--js-runtimes", f"deno:{deno_bin}"]
+    return []
+
+
+def _run_ytdlp(cmd: list[str], should_cancel=None) -> tuple[int, str]:
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    while proc.poll() is None:
+        if should_cancel and should_cancel():
+            proc.terminate()
+            raise RuntimeError("Cancelado pelo utilizador.")
+        try:
+            proc.wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            pass
+    return proc.returncode, (proc.stderr.read() or "")
+
+
+def _clean_partial_files(out_dir: str):
+    for f in glob.glob(os.path.join(out_dir, "media.*")):
+        if not f.endswith("yt_cookies.txt"):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+
+
 def fetch_media_file(
     url: str,
     fmt: str,
@@ -172,105 +380,160 @@ def fetch_media_file(
     if should_cancel and should_cancel():
         raise RuntimeError("Cancelado pelo utilizador.")
 
-    if on_progress:
-        on_progress(10, "A obter vídeo/áudio...")
-
     out_tpl = os.path.join(out_dir, "media.%(ext)s")
     cookies_txt = os.environ.get("YT_COOKIES", "").strip()
-    cookie_count = 0
-
-    if cookies_txt:
-        cookie_map = {}
-        skip_names = {"YSC", "VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA"}
-        for raw in cookies_txt.replace("\r\n", "\n").splitlines():
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = line.split("\t") if "\t" in line else line.split()
-            if len(parts) >= 7 and parts[5] not in skip_names:
-                key = (parts[0], parts[2], parts[5])
-                cookie_map[key] = "\t".join(parts[:6] + [" ".join(parts[6:])])
-        lines = ["# Netscape HTTP Cookie File", *cookie_map.values()]
-        cookie_count = len(cookie_map)
-
-        digest = hashlib.sha256(cookies_txt.encode("utf-8")).hexdigest()[:12]
-        cookies_path = f"/tmp/yt_cookies_{digest}.txt"
-        if not os.path.exists(cookies_path):
-            with open(cookies_path, "w", encoding="utf-8") as cf:
-                cf.write("\n".join(lines) + "\n")
-
-        extra = [
-            "--cookies",
-            cookies_path,
-            "--extractor-args",
-            "youtube:player_client=tv_simply,web_safari,web",
-        ]
-        user_agent = os.environ.get("YT_USER_AGENT", "").strip()
-        if user_agent:
-            extra += ["--user-agent", user_agent]
-    else:
-        extra = [
-            "--extractor-args",
-            "youtube:player_client=tv_simply,android_vr,web_safari,web",
-        ]
+    job_cookie_file, cookie_count = prepare_job_cookies(out_dir)
+    user_agent = os.environ.get("YT_USER_AGENT", "").strip() or DEFAULT_USER_AGENT
+    js_args = _detect_js_runtime_args()
+    ejs_args = ["--remote-components", "ejs:github"]
 
     if fmt == "mp3":
-        cmd = ["yt-dlp", *extra, "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
+        primary_fmt = "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best/b"
+        fallback_fmt = "bestaudio/best/b/worstaudio/worst"
     else:
         height = "".join(c for c in (quality or "1080") if c.isdigit()) or "1080"
-        cmd = [
-            "yt-dlp",
-            *extra,
-            "-f",
-            f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
-            "--merge-output-format",
-            "mp4",
-            "--no-playlist",
-            "-o",
-            out_tpl,
-            url,
-        ]
-
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    while proc.poll() is None:
-        if should_cancel and should_cancel():
-            proc.terminate()
-            raise RuntimeError("Cancelado pelo utilizador.")
-        try:
-            proc.wait(timeout=0.5)
-        except subprocess.TimeoutExpired:
-            pass
-
-    if proc.returncode != 0:
-        err_lines = [l.strip() for l in (proc.stderr.read() or "").splitlines() if l.strip()]
-        err_msg = next(
-            (l for l in reversed(err_lines) if l.startswith("ERROR:")),
-            err_lines[-1] if err_lines else "Erro ao descarregar o link.",
+        primary_fmt = (
+            f"bestvideo[height<={height}][ext=mp4]+bestaudio[ext=m4a]/"
+            f"bestvideo[height<={height}]+bestaudio/"
+            f"best[height<={height}]/bestvideo+bestaudio/best/b"
         )
-        full_err = "\n".join(err_lines)
-        if "Sign in to confirm" in full_err:
-            if cookie_count > 0:
-                raise RuntimeError(
-                    f"O YouTube rejeitou os cookies ({cookie_count} únicos lidos). Exporta novos cookies numa janela anónima com sessão iniciada e atualiza YT_COOKIES no Render."
-                )
-            if cookies_txt:
-                raise RuntimeError(
-                    "A variável YT_COOKIES no Render está mal formatada (0 cookies válidos encontrados). Cola o conteúdo completo do ficheiro Netscape .txt."
-                )
-            raise RuntimeError("O YouTube bloqueou o IP do servidor. Adiciona a variável YT_COOKIES no Render.")
-        raise RuntimeError(err_msg)
+        fallback_fmt = "best[ext=mp4]/best/b/worst"
 
-    files = [
-        f
-        for f in glob.glob(os.path.join(out_dir, "media.*"))
-        if not f.endswith(".part")
-    ]
-    if not files:
-        raise RuntimeError("Ficheiro descarregado não encontrado.")
+    strategies: list[tuple[str, list[str], str, bool]] = []
 
-    if on_progress:
-        on_progress(60, "A converter...")
-    return files[0]
+    # 1 a 5: Estratégias autenticadas (com cookies + renovação automática de sessão)
+    if job_cookie_file:
+        cookie_base = ["--cookies", job_cookie_file, "--user-agent", user_agent, "--sleep-requests", "1"]
+        strategies.extend([
+            (
+                "Cliente TV autenticado",
+                [*cookie_base, *js_args, "--extractor-args", "youtube:player_client=tv"],
+                primary_fmt,
+                True,
+            ),
+            (
+                "Cliente Web Safari HLS autenticado",
+                [*cookie_base, *js_args, "--extractor-args", "youtube:player_client=web_safari"],
+                primary_fmt,
+                True,
+            ),
+            (
+                "Cliente Mobile Web autenticado",
+                [*cookie_base, *js_args, "--extractor-args", "youtube:player_client=mweb"],
+                primary_fmt,
+                True,
+            ),
+            (
+                "Cliente Web + Solver JS remoto autenticado",
+                [*cookie_base, *js_args, *ejs_args, "--extractor-args", "youtube:player_client=web"],
+                primary_fmt,
+                True,
+            ),
+            (
+                "Negociação automática autenticada",
+                [*cookie_base, *js_args, *ejs_args],
+                fallback_fmt,
+                True,
+            ),
+        ])
+
+    # 6 a 10: Estratégias alternativas sem cookies (contornam bloqueios de conta ou PO Token)
+    strategies.extend([
+        (
+            "Cliente Android VR",
+            [*js_args, "--extractor-args", "youtube:player_client=android_vr"],
+            primary_fmt,
+            False,
+        ),
+        (
+            "Cliente TV Simply + Android SDK-less",
+            [*js_args, "--extractor-args", "youtube:player_client=tv_simply,android_sdkless"],
+            primary_fmt,
+            False,
+        ),
+        (
+            "Clientes nativos iOS + Android",
+            [*js_args, "--extractor-args", "youtube:player_client=ios,android"],
+            primary_fmt,
+            False,
+        ),
+        (
+            "Rota IPv4 + Clientes combinados",
+            [
+                "--force-ipv4",
+                *js_args,
+                *ejs_args,
+                "--extractor-args",
+                "youtube:player_client=tv,android_vr,web_safari,web",
+            ],
+            fallback_fmt,
+            False,
+        ),
+        (
+            "Modo compatibilidade total (último recurso)",
+            [
+                "--force-ipv4",
+                "--geo-bypass",
+                "--no-check-certificates",
+                *js_args,
+                *ejs_args,
+            ],
+            fallback_fmt,
+            False,
+        ),
+    ])
+
+    all_errors: list[str] = []
+    total = len(strategies)
+
+    for idx, (label, extra_args, fmt_selector, used_cookies) in enumerate(strategies, start=1):
+        if should_cancel and should_cancel():
+            raise RuntimeError("Cancelado pelo utilizador.")
+
+        if on_progress:
+            pct = min(55, 8 + int((idx - 1) * (45 / total)))
+            on_progress(pct, f"Tentativa {idx}/{total}: {label}…")
+
+        _clean_partial_files(out_dir)
+        cmd = ["yt-dlp", "--no-playlist", "--no-warnings", *extra_args, "-f", fmt_selector]
+        if fmt == "mp4":
+            cmd += ["--merge-output-format", "mp4"]
+        cmd += ["-o", out_tpl, url]
+
+        rc, stderr_txt = _run_ytdlp(cmd, should_cancel=should_cancel)
+        if rc == 0:
+            files = [
+                f
+                for f in glob.glob(os.path.join(out_dir, "media.*"))
+                if not f.endswith(".part") and not f.endswith("yt_cookies.txt") and os.path.getsize(f) > 1024
+            ]
+            if files:
+                if used_cookies:
+                    persist_rotated_cookies(job_cookie_file)
+                if on_progress:
+                    on_progress(60, "A converter…")
+                return files[0]
+
+        if stderr_txt.strip():
+            all_errors.append(stderr_txt.strip())
+
+    full_err = "\n".join(all_errors)
+    err_lines = [l.strip() for l in full_err.splitlines() if l.strip()]
+    err_msg = next(
+        (l for l in reversed(err_lines) if l.startswith("ERROR:")),
+        err_lines[-1] if err_lines else "Não foi possível descarregar o vídeo após 10 tentativas.",
+    )
+    if "Sign in to confirm" in full_err:
+        if cookie_count > 0:
+            raise RuntimeError(
+                f"O YouTube rejeitou os cookies ({cookie_count} lidos) em todas as rotas. Exporta novos cookies numa janela anónima e atualiza YT_COOKIES no Render."
+            )
+        if cookies_txt:
+            raise RuntimeError(
+                "A variável YT_COOKIES no Render está mal formatada (0 cookies válidos). Cola o conteúdo completo do ficheiro Netscape .txt."
+            )
+        raise RuntimeError("O YouTube bloqueou o IP do servidor em todas as rotas. Configura YT_COOKIES no Render.")
+    raise RuntimeError(err_msg)
 
 
 async def download(job, url, fmt, quality):
@@ -286,6 +549,9 @@ async def download(job, url, fmt, quality):
             should_cancel=lambda: job.get("cancel"),
         ),
     )
+
+
+# --- CONVERSÃO PDF (PLAYWRIGHT) ---
 
 
 CLEAN_CSS = """
@@ -334,6 +600,9 @@ async def make_pdf(job, url, out, ebook=False):
             )
         finally:
             await browser.close()
+
+
+# --- ENDPOINTS FASTAPI ---
 
 
 async def worker(job_id, req: ConvertReq):
@@ -402,7 +671,13 @@ async def worker(job_id, req: ConvertReq):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    count = ensure_master_cookies()
+    gist_active = bool(os.environ.get("GITHUB_TOKEN", "").strip() and os.environ.get("COOKIE_GIST_ID", "").strip())
+    return {
+        "status": "ok",
+        "cookies_loaded": count,
+        "github_gist_sync": gist_active,
+    }
 
 
 @app.get("/cooldown")
@@ -538,6 +813,8 @@ async def cancel(job_id: str):
 
 @app.on_event("startup")
 async def janitor():
+    await asyncio.to_thread(ensure_master_cookies)
+
     async def loop():
         while True:
             now = time.time()
