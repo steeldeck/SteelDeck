@@ -8,6 +8,8 @@ _Última atualização: 2026-12-11 (Alloy-C)_
 - Numa sessão nova: `Artifact read` do URL antes de publicar (o ficheiro local da sessão anterior não existe).
 
 ## Feito recentemente
+- **Mascotes de Natal** (1/12–6/1, hora local): `src/seasonal.js` (`isChristmasPeriod`, `useChristmas`), opção "Eventos sazonais" (pb_settings.seasonal, por omissão ligada) em Definições > Mascote; imagens `public/mascot/xmas-<tema>-<mr|mrs>.webp`; `Mascot.jsx` usa-as em todos os modos. Miniaturas das notificações não mudam.
+- `src/alloy/cooldown` (criado no GitHub sem .js) renomeado para `cooldown.js`: partia o build.
 - **ALLOY-C** (aba `/alloy`): `src/tabs/AlloyTab.jsx`, `src/alloy/{alloyStore,engine}.js`, `AlloyMiniBar.jsx`, menu ≡ `alloy.config.js` (extrair áudio, estúdio PDF, limpar histórico, monitor+notificações).
   Motor só no browser: MP3 = WebAudio + lamejs (CDN jsdelivr, carregado a pedido); PDF = pdf-lib (CDN) para juntar + pdfjs a redesenhar em JPEG para comprimir (fica o original se não reduzir).
   Links só diretos com CORS; YouTube/streaming recusados (termos + sem servidor); página web→PDF impossível sem servidor (mensagem com alternativa). MP4 não recodifica (só passa MP4/MOV/WEBM).

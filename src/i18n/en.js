@@ -2085,4 +2085,6 @@ export default {
   "Endereço do servidor": "Server address",
   "Testar ligação": "Test connection",
   "Repor padrão": "Reset to default",
+  "Eventos sazonais": "Seasonal events",
+  "Ativa automaticamente visuais temáticos nas mascotes em épocas festivas (como o Natal).": "Automatically turns on themed looks for the mascots during holidays (such as Christmas).",
 };

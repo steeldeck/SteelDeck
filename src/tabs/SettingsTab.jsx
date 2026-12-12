@@ -1,6 +1,7 @@
 import React from 'react';
 import { Settings, Languages, MapPin, LocateFixed, Palette, LayoutGrid, ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw, Bell, Info, ChevronDown, Smile } from 'lucide-react';
 import { THEMES, useSettings, setSettings, resetSettings, orderTabs, useMascot, useIsLight } from '../theme';
+import { seasonalOn } from '../seasonal';
 import { MASCOTS, isFemale } from '../mascot';
 import Mascot from '../pipboy/Mascot';
 import { TABS } from '../HotBar';
@@ -34,6 +35,7 @@ const btn = { background: 'rgb(var(--cb) / 0.6)', border: '1px solid rgb(var(--c
 // Escolha da mascote (painel, clima, assistente e miniaturas das notificações), independente do tema de cores
 function MascotSection() {
   const mascot = useMascot();
+  const s = useSettings();
   return (
     <section className="p-3 rounded-sm mb-4" style={box}>
       <Title icon={Smile}>{t('Mascote')}</Title>
@@ -53,6 +55,11 @@ function MascotSection() {
           );
         })}
       </div>
+      <label className="flex items-start gap-2 text-[11px] mt-3 cursor-pointer" style={{ color: 'rgb(var(--c) / 0.85)' }}>
+        <input type="checkbox" checked={seasonalOn(s)} onChange={(e) => setSettings({ seasonal: e.target.checked })} className="mt-0.5" style={{ accentColor: 'rgb(var(--c))' }} />
+        <span><span className="font-bold uppercase tracking-wider">{t('Eventos sazonais')}</span><br />
+          <span style={{ color: 'rgb(var(--c) / 0.6)' }}>{t('Ativa automaticamente visuais temáticos nas mascotes em épocas festivas (como o Natal).')}</span></span>
+      </label>
     </section>
   );
 }

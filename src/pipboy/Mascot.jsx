@@ -5,6 +5,7 @@ import { useMascot, useSettings, THEMES } from '../theme';
 import { isFemale } from '../mascot';
 import { t } from '@/i18n';
 import { SunGlyph } from '../components/SunIcon';
+import { useChristmas } from '../seasonal';
 
 // Mascote da app: o explorador de chapéu escolhido pelo utilizador (src/assets/mascote.png).
 // A imagem é usada como máscara, por isso o boneco é pintado com a cor do tema ativo.
@@ -16,14 +17,18 @@ const INK = 'rgb(var(--cb))';
 // (ficheiros à parte: só se descarregam os do tema ativo, e ficam guardados para usar sem internet)
 const spriteOf = (set, who, mode) => `./mascot/${set}-${who}-${mode}.webp`;
 const W = 260; const H = 429; // tamanho da imagem do boneco
+// Natal (1/12–6/1, com Eventos sazonais ligado): imagem de Natal do tema, em public/mascot/xmas-<tema>-<mr|mrs>.webp
+const XMAS_THEMES = ['green', 'white', 'amber', 'blue', 'red', 'lilac', 'black', 'beige'];
 
 export default function Mascot({ mode = 'base', className = '', style, fem, mono }) { // mono: sempre a versão pintada (sem as imagens desenhadas)
   const id = useId().replace(/:/g, '');
   const mascot = useMascot();
   const { theme } = useSettings();
   const female = fem ?? isFemale(mascot);
+  const xmas = useChristmas() && !mono;
   const set = THEMES.find((x) => x.id === theme)?.sprites;
-  const sprite = set && !mono ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null;
+  const xmasSprite = xmas ? `./mascot/xmas-${XMAS_THEMES.includes(theme) ? theme : 'green'}-${female ? 'mrs' : 'mr'}.webp` : null;
+  const sprite = xmasSprite || (set && !mono ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null);
   // na versão feminina a cara e o pescoço ficam um pouco mais abaixo: óculos e cachecol descem (nas imagens desenhadas, mais ainda)
   const dy = sprite ? 30 : female ? 18 : 0;
   const rain = mode === 'rain'; const sun = mode === 'sun'; const wind = mode === 'wind';
@@ -43,7 +48,7 @@ export default function Mascot({ mode = 'base', className = '', style, fem, mono
 
       {/* o boneco */}
       {sprite
-        ? <image href={sprite} x="-42" y="-64" width="344" height="497" />
+        ? <image href={sprite} x="-42" y="-64" width="344" height="497" preserveAspectRatio="xMidYMax meet" />
         : <rect x="0" y="0" width={W} height={H} fill="currentColor" mask={`url(#${id})`} />}
 
       {rain && !sprite && <path {...acc} d="M-36-2a166 62 0 0 1 332 0q-28-18-55 0-28-18-56 0-27-18-55 0-28-18-56 0-27-18-55 0-28-18-55 0z" />}
