@@ -5,6 +5,7 @@ Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /conver
 """
 import asyncio
 import glob
+import hashlib
 import ipaddress
 import json
 import os
@@ -18,7 +19,7 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -32,7 +33,7 @@ MAX_BYTES = 500 * 1024 * 1024
 MAX_SECONDS = 15 * 60
 
 # Limites de pedidos por utilizador (IP)
-MAX_REQ_PER_MIN = 5          # máximo de pedidos por minuto (anti-spam)
+MAX_REQ_PER_MIN = 5           # máximo de pedidos por minuto (anti-spam)
 MEDIA_COOLDOWN_SECONDS = 600  # 10 minutos (600s) entre conversões MP3/MP4; PDF = 0s
 
 app = FastAPI(title="Alloy-C")
@@ -191,19 +192,23 @@ def fetch_media_file(
                 cookie_map[key] = "\t".join(parts[:6] + [" ".join(parts[6:])])
         lines = ["# Netscape HTTP Cookie File", *cookie_map.values()]
         cookie_count = len(cookie_map)
-        cookies_path = os.path.join(out_dir, "yt_cookies.txt")
-        with open(cookies_path, "w", encoding="utf-8") as cf:
-            cf.write("\n".join(lines) + "\n")
+
+        digest = hashlib.sha256(cookies_txt.encode("utf-8")).hexdigest()[:12]
+        cookies_path = f"/tmp/yt_cookies_{digest}.txt"
+        if not os.path.exists(cookies_path):
+            with open(cookies_path, "w", encoding="utf-8") as cf:
+                cf.write("\n".join(lines) + "\n")
+
         extra = [
             "--cookies",
             cookies_path,
             "--extractor-args",
-            "youtube:player_client=tv,mweb,web;player_skip=webpage,configs",
+            "youtube:player_client=web,mweb",
         ]
     else:
         extra = [
             "--extractor-args",
-            "youtube:player_client=tv,android_vr,mweb,web;player_skip=webpage,configs",
+            "youtube:player_client=tv,android_vr,mweb,web",
         ]
 
     if fmt == "mp3":
@@ -239,7 +244,6 @@ def fetch_media_file(
             (l for l in reversed(err_lines) if l.startswith("ERROR:")),
             err_lines[-1] if err_lines else "Erro ao descarregar o link.",
         )
-        warn_msg = next((l for l in err_lines if l.startswith("WARNING:")), "")
         full_err = "\n".join(err_lines)
         if "Sign in to confirm" in full_err:
             if cookie_count > 0:
@@ -251,17 +255,12 @@ def fetch_media_file(
                     "A variável YT_COOKIES no Render está mal formatada (0 cookies válidos encontrados). Cola o conteúdo completo do ficheiro Netscape .txt."
                 )
             raise RuntimeError("O YouTube bloqueou o IP do servidor. Adiciona a variável YT_COOKIES no Render.")
-        if "page needs to be reloaded" in full_err:
-            extra_info = f" ({warn_msg})" if warn_msg else ""
-            raise RuntimeError(
-                f"O YouTube bloqueou a extração no servidor ('page needs to be reloaded'){extra_info}. Atualiza o Dockerfile com nodejs e yt-dlp recente."
-            )
         raise RuntimeError(err_msg)
 
     files = [
         f
         for f in glob.glob(os.path.join(out_dir, "media.*"))
-        if not f.endswith(".part") and not f.endswith("yt_cookies.txt")
+        if not f.endswith(".part")
     ]
     if not files:
         raise RuntimeError("Ficheiro descarregado não encontrado.")
