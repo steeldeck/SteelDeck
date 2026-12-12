@@ -190,7 +190,7 @@ export default function PipBoyHero({ data }) {
       <div className="grid items-center gap-x-2 gap-y-6" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(84px,30%) minmax(0,1fr)' }}>
         <Metric label={t('Risco de guerra')} value={Number(data?.war_risk) || 0} go="/guerra" hint={t('Abrir separador Guerra')} />
         <div className="flex flex-col items-center min-w-0" style={{ gridRow: 'span 3' }}>
-          <Mascot mode="base" fem={fem} className="w-full" style={{ maxHeight: 240 }} />
+          <Mascot mode="base" fem={fem} seasonal className="w-full" style={{ maxHeight: 240 }} />
           {/* nome da mascote escolhida (Mr. Steel / Mrs. Steel) */}
           <p className="pb-name text-center text-sm sm:text-base font-bold tracking-wider mt-1 whitespace-nowrap" aria-live="polite"
             style={{ color: 'rgb(var(--c))', textShadow: fem ? '0 0 10px rgb(var(--c) / 0.9), 0 0 2px #fff' : '0 0 8px rgb(var(--c) / 0.6)' }}>{name}</p>

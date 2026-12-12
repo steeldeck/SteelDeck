@@ -20,12 +20,12 @@ const W = 260; const H = 429; // tamanho da imagem do boneco
 // Natal (1/12–6/1, com Eventos sazonais ligado): imagem de Natal do tema, em public/mascot/xmas-<tema>-<mr|mrs>.webp
 const XMAS_THEMES = ['green', 'white', 'amber', 'blue', 'red', 'lilac', 'black', 'beige'];
 
-export default function Mascot({ mode = 'base', className = '', style, fem, mono }) { // mono: sempre a versão pintada (sem as imagens desenhadas)
+export default function Mascot({ mode = 'base', className = '', style, fem, mono, seasonal }) { // seasonal: pode vestir-se de Natal (só a mascote central do Painel) // mono: sempre a versão pintada (sem as imagens desenhadas)
   const id = useId().replace(/:/g, '');
   const mascot = useMascot();
   const { theme } = useSettings();
   const female = fem ?? isFemale(mascot);
-  const xmas = useChristmas() && !mono;
+  const xmas = useChristmas() && !!seasonal && !mono;
   const set = THEMES.find((x) => x.id === theme)?.sprites;
   const xmasSprite = xmas ? `./mascot/xmas-${XMAS_THEMES.includes(theme) ? theme : 'green'}-${female ? 'mrs' : 'mr'}.webp` : null;
   const sprite = xmasSprite || (set && !mono ? spriteOf(set, female ? 'mrs' : 'mr', mode === 'rain' || mode === 'sun' ? mode : 'base') : null);
