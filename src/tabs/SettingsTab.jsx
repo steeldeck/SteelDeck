@@ -49,7 +49,7 @@ function MascotSection() {
             <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setSettings({ mascot: m.id })}
               className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-sm text-xs"
               style={{ ...btn, border: `1px solid rgb(var(--c) / ${on ? 1 : 0.3})`, boxShadow: on ? '0 0 10px rgb(var(--c) / 0.5)' : 'none' }}>
-              <Mascot mode="base" fem={isFemale(m.id)} style={{ height: 96, width: 'auto', opacity: on ? 1 : 0.6 }} />
+              <Mascot mode="base" fem={isFemale(m.id)} seasonal style={{ height: 96, width: 'auto', opacity: on ? 1 : 0.6 }} />
               <span className="font-bold uppercase tracking-wider">{m.name}{on ? ' ✓' : ''}</span>
             </button>
           );
