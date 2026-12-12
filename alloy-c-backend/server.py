@@ -205,6 +205,9 @@ def fetch_media_file(
             "--extractor-args",
             "youtube:player_client=web,mweb",
         ]
+        user_agent = os.environ.get("YT_USER_AGENT", "").strip()
+        if user_agent:
+            extra += ["--user-agent", user_agent]
     else:
         extra = [
             "--extractor-args",
