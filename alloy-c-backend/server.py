@@ -179,7 +179,7 @@ def fetch_media_file(
     cookies_txt = os.environ.get("YT_COOKIES", "").strip()
     cookie_count = 0
 
-    if cookies_txt:
+   if cookies_txt:
         cookie_map = {}
         skip_names = {"YSC", "VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA"}
         for raw in cookies_txt.replace("\r\n", "\n").splitlines():
@@ -203,7 +203,7 @@ def fetch_media_file(
             "--cookies",
             cookies_path,
             "--extractor-args",
-            "youtube:player_client=web,mweb",
+            "youtube:player_client=mweb,web",
         ]
         user_agent = os.environ.get("YT_USER_AGENT", "").strip()
         if user_agent:
@@ -213,7 +213,6 @@ def fetch_media_file(
             "--extractor-args",
             "youtube:player_client=tv,android_vr,mweb,web",
         ]
-
     if fmt == "mp3":
         cmd = ["yt-dlp", *extra, "-f", "bestaudio/best", "--no-playlist", "-o", out_tpl, url]
     else:
