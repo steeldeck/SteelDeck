@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -539,6 +539,8 @@ def fetch_media_file(
         cmd = [*YTDLP, "--no-playlist", "--no-warnings", *extra_args, "-f", fmt_selector]
         if fmt == "mp4":
             cmd += ["--merge-output-format", "mp4"]
+        # Guarda o título do vídeo para o nome do ficheiro (antes saía "watch.mp3" ou o código do vídeo).
+        cmd += ["--no-simulate", "--print-to-file", "%(title)s", os.path.join(out_dir, "title.txt")]
         cmd += ["-o", out_tpl, url]
 
         rc, stderr_txt = _run_ytdlp(cmd, should_cancel=should_cancel)
@@ -579,6 +581,23 @@ def fetch_media_file(
             )
         raise RuntimeError("O YouTube bloqueou o IP do servidor em todas as rotas. Configura YT_COOKIES no Render.")
     raise RuntimeError(err_msg)
+
+
+def read_title(out_dir: str) -> str:
+    """Título que o yt-dlp gravou em title.txt (última linha não vazia), ou ''."""
+    try:
+        with open(os.path.join(out_dir, "title.txt"), encoding="utf-8", errors="replace") as f:
+            lines = [l.strip() for l in f if l.strip()]
+        return lines[-1] if lines else ""
+    except OSError:
+        return ""
+
+
+def safe_name(text: str, fallback: str = "ficheiro") -> str:
+    """Nome de ficheiro legível e válido em Windows/Android/iOS (mantém acentos e espaços)."""
+    t = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", text or "")
+    t = re.sub(r"\s+", " ", t).strip(" .")[:80].rstrip(" .")
+    return t or fallback
 
 
 async def download(job, url, fmt, quality):
@@ -622,7 +641,10 @@ CLEAN_JS = """(sel) => {
   }
   for (const el of document.querySelectorAll(sel)) if (!big(el)) hide(el);
   for (const el of fixed) {
-    if (!big(el)) hide(el);
+    if (!big(el)) { hide(el); continue; }
+    // Sites com o conteúdo todo numa "caixa" fixa com scroll próprio: solta-a para o PDF ter todas as páginas.
+    for (const [k, v] of [['position', 'static'], ['height', 'auto'], ['max-height', 'none'], ['overflow', 'visible']])
+      el.style.setProperty(k, v, 'important');
   }
 }"""
 # Conteúdo realmente visível: texto + imagens com tamanho (as escondidas não contam).
@@ -708,6 +730,9 @@ async def worker(job_id, req: ConvertReq):
             await make_pdf(job, req.url, out, ebook="ebook" in req.quality)
         else:
             src = await download(job, req.url, req.format, req.quality)
+            title = read_title(job["dir"])
+            if title:
+                name = safe_name(title, name)
             if req.format == "mp3":
                 kbps = "128k" if "128" in req.quality else "192k" if "192" in req.quality else "320k"
                 out = os.path.join(job["dir"], f"{name}.mp3")
@@ -835,7 +860,7 @@ async def convert_url(req: ConvertReq, request: Request):
         filename=job["name"],
         background=BackgroundTask(cleanup, job_id),
         headers={
-            "X-Filename": job["name"],
+            "X-Filename": quote(job["name"]),  # codificado: cabeçalhos HTTP não aceitam acentos
             "X-File-Size": str(size),
             "Access-Control-Expose-Headers": "X-Filename, X-File-Size",
         },

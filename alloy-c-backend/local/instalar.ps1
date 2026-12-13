@@ -152,8 +152,19 @@ Ok "arranca sozinho ao entrar no Windows (atalho em Arranque)"
 
 # ---------------------------------------------------------------- 9. arrancar
 Passo 9 "Arrancar e testar"
-$aCorrer = Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object { $_.CommandLine -like '*start_alloy.py*' }
-if ($aCorrer) { Ok "já estava a correr" } else { Start-Process -FilePath $PythonW -ArgumentList "`"$Script`"" -WorkingDirectory $Here }
+# Se já estava a correr (ex.: ao atualizar para uma versão nova), pára primeiro o servidor, o backend e o túnel.
+$antigos = Get-CimInstance Win32_Process | Where-Object {
+    $_.CommandLine -and (
+        $_.CommandLine -like '*start_alloy.py*' -or
+        $_.CommandLine -like '*uvicorn*server:app*' -or
+        ($_.Name -like 'cloudflared*' -and $_.CommandLine -like '*tunnel*'))
+}
+if ($antigos) {
+    $antigos | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+    Ok "versão anterior parada"
+}
+Start-Process -FilePath $PythonW -ArgumentList "`"$Script`"" -WorkingDirectory $Here
 $Log = Join-Path $Here 'alloy.log'
 $fim = (Get-Date).AddSeconds(150)
 $publicado = $false

@@ -20,6 +20,14 @@ Se o PC estiver desligado, o site usa o Render como antes.
 
 Podes correr o `INSTALAR.bat` mais vezes: o que já está feito é saltado.
 
+## Atualizar para uma versão nova
+
+1. Descarrega a pasta `alloy-c-backend` nova e copia por cima da antiga
+   (o teu `alloy_config.json` não vem no zip, por isso não é apagado).
+2. Corre o `INSTALAR.bat` outra vez: salta o que já está feito, pára a versão antiga e arranca a nova.
+
+O yt-dlp atualiza-se sozinho uma vez por dia; o `server.py` só muda quando fazes este passo.
+
 ## Confirmar que funciona
 
 No site: menu ≡ → Servidor Alloy-C → "Servidor em casa (MP3/MP4): ONLINE".
