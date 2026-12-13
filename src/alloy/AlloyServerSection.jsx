@@ -26,7 +26,7 @@ export default function AlloyServerSection() {
         <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save(draft)} placeholder="https://…" inputMode="url" aria-label={t('Endereço do servidor')} className="flex-1 min-w-0 bg-transparent outline-none text-xs" style={{ color: 'rgb(var(--c))' }} />
         <button type="button" onClick={() => save(draft)} aria-label={t('Guardar')} className="p-1"><Check size={13} /></button>
       </div>
-      {home && <p className="text-[10px] mb-2 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)' }}>{s.homePdf ? t('Servidor em casa (MP3/MP4/PDF)') : t('Servidor em casa (MP3/MP4)')}: <span style={{ color: s.home ? '#22c55e' : 'rgb(var(--c) / 0.5)' }}>{s.home ? 'ONLINE' : 'OFFLINE'}</span></p>}
+      {home && <p className="text-[10px] mb-2 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)' }}>VAULTALLOY: <span style={{ color: s.home ? '#22c55e' : 'rgb(var(--c) / 0.5)' }}>{s.home ? 'ONLINE' : 'OFFLINE'}</span></p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => { checkBackend(60000); if (home) findHome(true); }} disabled={!s.url} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] uppercase tracking-wider disabled:opacity-40" style={btn}><RefreshCw size={12} /> {t('Testar ligação')}</button>
         <button type="button" onClick={() => save(ALLOY_BACKEND_URL)} disabled={s.url === ALLOY_BACKEND_URL} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] uppercase tracking-wider disabled:opacity-40" style={btn}><RotateCcw size={12} /> {t('Repor padrão')}</button>
