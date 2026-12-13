@@ -600,10 +600,32 @@ async def download(job, url, fmt, quality):
 
 
 CLEAN_CSS = """
-[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=popup i],[class*=modal i],[class*=newsletter i],
-[class*=paywall i],[aria-modal=true],iframe[src*=ads],.ad,.ads,[class*=advert i]{display:none!important}
 html,body{overflow:visible!important;height:auto!important}
 """
+# Seletores de "lixo" (cookies, pop-ups, anúncios). Aplicados por JS e só a elementos pequenos:
+# antes iam por CSS e apanhavam também o <body class="modal-open">/<html class="cookie-…"> → PDF em branco.
+JUNK_SELECTOR = (
+    "[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=popup i],[class*=modal i],"
+    "[class*=newsletter i],[class*=paywall i],[aria-modal=true],iframe[src*=ads],.ad,.ads,[class*=advert i]"
+)
+CLEAN_JS = """(sel) => {
+  const body = document.body;
+  const total = Math.max(1, (body.innerText || '').length);
+  const main = document.querySelector('main, article, [role=main]');
+  const big = (el) => el === body || el === document.documentElement || (main && el.contains(main))
+    || (el.innerText || '').length / total > 0.3;
+  const hide = (el) => el.style.setProperty('display', 'none', 'important');
+  for (const el of document.querySelectorAll(sel)) if (!big(el)) hide(el);
+  for (const el of document.querySelectorAll('body *')) {
+    const p = getComputedStyle(el).position;
+    if ((p === 'fixed' || p === 'sticky') && !big(el)) hide(el);
+  }
+}"""
+BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
+CHROME_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
 EBOOK_CSS = """
 body{max-width:720px!important;margin:0 auto!important;font-size:15px!important;line-height:1.55!important}
 nav,header,footer,aside,form,video,audio,[role=navigation],[role=complementary],[class*=share i],[class*=related i],[class*=comment i]{display:none!important}
@@ -619,21 +641,31 @@ async def make_pdf(job, url, out, ebook=False):
         browser = await pw.chromium.launch(args=["--no-sandbox"])
         job["browser"] = browser
         try:
-            page = await browser.new_page(viewport={"width": 1100, "height": 1400})
+            # User-agent normal: muitos sites recusam o "HeadlessChrome" por omissão.
+            page = await browser.new_page(
+                viewport={"width": 1100, "height": 1400}, user_agent=CHROME_UA, locale="pt-PT"
+            )
             try:
                 await page.goto(url, wait_until="networkidle", timeout=45000)
             except Exception as e:  # noqa: BLE001
                 if "Timeout" not in str(e):
                     raise
                 await page.wait_for_load_state("load", timeout=15000)
+            await page.wait_for_timeout(1500)  # sites em React/Next acabam de desenhar depois do "networkidle"
+            title = (await page.title() or "").lower()
+            if any(t in title for t in BLOCK_TITLES):
+                raise RuntimeError("O site bloqueou o acesso automático (verificação anti-robô). Experimenta outra página.")
             setp(job, 40, "A carregar imagens…")
             await page.evaluate(
                 """async () => { for (let y = 0; y < document.body.scrollHeight; y += 900) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); }"""
             )
             await page.add_style_tag(content=CLEAN_CSS + (EBOOK_CSS if ebook else ""))
-            await page.evaluate(
-                """() => { for (const el of document.querySelectorAll('body *')) { const p = getComputedStyle(el).position; if (p === 'fixed' || p === 'sticky') el.style.setProperty('display', 'none', 'important'); } }"""
+            await page.evaluate(CLEAN_JS, JUNK_SELECTOR)
+            visible = await page.evaluate(
+                "() => (document.body.innerText || '').trim().length + document.querySelectorAll('img, svg, canvas, video').length"
             )
+            if visible < 20:
+                raise RuntimeError("A página abriu vazia (o site pode estar a bloquear robôs ou precisa de sessão iniciada).")
             setp(job, 70, "A renderizar página…")
             await page.emulate_media(media="print" if ebook else "screen")
             await page.pdf(
