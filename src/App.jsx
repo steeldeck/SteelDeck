@@ -11,6 +11,7 @@ import DashboardTab from './tabs/DashboardTab';
 import WarNewsTab from './tabs/WarNewsTab';
 import NoticiasTab from './tabs/NoticiasTab';
 import AlloyTab from './tabs/AlloyTab';
+import MediaTab from './tabs/MediaTab';
 import AlloyMiniBar from './alloy/AlloyMiniBar';
 import EconomyTab from './tabs/EconomyTab';
 import CyberTab from './tabs/CyberTab';
@@ -63,6 +64,7 @@ export default function App() {
     dashboard: <DashboardTab onThreatLevelChange={handleThreat} />,
     noticias: <NoticiasTab />,
     alloy: <AlloyTab />,
+    multimedia: <MediaTab />,
     guerra: <WarNewsTab />,
     economia: <EconomyTab />,
     ciber: <CyberTab />,

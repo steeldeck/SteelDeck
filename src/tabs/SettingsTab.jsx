@@ -9,6 +9,7 @@ import NotificationsTab from './NotificationsTab';
 import AiSettings from '../pipboy/AiSettings';
 import BackupSection from '../backup/BackupSection';
 import AlloyServerSection from '../alloy/AlloyServerSection';
+import IptvSection from '../media/IptvSection';
 import { t, LANGS, useLang } from '@/i18n';
 import { LOCATIONS, useLoc, locMode, setLocManual, setLocAuto, detectLocation } from '@/location';
 import { useCountry, countryName } from '@/geo/country';
@@ -322,6 +323,7 @@ export default function SettingsTab() {
       {/* Cópia de segurança: exportar / enviar por email / importar tudo */}
       <BackupSection />
       <AlloyServerSection />
+      <IptvSection />
 
       {/* Notificações (antigo separador Alertas) */}
       <section id={CARD_IDS.notificacoes} className="rounded-sm" style={box}>

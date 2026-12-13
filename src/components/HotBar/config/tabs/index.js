@@ -24,6 +24,7 @@ import { validateRegistry } from '../hotbarSchema';
 import dashboard from './dashboard.config';
 import noticias from './noticias.config';
 import alloy from './alloy.config';
+import multimedia from './multimedia.config';
 import guerra from './guerra.config';
 import economia from './economia.config';
 import ciber from './ciber.config';
@@ -41,7 +42,7 @@ import mapa from './mapa.config';
 import idu from './idu.config';
 import definicoes from './definicoes.config';
 
-export const REGISTRY = [dashboard, noticias, alloy, guerra, economia, ciber, greves, catastrofes, meteo, radio, musica, minijogo, pizza, assistente, conhecimento, manual, mapa, idu, definicoes];
+export const REGISTRY = [dashboard, noticias, alloy, multimedia, guerra, economia, ciber, greves, catastrofes, meteo, radio, musica, minijogo, pizza, assistente, conhecimento, manual, mapa, idu, definicoes];
 if (import.meta.env.DEV) validateRegistry(REGISTRY); // erros de configuração aparecem logo em desenvolvimento
 
 // Metadados dos separadores (barra inferior, rotas, Definições) — mesma forma de sempre: { id, path, label, icon, alert }
