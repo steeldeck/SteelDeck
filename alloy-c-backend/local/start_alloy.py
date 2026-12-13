@@ -60,7 +60,7 @@ DEFAULTS = {
 def load_config() -> dict:
     cfg = dict(DEFAULTS)
     if CONFIG_PATH.exists():
-        cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")))
     # variáveis de ambiente têm prioridade (útil para não guardar o token em ficheiro)
     cfg["github_token"] = os.environ.get("ALLOY_GITHUB_TOKEN", cfg["github_token"])
     cfg["gist_id"] = os.environ.get("ALLOY_GIST_ID", cfg["gist_id"])

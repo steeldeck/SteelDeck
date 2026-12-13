@@ -4,37 +4,30 @@ O PC converte MP3/MP4 com o IP de casa (o YouTube quase não bloqueia) e lê as 
 de um perfil do Firefox — acabou recolocar cookies à mão. PDF e links diretos continuam no Render.
 Se o PC estiver desligado, o site usa o Render como antes.
 
-## Uma vez só
+## Instalar (uma vez)
 
-1. **Programas** (PowerShell):
-   ```
-   winget install Python.Python.3.12
-   winget install Gyan.FFmpeg
-   winget install DenoLand.Deno
-   ```
-   Fecha e abre o PowerShell e depois:
-   ```
-   pip install -U fastapi "uvicorn[standard]" pydantic "yt-dlp[default]"
-   ```
-2. **Perfil do Firefox**: `about:profiles` → criar perfil **AlloyBot** → abrir → entrar no YouTube com uma
-   conta **secundária** → fechar. Não navegues com esse perfil.
-3. **Gist do endereço** (NOVO — não uses o gist das cookies do Render, este fica visível no site):
-   gist.github.com → gist secreto com o ficheiro `alloy-api.json` e o conteúdo `{}` → copia o ID (fim do URL).
-4. **Token**: github.com/settings/tokens → token clássico só com a permissão **gist**.
-5. **Site**: no repositório SteelDeck → Settings → Secrets and variables → Actions → separador **Variables** →
-   `ALLOY_GIST_ID` = o ID do passo 3. Depois corre o workflow "Publicar no GitHub Pages".
-6. **Configuração**: nesta pasta copia `alloy_config.exemplo.json` para `alloy_config.json` e preenche
-   `github_token` e `gist_id`. (Este ficheiro está no .gitignore — nunca o envies.)
+1. Copia a pasta `alloy-c-backend` inteira para o PC (ex.: `C:\Alloy\alloy-c-backend`).
+2. Abre `alloy-c-backend\local` e dá **duplo clique em `INSTALAR.bat`**. Ele:
+   - instala Python 3.12, FFmpeg, Deno e Firefox (o Windows pode pedir autorização — aceita);
+   - instala os pacotes Python (FastAPI, Uvicorn, yt-dlp);
+   - cria o perfil do Firefox **AlloyBot** e abre-o: entra no YouTube com uma conta **secundária** e fecha;
+   - abre a página do GitHub para criares um token (permissão `gist` já marcada) — cola-o quando pedir;
+   - cria sozinho o Gist do endereço e guarda tudo em `alloy_config.json`;
+   - pergunta se impede o PC de adormecer;
+   - põe o servidor a arrancar sozinho ao entrar no Windows e arranca-o já.
+3. No fim copia o ID do Gist para a área de transferência e abre o GitHub: cria a variável
+   **`ALLOY_GIST_ID`** (Settings → Secrets and variables → Actions → Variables) e volta a publicar o site.
 
-## Arrancar
+Podes correr o `INSTALAR.bat` mais vezes: o que já está feito é saltado.
 
-- Teste: `python start_alloy.py` → no `alloy.log` deves ver `backend pronto`, `tunnel ativo`, `gist publicado`.
-- No site: Definições → Servidor Alloy-C → "Servidor em casa (MP3/MP4): ONLINE".
-- Automático: duplo clique em `instalar_arranque_automatico.bat` (arranca ao entrar no Windows, sem janela).
+## Confirmar que funciona
+
+No site: menu ≡ → Servidor Alloy-C → "Servidor em casa (MP3/MP4): ONLINE".
 
 ## Problemas
 
-- `Não encontrei server.py` → esta pasta tem de estar dentro de `alloy-c-backend/`.
-- `gist HTTP 401/404` → token sem permissão gist, ou gist_id errado.
-- "O YouTube pediu sessão iniciada" → abre o perfil AlloyBot, confirma a sessão no YouTube e fecha.
-- Registos: `alloy.log` (arranque/túnel) e `backend.log` (conversões).
+- `winget em falta` → Microsoft Store → atualiza "Instalador de Aplicações".
+- `ffmpeg/deno ainda não está no PATH` → termina sessão no Windows, entra outra vez e corre o INSTALAR.bat de novo.
+- "O YouTube pediu sessão iniciada" → abre o Firefox no perfil AlloyBot (`firefox -P AlloyBot`), entra no YouTube e fecha.
+- Registos nesta pasta: `alloy.log` (arranque/túnel) e `backend.log` (conversões).
+- Para desligar o arranque automático: apaga o atalho "Alloy-C servidor" em `Win+R` → `shell:startup`.

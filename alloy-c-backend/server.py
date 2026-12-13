@@ -83,6 +83,8 @@ class ConvertReq(BaseModel):
 # Definido pelo alloy-c-backend/local/start_alloy.py. Vazio = modo Render (YT_COOKIES / Gist).
 COOKIES_BROWSER = os.environ.get("ALLOY_COOKIES_BROWSER", "").strip()
 YTDLP = [sys.executable, "-m", "yt_dlp"]  # não depende do PATH (Windows)
+# No Windows sem consola (pythonw), cada ffmpeg/yt-dlp abria uma janela preta: isto esconde-as.
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
 # No PC de casa só aceitamos sites de vídeo/áudio conhecidos: um link qualquer podia redirecionar
 # para a rede de casa (router, NAS…). PDF fica no servidor principal.
 LOCAL_ALLOWED_HOSTS = (
@@ -337,6 +339,7 @@ async def run_ffmpeg(job, src, out, args):
         src,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
+        **NO_WINDOW,
     )
     job["proc"] = probe
     dur = float((await probe.communicate())[0].decode().strip() or 0) or 0
@@ -352,6 +355,7 @@ async def run_ffmpeg(job, src, out, args):
         out,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
+        **NO_WINDOW,
     )
     job["proc"] = proc
     t0 = time.time()
@@ -377,7 +381,7 @@ def _detect_js_runtime_args() -> list[str]:
 
 
 def _run_ytdlp(cmd: list[str], should_cancel=None) -> tuple[int, str]:
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, **NO_WINDOW)
     while proc.poll() is None:
         if should_cancel and should_cancel():
             proc.terminate()
