@@ -85,8 +85,8 @@ COOKIES_BROWSER = os.environ.get("ALLOY_COOKIES_BROWSER", "").strip()
 YTDLP = [sys.executable, "-m", "yt_dlp"]  # não depende do PATH (Windows)
 # No Windows sem consola (pythonw), cada ffmpeg/yt-dlp abria uma janela preta: isto esconde-as.
 NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
-# No PC de casa só aceitamos sites de vídeo/áudio conhecidos: um link qualquer podia redirecionar
-# para a rede de casa (router, NAS…). PDF fica no servidor principal.
+# No PC de casa, MP3/MP4 só de sites de vídeo/áudio conhecidos: um link qualquer podia redirecionar
+# para a rede de casa (router, NAS…). PDF: qualquer site público, com os pedidos à rede local bloqueados.
 LOCAL_ALLOWED_HOSTS = (
     "youtube.com", "youtu.be", "vimeo.com", "tiktok.com", "instagram.com", "facebook.com", "fb.watch",
     "twitter.com", "x.com", "dailymotion.com", "twitch.tv", "soundcloud.com",
@@ -97,7 +97,9 @@ def check_local_mode(url: str, fmt: str):
     if not COOKIES_BROWSER:
         return
     if fmt == "pdf":
-        raise HTTPException(400, "PDF não é feito no servidor em casa.")
+        if not pdf_available():
+            raise HTTPException(400, "O PDF não está instalado no servidor em casa (corre o INSTALAR.bat outra vez).")
+        return  # qualquer site público; pedidos para a rede local são cortados dentro do Chromium
     host = (urlparse(url).hostname or "").lower()
     if not any(host == h or host.endswith("." + h) for h in LOCAL_ALLOWED_HOSTS):
         raise HTTPException(400, "O servidor em casa só aceita links de sites de vídeo/áudio (YouTube, Vimeo, TikTok…).")
@@ -654,7 +656,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-13.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-13.4"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -671,19 +673,74 @@ EBOOK_JUNK = (
 )
 
 
+PDF_MAX_PAGES = 120          # páginas infinitas (feeds, leitores) não rebentam a memória
+PDF_MAX_SCROLL_PX = 60000    # até onde se faz scroll para carregar imagens "lazy"
+PDF_BLOCKED_TYPES = {"media", "websocket", "eventsource"}  # vídeo/áudio e ligações vivas não entram num PDF
+
+
+def pdf_available() -> bool:
+    """O Playwright e o Chromium estão instalados? (No PC de casa são opcionais.)"""
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        return False
+    base = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or (
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "ms-playwright") if os.name == "nt"
+        else os.path.expanduser("~/.cache/ms-playwright")
+    )
+    return bool(glob.glob(os.path.join(base, "chromium*")))
+
+
+_HOST_OK: dict[str, bool] = {}
+
+
+def _public_host(host: str) -> bool:
+    """True se o nome só aponta para IPs públicos (com cache). Protege a rede de casa."""
+    host = (host or "").lower()
+    if host in _HOST_OK:
+        return _HOST_OK[host]
+    try:
+        ok = all(
+            not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
+            for ip in (ipaddress.ip_address(i[4][0]) for i in socket.getaddrinfo(host, None))
+        )
+    except (socket.gaierror, ValueError):
+        ok = False
+    _HOST_OK[host] = ok
+    return ok
+
+
 async def make_pdf(job, url, out, ebook=False):
     from playwright.async_api import async_playwright
 
     setp(job, 10, "A abrir página…")
     async with async_playwright() as pw:
         # --disable-dev-shm-usage: no Docker o /dev/shm tem só 64 MB e páginas pesadas faziam o Chromium rebentar
-        browser = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
+        browser = await pw.chromium.launch(
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-extensions", "--mute-audio"]
+        )
         job["browser"] = browser
         try:
             # User-agent normal: muitos sites recusam o "HeadlessChrome" por omissão.
             page = await browser.new_page(
                 viewport={"width": 1100, "height": 1400}, user_agent=CHROME_UA, locale="pt-PT"
             )
+            crashed = []
+            page.on("crash", lambda *_: crashed.append(True))
+
+            async def guard(route):
+                # Corta o que só gasta memória e, no PC de casa, qualquer pedido para a rede local
+                # (um site podia redirecionar para o router/NAS).
+                req = route.request
+                if req.resource_type in PDF_BLOCKED_TYPES:
+                    return await route.abort()
+                u = urlparse(req.url)
+                if u.scheme in ("http", "https") and COOKIES_BROWSER:
+                    if not await asyncio.to_thread(_public_host, u.hostname or ""):
+                        return await route.abort()
+                await route.continue_()
+
+            await page.route("**/*", guard)
             try:
                 await page.goto(url, wait_until="networkidle", timeout=45000)
             except Exception as e:  # noqa: BLE001
@@ -696,7 +753,11 @@ async def make_pdf(job, url, out, ebook=False):
                 raise RuntimeError("O site bloqueou o acesso automático (verificação anti-robô). Experimenta outra página.")
             setp(job, 40, "A carregar imagens…")
             await page.evaluate(
-                """async () => { for (let y = 0; y < document.body.scrollHeight; y += 900) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); }"""
+                """async (max) => { const t0 = Date.now();
+                  for (let y = 0; y < Math.min(document.body.scrollHeight, max) && Date.now() - t0 < 25000; y += 900) {
+                    window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); }
+                  window.scrollTo(0, 0); }""",
+                PDF_MAX_SCROLL_PX,
             )
             await page.add_style_tag(content=CLEAN_CSS + (EBOOK_CSS if ebook else ""))
             await page.evaluate(CLEAN_JS, JUNK_SELECTOR + ("," + EBOOK_JUNK if ebook else ""))
@@ -711,7 +772,12 @@ async def make_pdf(job, url, out, ebook=False):
                 print_background=not ebook,
                 scale=0.95 if ebook else 1,
                 margin={"top": "14mm", "bottom": "14mm", "left": "12mm", "right": "12mm"},
+                page_ranges=f"1-{PDF_MAX_PAGES}",
             )
+        except Exception as e:  # noqa: BLE001
+            if crashed or "crash" in str(e).lower() or "Target closed" in str(e):
+                raise RuntimeError("A página é demasiado pesada e o navegador do servidor rebentou (falta de memória).")
+            raise
         finally:
             await browser.close()
 
@@ -789,7 +855,10 @@ async def worker(job_id, req: ConvertReq):
 @app.get("/health")
 async def health():
     if COOKIES_BROWSER:
-        return {"status": "ok", "mode": "local", "version": SERVER_VERSION, "cookies_browser": COOKIES_BROWSER.split(":")[0]}
+        return {
+            "status": "ok", "mode": "local", "version": SERVER_VERSION,
+            "pdf": pdf_available(), "cookies_browser": COOKIES_BROWSER.split(":")[0],
+        }
     count = ensure_master_cookies()
     gist_active = bool(os.environ.get("GITHUB_TOKEN", "").strip() and os.environ.get("COOKIE_GIST_ID", "").strip())
     return {

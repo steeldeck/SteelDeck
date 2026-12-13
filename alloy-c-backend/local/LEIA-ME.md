@@ -1,7 +1,8 @@
 # Alloy-C — servidor em casa (grátis, sem domínio)
 
 O PC converte MP3/MP4 com o IP de casa (o YouTube quase não bloqueia) e lê as cookies diretamente
-de um perfil do Firefox — acabou recolocar cookies à mão. PDF e links diretos continuam no Render.
+de um perfil do Firefox — acabou recolocar cookies à mão. Também faz os PDF (tem mais memória que o
+Render gratuito); pedidos para a rede de casa são bloqueados. Links diretos de ficheiros continuam no Render.
 Se o PC estiver desligado, o site usa o Render como antes.
 
 ## Instalar (uma vez)
@@ -9,7 +10,7 @@ Se o PC estiver desligado, o site usa o Render como antes.
 1. Copia a pasta `alloy-c-backend` inteira para o PC (ex.: `C:\Alloy\alloy-c-backend`).
 2. Abre `alloy-c-backend\local` e dá **duplo clique em `INSTALAR.bat`**. Ele:
    - instala Python 3.12, FFmpeg, Deno e Firefox (o Windows pode pedir autorização — aceita);
-   - instala os pacotes Python (FastAPI, Uvicorn, yt-dlp);
+   - instala os pacotes Python (FastAPI, Uvicorn, yt-dlp) e o motor de PDF (Chromium, ~150 MB);
    - cria o perfil do Firefox **AlloyBot** e abre-o: entra no YouTube com uma conta **secundária** e fecha;
    - abre a página do GitHub para criares um token (permissão `gist` já marcada) — cola-o quando pedir;
    - cria sozinho o Gist do endereço e guarda tudo em `alloy_config.json`;

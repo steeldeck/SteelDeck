@@ -15,7 +15,7 @@ const GIST_ID = import.meta.env.VITE_ALLOY_GIST_ID || '';
 const GIST_FILE = 'alloy-api.json';
 const HOME_TTL = 2 * 60 * 1000;
 const KEY = 'alloy_backend_url';
-let state = { url: read(), status: 'unknown', home: '' }; // status: unknown | checking | online | offline · home: URL do PC (ou '')
+let state = { url: read(), status: 'unknown', home: '', homePdf: false }; // status: unknown | checking | online | offline · home: URL do PC (ou '') · homePdf: o PC faz PDF
 let homeAt = 0;
 let homeInflight = null;
 const subs = new Set();
@@ -33,12 +33,14 @@ export function setBackendUrl(u) {
   if (v) checkBackend();
 }
 
-async function ping(base, timeout) {
+async function health(base, timeout) {
   try {
     const r = await fetch(`${base}/health`, { cache: 'no-store', signal: AbortSignal.timeout(timeout) });
-    return r.ok && (await r.json()).status === 'ok';
-  } catch { return false; }
+    const j = r.ok ? await r.json() : null;
+    return j && j.status === 'ok' ? j : null;
+  } catch { return null; }
 }
+const ping = async (base, timeout) => !!(await health(base, timeout));
 // /health — também "acorda" servidores gratuitos parados (pode demorar ~1 min)
 export async function checkBackend(timeout = 8000) {
   if (!state.url) { set({ status: 'offline' }); return false; }
@@ -62,22 +64,26 @@ export function findHome(force = false) {
         if (j?.online && /^https:\/\/[^\s/]+/.test(j.api || '')) url = j.api.replace(/\/+$/, '');
       }
     } catch { /* sem rede ou limite da API do GitHub */ }
-    if (url && !(await ping(url, 6000))) url = '';
+    const h = url ? await health(url, 6000) : null;
+    if (!h) url = '';
     homeAt = Date.now();
-    set({ home: url });
+    set({ home: url, homePdf: !!h?.pdf });
     return url;
   })().finally(() => { homeInflight = null; });
   return homeInflight;
 }
-const forgetHome = () => { homeAt = 0; set({ home: '' }); };
+const forgetHome = () => { homeAt = 0; set({ home: '', homePdf: false }); };
 
 // Sites que o servidor em casa aceita (o resto, p.ex. ficheiros diretos, vai para o servidor por omissão).
 const HOME_SITES = /^https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|dailymotion\.com|twitch\.tv|soundcloud\.com)(\/|$|\?|:)/i;
 
-/** Servidor a usar para este formato/link. Endereço personalizado no menu ≡ tem sempre prioridade. */
+/** Servidor a usar para este formato/link. Endereço personalizado no menu ≡ tem sempre prioridade.
+ *  PDF vai para o PC quando ele tem o Chromium instalado (mais memória que o Render gratuito). */
 export async function serverFor(format, url = 'https://www.youtube.com/') {
   if (!state.url) return '';
-  if (state.url !== ALLOY_BACKEND_URL || format === 'pdf' || !HOME_SITES.test(String(url).trim())) return state.url;
+  if (state.url !== ALLOY_BACKEND_URL) return state.url;
+  if (format === 'pdf') { const h = await findHome(); return h && state.homePdf ? h : state.url; }
+  if (!HOME_SITES.test(String(url).trim())) return state.url;
   return (await findHome()) || state.url;
 }
 
