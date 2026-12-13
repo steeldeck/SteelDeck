@@ -615,12 +615,24 @@ CLEAN_JS = """(sel) => {
   const big = (el) => el === body || el === document.documentElement || (main && el.contains(main))
     || (el.innerText || '').length / total > 0.3;
   const hide = (el) => el.style.setProperty('display', 'none', 'important');
-  for (const el of document.querySelectorAll(sel)) if (!big(el)) hide(el);
+  const fixed = [];
   for (const el of document.querySelectorAll('body *')) {
     const p = getComputedStyle(el).position;
-    if ((p === 'fixed' || p === 'sticky') && !big(el)) hide(el);
+    if (p === 'fixed' || p === 'sticky') fixed.push(el);
+  }
+  for (const el of document.querySelectorAll(sel)) if (!big(el)) hide(el);
+  for (const el of fixed) {
+    if (!big(el)) hide(el);
   }
 }"""
+# Conteúdo realmente visível: texto + imagens com tamanho (as escondidas não contam).
+VISIBLE_JS = """() => {
+  const media = [...document.querySelectorAll('img, svg, canvas, video')].filter((el) => {
+    const r = el.getBoundingClientRect(); return r.width * r.height > 2500;
+  }).length;
+  return (document.body.innerText || '').trim().length + media * 50;
+}"""
+SERVER_VERSION = "2026-12-13.2"
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -628,9 +640,13 @@ CHROME_UA = (
 )
 EBOOK_CSS = """
 body{max-width:720px!important;margin:0 auto!important;font-size:15px!important;line-height:1.55!important}
-nav,header,footer,aside,form,video,audio,[role=navigation],[role=complementary],[class*=share i],[class*=related i],[class*=comment i]{display:none!important}
 img{max-width:100%!important;height:auto!important}
 """
+# Modo e-book: também por JS e com a mesma proteção (há sites com a página inteira dentro de um <form>).
+EBOOK_JUNK = (
+    "nav,header,footer,aside,form,video,audio,[role=navigation],[role=complementary],"
+    "[class*=share i],[class*=related i],[class*=comment i]"
+)
 
 
 async def make_pdf(job, url, out, ebook=False):
@@ -660,10 +676,8 @@ async def make_pdf(job, url, out, ebook=False):
                 """async () => { for (let y = 0; y < document.body.scrollHeight; y += 900) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); }"""
             )
             await page.add_style_tag(content=CLEAN_CSS + (EBOOK_CSS if ebook else ""))
-            await page.evaluate(CLEAN_JS, JUNK_SELECTOR)
-            visible = await page.evaluate(
-                "() => (document.body.innerText || '').trim().length + document.querySelectorAll('img, svg, canvas, video').length"
-            )
+            await page.evaluate(CLEAN_JS, JUNK_SELECTOR + ("," + EBOOK_JUNK if ebook else ""))
+            visible = await page.evaluate(VISIBLE_JS)
             if visible < 20:
                 raise RuntimeError("A página abriu vazia (o site pode estar a bloquear robôs ou precisa de sessão iniciada).")
             setp(job, 70, "A renderizar página…")
@@ -749,11 +763,12 @@ async def worker(job_id, req: ConvertReq):
 @app.get("/health")
 async def health():
     if COOKIES_BROWSER:
-        return {"status": "ok", "mode": "local", "cookies_browser": COOKIES_BROWSER.split(":")[0]}
+        return {"status": "ok", "mode": "local", "version": SERVER_VERSION, "cookies_browser": COOKIES_BROWSER.split(":")[0]}
     count = ensure_master_cookies()
     gist_active = bool(os.environ.get("GITHUB_TOKEN", "").strip() and os.environ.get("COOKIE_GIST_ID", "").strip())
     return {
         "status": "ok",
+        "version": SERVER_VERSION,
         "cookies_loaded": count,
         "github_gist_sync": gist_active,
     }
