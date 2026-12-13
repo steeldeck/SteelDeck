@@ -38,7 +38,11 @@ MAX_SECONDS = 15 * 60
 
 # Limites de pedidos por utilizador (IP)
 MAX_REQ_PER_MIN = 5           # máximo de pedidos por minuto (anti-spam)
-MEDIA_COOLDOWN_SECONDS = 600  # 10 minutos (600s) entre conversões MP3/MP4; PDF = 0s
+# Intervalo entre conversões por link (PDF = livre), por formato e por utilizador:
+#   normal: MP3 3 min, MP4 5 min  |  com mais de um utilizador ao mesmo tempo: MP3 5 min, MP4 10 min
+MEDIA_COOLDOWN_SECONDS = {"mp3": 180, "mp4": 300}
+MEDIA_COOLDOWN_BUSY_SECONDS = {"mp3": 300, "mp4": 600}
+ACTIVE_WINDOW = 300  # um utilizador conta como "ativo" durante 5 min depois do último pedido MP3/MP4
 
 # Persistência e maximização de vida útil dos cookies no Render + GitHub Gist
 MASTER_COOKIES_PATH = "/tmp/alloy_master_cookies.txt"
@@ -64,12 +68,13 @@ app.add_middleware(
     allow_origins=ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
-    expose_headers=["X-Filename", "X-File-Size", "Retry-After"],
+    expose_headers=["X-Filename", "X-File-Size", "Retry-After", "X-Cooldown"],
 )
 os.makedirs(TMP, exist_ok=True)
 JOBS: dict = {}
 REQ_HISTORY: dict[str, list[float]] = {}
-MEDIA_COOLDOWN: dict[str, float] = {}
+MEDIA_COOLDOWN: dict[str, float] = {}  # chave "ip|formato"
+MEDIA_ACTIVE: dict[str, float] = {}    # ip -> último pedido MP3/MP4
 
 
 class ConvertReq(BaseModel):
@@ -119,10 +124,31 @@ def get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def get_media_remaining(ip: str) -> int:
-    until = MEDIA_COOLDOWN.get(ip, 0)
-    rem = int(until - time.time())
-    return max(0, rem)
+def get_media_remaining(ip: str, fmt: str) -> int:
+    until = MEDIA_COOLDOWN.get(f"{ip}|{fmt}", 0)
+    return max(0, int(until - time.time()))
+
+
+def server_busy(ip: str) -> bool:
+    """Há outro utilizador a usar MP3/MP4 (pedido recente ou conversão em curso)?"""
+    now = time.time()
+    if any(other != ip and now - t < ACTIVE_WINDOW for other, t in MEDIA_ACTIVE.items()):
+        return True
+    return any(j.get("ip") != ip and j.get("format") in ("mp3", "mp4") and j.get("status") == "running" for j in JOBS.values())
+
+
+def cooldown_for(ip: str, fmt: str) -> int:
+    table = MEDIA_COOLDOWN_BUSY_SECONDS if server_busy(ip) else MEDIA_COOLDOWN_SECONDS
+    return table.get(fmt, 0)
+
+
+def start_media_cooldown(ip: str, fmt: str) -> int:
+    """Começa o intervalo depois de uma conversão MP3/MP4 concluída. Devolve os segundos."""
+    if fmt not in ("mp3", "mp4") or not ip:
+        return 0
+    secs = cooldown_for(ip, fmt)
+    MEDIA_COOLDOWN[f"{ip}|{fmt}"] = time.time() + secs
+    return secs
 
 
 def check_rate_limit(ip: str, fmt: str):
@@ -138,14 +164,15 @@ def check_rate_limit(ip: str, fmt: str):
     recent.append(now)
     REQ_HISTORY[ip] = recent
 
-    # PDF não tem limitação de tempo; MP3 e MP4 respeitam o intervalo de 10 minutos
+    # PDF não tem limitação de tempo; MP3 e MP4 têm cada um o seu intervalo
     if fmt in ("mp3", "mp4"):
-        rem = get_media_remaining(ip)
+        MEDIA_ACTIVE[ip] = now
+        rem = get_media_remaining(ip, fmt)
         if rem > 0:
             mins, secs = divmod(rem, 60)
             raise HTTPException(
                 status_code=429,
-                detail=f"Aguarda {mins:02d}:{secs:02d} para converter outro MP3 ou MP4 (PDF continua livre).",
+                detail=f"Aguarda {mins:02d}:{secs:02d} para converter outro {fmt.upper()} (PDF continua livre).",
                 headers={"Retry-After": str(rem)},
             )
 
@@ -831,8 +858,7 @@ async def worker(job_id, req: ConvertReq):
             else:
                 raise RuntimeError("Formato desconhecido.")
             os.remove(src)
-            if job.get("ip"):
-                MEDIA_COOLDOWN[job["ip"]] = time.time() + MEDIA_COOLDOWN_SECONDS
+            job["cooldown"] = start_media_cooldown(job.get("ip"), req.format)
         job.update(file=out, name=os.path.basename(out), done_at=time.time())
         setp(job, 100, "Concluído", os.path.basename(out))
         job["status"] = "done"
@@ -872,9 +898,11 @@ async def health():
 @app.get("/cooldown")
 async def cooldown_status(request: Request):
     ip = get_client_ip(request)
+    busy = server_busy(ip)
     return {
-        "remaining": get_media_remaining(ip),
-        "cooldown_seconds": MEDIA_COOLDOWN_SECONDS,
+        "remaining": {f: get_media_remaining(ip, f) for f in ("mp3", "mp4")},
+        "cooldown_seconds": MEDIA_COOLDOWN_BUSY_SECONDS if busy else MEDIA_COOLDOWN_SECONDS,
+        "busy": busy,
     }
 
 
@@ -922,8 +950,7 @@ async def convert_url(req: ConvertReq, request: Request):
         err = job.get("error") or "Conversão cancelada."
         cleanup(job_id)
         raise HTTPException(422, err)
-    if req.format in ("mp3", "mp4") and job.get("ip"):
-        MEDIA_COOLDOWN[job["ip"]] = time.time() + MEDIA_COOLDOWN_SECONDS
+    cd = job.get("cooldown") or start_media_cooldown(job.get("ip"), req.format)
     size = os.path.getsize(job["file"])
     return FileResponse(
         job["file"],
@@ -932,7 +959,8 @@ async def convert_url(req: ConvertReq, request: Request):
         headers={
             "X-Filename": quote(job["name"]),  # codificado: cabeçalhos HTTP não aceitam acentos
             "X-File-Size": str(size),
-            "Access-Control-Expose-Headers": "X-Filename, X-File-Size",
+            "X-Cooldown": str(cd or 0),
+            "Access-Control-Expose-Headers": "X-Filename, X-File-Size, X-Cooldown",
         },
     )
 
@@ -978,10 +1006,11 @@ async def download_file(job_id: str, request: Request):
     job = JOBS.get(job_id)
     if not job or job.get("status") != "done":
         raise HTTPException(404, "Ficheiro não disponível.")
+    cd = 0
     if job.get("format") in ("mp3", "mp4"):
-        ip = job.get("ip") or get_client_ip(request)
-        MEDIA_COOLDOWN[ip] = time.time() + MEDIA_COOLDOWN_SECONDS
-    return FileResponse(job["file"], filename=job["name"], background=BackgroundTask(cleanup, job_id))
+        cd = job.get("cooldown") or start_media_cooldown(job.get("ip") or get_client_ip(request), job["format"])
+    return FileResponse(job["file"], filename=job["name"], background=BackgroundTask(cleanup, job_id),
+                        headers={"X-Cooldown": str(cd), "Access-Control-Expose-Headers": "X-Cooldown"})
 
 
 @app.post("/cancel/{job_id}")
@@ -1027,9 +1056,12 @@ async def janitor():
                 REQ_HISTORY[ip] = [t for t in REQ_HISTORY[ip] if now - t < 60]
                 if not REQ_HISTORY[ip]:
                     del REQ_HISTORY[ip]
-            for ip, until in list(MEDIA_COOLDOWN.items()):
+            for key, until in list(MEDIA_COOLDOWN.items()):
                 if until <= now:
-                    del MEDIA_COOLDOWN[ip]
+                    del MEDIA_COOLDOWN[key]
+            for ip, last in list(MEDIA_ACTIVE.items()):
+                if now - last >= ACTIVE_WINDOW:
+                    del MEDIA_ACTIVE[ip]
             for d in os.listdir(TMP):
                 if d not in JOBS:
                     shutil.rmtree(os.path.join(TMP, d), ignore_errors=True)

@@ -41,6 +41,8 @@ export function forgetLink(url) {
 }
 
 const cacheKey = (url) => `m3u:${url}`;
+// todos os canais ficam na lista; os que o browser não toca (http:// numa página segura) abrem no VLC — ver external.js
+function apply(channels, extra) { set({ channels, groups: groupChannels(channels), ...extra }); }
 let inflight = null;
 // carrega da cache (instantâneo) e, se for preciso ou forçado, descarrega de novo
 export async function loadIptv(force = false) {
@@ -51,7 +53,7 @@ export async function loadIptv(force = false) {
     try {
       if (!state.channels.length) {
         const c = await kvGet(cacheKey(url)).catch(() => null);
-        if (c?.channels?.length) set({ channels: c.channels, groups: groupChannels(c.channels), updatedAt: c.at, status: 'ready', error: '' });
+        if (c?.channels?.length) apply(c.channels, { updatedAt: c.at, status: 'ready', error: '' });
       }
       const stale = Date.now() - (state.updatedAt || 0) > 12 * 3600e3;
       if (!force && state.channels.length && !stale) return;
@@ -68,7 +70,7 @@ export async function loadIptv(force = false) {
       const channels = parseM3U(text).map(({ key, ...c }, i) => ({ ...c, key: String(i) }));
       if (state.url !== url) return; // o link mudou entretanto
       const at = Date.now();
-      set({ channels, groups: groupChannels(channels), updatedAt: at, status: 'ready', error: '' });
+      apply(channels, { updatedAt: at, status: 'ready', error: '' });
       kvSet(cacheKey(url), { channels, at }).catch(() => {});
     } catch (e) {
       set({ status: state.channels.length ? 'ready' : 'error', error: t(e.message || 'Erro ao ler a lista.') });

@@ -20,7 +20,7 @@ const PROFILES = {
 const ACCEPT = { pdf: '.pdf,image/jpeg,image/png,image/webp', mp3: 'video/*,audio/*,.mkv,.mov', mp4: 'video/mp4,video/quicktime,video/webm,.mov' };
 const hazard = `repeating-linear-gradient(135deg, ${GOLD} 0 6px, #141414 6px 12px)`;
 
-function ConvertBar({ onStart, wait = 0 }) {
+function ConvertBar({ onStart, wait = 0, fmt = '' }) {
   const { job } = useAlloy();
   const busy = job && !job.error;
   if (job?.error) {
@@ -50,7 +50,7 @@ function ConvertBar({ onStart, wait = 0 }) {
       ) : (
         wait > 0 ? (
           <button type="button" disabled className="absolute inset-0 flex flex-col items-center justify-center font-bold uppercase tracking-widest cursor-not-allowed" style={{ color: GOLD, opacity: 0.6 }}>
-            <span className="text-[13px]">⏱ {t('Próximo MP3/MP4 em {t}', { t: fmtLeft(wait) })}</span>
+            <span className="text-[13px]">⏱ {t('Próximo {f} em {t}', { f: fmt.toUpperCase(), t: fmtLeft(wait) })}</span>
             <span className="text-[9px] font-normal tracking-wider opacity-80">{t('PDF e ficheiros do aparelho continuam livres')}</span>
           </button>
         ) : (
@@ -134,7 +134,7 @@ export default function AlloyTab() {
   useEffect(() => onAlloyRequest((w) => { if (w === 'extract') videoRef.current?.click(); if (w === 'studio') studioRef.current?.click(); }), []);
   const pickFormat = (f) => { setFormat(f); setProfile(PROFILES[f][0][0]); };
   const paste = async () => { try { setUrl((await navigator.clipboard.readText()).trim()); } catch { toast(t('Não foi possível colar. Cola com toque longo no campo.'), true); } };
-  const left = useCooldown();
+  const left = useCooldown(format);
   const wait = mode === 'link' && format !== 'pdf' ? left : 0; // só conversões MP3/MP4 por link usam o servidor
   useEffect(() => { serverFor('mp3').then(syncCooldown); }, []);
   const start = () => { if (!wait) convert(mode === 'link' ? { url } : { file }, format, profile); };
@@ -185,7 +185,7 @@ export default function AlloyTab() {
         </select>
         <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>
-      <ConvertBar onStart={start} wait={wait} />
+      <ConvertBar onStart={start} wait={wait} fmt={format} />
       {tst && <p role="status" className="mt-2 text-[11px]" style={{ color: tst.err ? '#ef4444' : GOLD }}>{tst.text}</p>}
 
       <h3 className="mt-6 mb-2 text-sm uppercase tracking-wider">{t('Histórico de conversões ({n})', { n: files.length })}</h3>

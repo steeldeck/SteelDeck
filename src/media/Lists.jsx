@@ -5,6 +5,7 @@ import { useLib, folderVideos, fmtTime } from './library';
 import { useIptv, groupByKey, markChannel } from './iptv';
 import { langTag, splitTitle } from './m3u';
 import { useUi, playVideo, playChannel } from './mediaUi';
+import { needsExternal, openExternal } from './external';
 import { t } from '@/i18n';
 
 export const AMBER = '#E08A1E';
@@ -67,13 +68,13 @@ export function ChannelList({ onPick, max = 360, search = false }) {
           const st = splitTitle(c.title); const lang = langTag(c);
           return (
             <button key={c.key} type="button" data-hotbar-item="" aria-current={on || undefined}
-              onClick={() => { if (!on) { markChannel(c.key, true); playChannel(g.key, c.key); } onPick?.(); }}
+              onClick={() => { if (needsExternal(c)) { openExternal(c); return; } if (!on) { markChannel(c.key, true); playChannel(g.key, c.key); } onPick?.(); }}
               className="flex items-center gap-2 px-2.5 py-1.5 rounded text-[12px] text-left" style={row(on)}>
               {on ? <Play size={12} fill={AMBER} className="shrink-0" /> : null}
               <ChannelLogo ch={c} />
               <span className="flex-1 min-w-0 truncate">{st.clean}{lang && ` (${lang})`}{on && <b className="ml-1">({t('A REPRODUZIR - DIRETO')})</b>}</span>
               {st.quality && <span className="text-[9px] opacity-60 shrink-0">{st.quality}</span>}
-              <span className="w-2 h-2 rounded-full shrink-0" title={iptv.failed[c.key] ? t('Indisponível') : t('Disponível')} style={{ background: iptv.failed[c.key] ? '#EF4444' : '#22C55E', boxShadow: `0 0 6px ${iptv.failed[c.key] ? '#EF4444' : '#22C55E'}` }} />
+              {needsExternal(c) ? <span className="text-[8px] font-bold px-1 py-0.5 rounded-sm shrink-0" title={t('Abre no VLC')} style={{ border: `1px solid ${AMBER}`, color: AMBER }}>VLC</span> : <span className="w-2 h-2 rounded-full shrink-0" title={iptv.failed[c.key] ? t('Indisponível') : t('Disponível')} style={{ background: iptv.failed[c.key] ? '#EF4444' : '#22C55E', boxShadow: `0 0 6px ${iptv.failed[c.key] ? '#EF4444' : '#22C55E'}` }} />}
             </button>
           );
         })}

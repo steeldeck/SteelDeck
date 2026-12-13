@@ -7,6 +7,7 @@ import { useIptv, loadIptv, setM3uUrl, forgetLink, groupByKey, channelByKey, fea
 import { splitTitle } from '@/media/m3u';
 import { useUi, setUi, goHome, goBack, openFolder, playVideo, openCountries, openCountry, playChannel } from '@/media/mediaUi';
 import Player from '@/media/Player';
+import { needsExternal, openExternal } from '@/media/external';
 import { ChannelList, ChannelLogo, EpisodeList, AMBER } from '@/media/Lists';
 import { t } from '@/i18n';
 
@@ -360,7 +361,9 @@ function LiveScreen() {
   const ch = channelByKey(ui.channelKey, iptv);
   if (!g || !ch) return <><Back label={t('Canais')} /><IptvState /></>;
   const i = g.channels.indexOf(ch);
-  const go = (d) => { const n = g.channels[i + d]; if (n) playChannel(g.key, n.key); };
+  // anterior/seguinte saltam os canais que só abrem no VLC
+  const step = (d) => { for (let k = i + d; k >= 0 && k < g.channels.length; k += d) if (!needsExternal(g.channels[k])) return g.channels[k]; return null; };
+  const go = (d) => { const n = step(d); if (n) playChannel(g.key, n.key); };
   const st = splitTitle(ch.title);
   const s = ui.stats;
   const upcoming = g.channels.slice(i + 1, i + 11);
@@ -368,7 +371,7 @@ function LiveScreen() {
     <div className="-mx-3 -mt-3">
       <Player kind="live" srcKey={ch.key} url={ch.url} title={`${g.name} - ${st.clean}`}
         onStatus={(ok) => markChannel(ch.key, ok)}
-        onNext={() => go(1)} onPrev={() => go(-1)} hasNext={i < g.channels.length - 1} hasPrev={i > 0}
+        onNext={() => go(1)} onPrev={() => go(-1)} hasNext={!!step(1)} hasPrev={!!step(-1)} onExternal={() => openExternal(ch)}
         onBack={goBack} panelLabel={t('Canais')} badges={{ logo: ch.logo, country: g.name }}
         panel={(close) => <ChannelList onPick={close} max={9999} search />} />
       <div className="px-3 pt-3">
@@ -387,7 +390,7 @@ function LiveScreen() {
         {upcoming.length ? (
           <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
             {upcoming.map((c) => (
-              <button key={c.key} type="button" onClick={() => playChannel(g.key, c.key)} className="w-28 shrink-0 p-2 rounded-sm flex flex-col items-center gap-1.5 text-center" style={card}>
+              <button key={c.key} type="button" onClick={() => (needsExternal(c) ? openExternal(c) : playChannel(g.key, c.key))} className="w-28 shrink-0 p-2 rounded-sm flex flex-col items-center gap-1.5 text-center" style={card}>
                 <ChannelLogo ch={c} size={40} />
                 <span className="text-[10px] leading-tight line-clamp-2" style={{ color: '#f0f0f0' }}>{splitTitle(c.title).clean}</span>
               </button>

@@ -2,7 +2,7 @@
 // MP4/WebM locais pelo motor do browser; IPTV (.m3u8/HLS) pelo hls.js com reconexão automática.
 // Ecrã inteiro: HUD que se esconde após 3 s, gestos (esquerda = volume, direita = brilho), bloqueio, faixas, velocidade e painel lateral.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2 } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink } from 'lucide-react';
 import { loadHls } from './hlsLoader';
 import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl } from './mediaUi';
 import { fmtTime } from './library';
@@ -14,7 +14,7 @@ const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 
-export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, onStatus, panel, panelLabel, badges, onBack }) {
+export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, onStatus, panel, panelLabel, badges, onBack, onExternal }) {
   const live = kind === 'live';
   const ui = useUi();
   const vref = useRef(null); const rootRef = useRef(null);
@@ -260,6 +260,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
       <button type="button" onClick={retry} className="flex items-center gap-2 px-3 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider" style={{ border: `1px solid ${AMBER}`, color: AMBER, background: '#181A18' }}>
         <RefreshCw size={13} /> [ {t('SINAL INDISPONÍVEL - TENTAR NOVAMENTE')} ]
       </button>
+      {live && onExternal && <button type="button" onClick={onExternal} className="flex items-center gap-2 px-3 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider" style={{ border: '1px solid #ffffff55', color: '#f3f3f3', background: '#181A18' }}><ExternalLink size={13} /> {t('Abrir no VLC')}</button>}
       {live && hasNext && <button type="button" onClick={onNext} className="text-[10px] uppercase tracking-wider underline" style={{ color: '#ddd' }}>{t('Canal seguinte')}</button>}
     </div>
   );

@@ -149,7 +149,7 @@ async function convertOn(base, url, format, quality, signal) {
   await wake(base, signal);
   const jobId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const r = await fetch(`${base}/convert`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, format, quality, job_id: jobId }), signal });
-  if (r.status === 429 && format !== 'pdf') startCooldown(Number(r.headers.get('Retry-After')) || 60);
+  if (r.status === 429 && format !== 'pdf') startCooldown(format, Number(r.headers.get('Retry-After')) || 60);
   if (!r.ok) throw new Error((await errText(r)) || t('O servidor recusou o pedido (erro {s}).', { s: r.status }));
   const cancel = () => { fetch(`${base}/cancel/${jobId}`, { method: 'POST' }).catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });
@@ -158,14 +158,14 @@ async function convertOn(base, url, format, quality, signal) {
   const d = await fetch(`${base}/download/${jobId}`, { signal });
   if (!d.ok) throw new Error((await errText(d)) || t('Não foi possível receber o ficheiro do servidor.'));
   signal.removeEventListener('abort', cancel);
-  if (format !== 'pdf') startCooldown(COOLDOWN_SEC);
+  if (format !== 'pdf') startCooldown(format, Number(d.headers.get('X-Cooldown')) || COOLDOWN_SEC[format]);
   return { blob: await d.blob(), name: fin.name || `alloy.${format}` };
 }
 
 /** Converte um link no servidor com progresso real. Devolve { blob, name }. */
 export async function convertRemote(url, format, quality, signal) {
-  if (format !== 'pdf' && cooldownLeft() > 0) {
-    throw new Error(t('Aguarda {t} para converter outro MP3 ou MP4 (PDF continua livre).', { t: fmtLeft(cooldownLeft()) }));
+  if (cooldownLeft(format) > 0) {
+    throw new Error(t('Aguarda {t} para converter outro {f} (PDF continua livre).', { t: fmtLeft(cooldownLeft(format)), f: format.toUpperCase() }));
   }
   const base = await serverFor(format, url);
   try {
