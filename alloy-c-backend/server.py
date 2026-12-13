@@ -654,7 +654,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-13.2"
+SERVER_VERSION = "2026-12-13.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "

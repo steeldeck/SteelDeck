@@ -1,0 +1,57 @@
+# Atualiza o servidor Alloy-C no Render sempre que o backend muda no main.
+# O serviço do Render está ligado pelo endereço público do repositório, por isso o Render
+# não recebe avisos de commits novos: este workflow chama o Deploy Hook do Render.
+# Requer o segredo RENDER_DEPLOY_HOOK (Settings → Secrets and variables → Actions → Secrets).
+# Sem o segredo, o workflow não falha: só avisa.
+name: Atualizar servidor no Render
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alloy-c-backend/**'
+      - '!alloy-c-backend/local/**' # o instalador do PC não muda nada no Render
+  workflow_dispatch: # botão "Run workflow" para forçar um deploy
+
+concurrency:
+  group: render-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Pedir deploy ao Render
+        id: hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Segredo RENDER_DEPLOY_HOOK em falta — o Render não foi atualizado. Faz Manual Deploy ou adiciona o segredo."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for i in 1 2 3; do
+            if curl -fsS -X POST --max-time 30 "$HOOK" -o /dev/null; then
+              echo "Deploy pedido ao Render."
+              exit 0
+            fi
+            echo "Tentativa $i falhou; nova tentativa em 15 s…"
+            sleep 15
+          done
+          echo "::error::O Render recusou o Deploy Hook 3 vezes. Confirma o segredo RENDER_DEPLOY_HOOK."
+          exit 1
+
+      - name: Esperar que o servidor novo responda
+        if: steps.hook.outputs.skip != '1'
+        run: |
+          # O Render demora 2-10 min a construir. Espera até /health responder com a versão do server.py deste commit.
+          want=$(curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/alloy-c-backend/server.py" | grep -oP '^SERVER_VERSION = "\K[^"]+' || true)
+          echo "Versão esperada: ${want:-desconhecida}"
+          for i in $(seq 1 60); do
+            got=$(curl -fsS --max-time 20 "https://steeldeck.onrender.com/health" | grep -oP '"version":\s*"\K[^"]+' || true)
+            if [ -n "$want" ] && [ "$got" = "$want" ]; then echo "Render atualizado: versão $got"; exit 0; fi
+            sleep 15
+          done
+          echo "::warning::O Render ainda não mostra a versão ${want} ao fim de 15 min (atual: ${got:-sem resposta}). Vê os logs no painel do Render."
