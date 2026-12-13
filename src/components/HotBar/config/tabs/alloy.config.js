@@ -22,7 +22,7 @@ export default {
       badge: (a) => (a.monitor ? 'ON' : 'OFF'), run: (a) => setMonitor(!a.monitor) },
     // servidor opcional para links (páginas web → PDF, áudio/vídeo → MP3/MP4)
     { id: 'server', label: 'Servidor Alloy-C', icon: Server, keepOpen: true,
-      badge: (a) => (!a.server.url ? t('NENHUM') : { online: { text: 'ONLINE', color: '#22c55e' }, offline: { text: 'OFFLINE', color: '#ef4444' }, checking: '…' }[a.server.status] || '?'),
+      badge: (a) => (!a.server.url ? t('NENHUM') : a.server.home ? { text: t('CASA'), color: '#22c55e' } : { online: { text: 'ONLINE', color: '#22c55e' }, offline: { text: 'OFFLINE', color: '#ef4444' }, checking: '…' }[a.server.status] || '?'),
       run: (a) => {
         const v = prompt(t('Endereço do servidor Alloy-C (ex.: https://meu-alloy-c.hf.space). Vazio = sem servidor.'), a.server.url || '');
         if (v === null) return;

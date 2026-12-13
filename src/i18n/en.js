@@ -2000,6 +2000,7 @@ export default {
   "PDF e ficheiros do aparelho continuam livres": "PDF and on-device files stay unlimited",
   "Aguarda {t} para converter outro MP3 ou MP4 (PDF continua livre).": "Wait {t} to convert another MP3 or MP4 (PDF stays unlimited).",
   "Servidor em casa (MP3/MP4)": "Home server (MP3/MP4)",
+  "CASA": "HOME",
   "Convertido com sucesso": "Converted successfully",
   "Eliminar": "Delete",
   "Eliminar {f}?": "Delete {f}?",
