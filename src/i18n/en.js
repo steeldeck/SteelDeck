@@ -2001,6 +2001,7 @@ export default {
   "Aguarda {t} para converter outro MP3 ou MP4 (PDF continua livre).": "Wait {t} to convert another MP3 or MP4 (PDF stays unlimited).",
   "Servidor em casa (MP3/MP4)": "Home server (MP3/MP4)",
   "CASA": "HOME",
+  "O servidor reiniciou a meio da conversão (página demasiado pesada ou falta de memória). Tenta outra vez ou escolhe outra página.": "The server restarted mid-conversion (page too heavy or out of memory). Try again or pick another page.",
   "Convertido com sucesso": "Converted successfully",
   "Eliminar": "Delete",
   "Eliminar {f}?": "Delete {f}?",

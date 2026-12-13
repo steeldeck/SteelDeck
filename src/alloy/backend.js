@@ -122,7 +122,12 @@ async function waitJob(base, jobId, signal) {
       if (++fails > 8) throw new Error(t('Ligação ao servidor perdida durante a conversão.'));
       await sleep(1500, signal); continue;
     }
-    if (r.status === 404 && first && (await errText(r.clone())) === 'Not Found') return waitSSE(base, jobId, signal);
+    if (r.status === 404) {
+      const detail = await errText(r.clone());
+      if (first && detail === 'Not Found') return waitSSE(base, jobId, signal); // servidor antigo sem /status
+      // A tarefa desapareceu a meio: o servidor reiniciou (no plano gratuito, quase sempre falta de memória).
+      throw new Error(t('O servidor reiniciou a meio da conversão (página demasiado pesada ou falta de memória). Tenta outra vez ou escolhe outra página.'));
+    }
     first = false;
     if (!r.ok) throw new Error((await errText(r)) || t('Ligação ao servidor perdida durante a conversão.'));
     fails = 0;

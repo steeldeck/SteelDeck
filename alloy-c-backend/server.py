@@ -676,7 +676,8 @@ async def make_pdf(job, url, out, ebook=False):
 
     setp(job, 10, "A abrir página…")
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(args=["--no-sandbox"])
+        # --disable-dev-shm-usage: no Docker o /dev/shm tem só 64 MB e páginas pesadas faziam o Chromium rebentar
+        browser = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
         job["browser"] = browser
         try:
             # User-agent normal: muitos sites recusam o "HeadlessChrome" por omissão.
