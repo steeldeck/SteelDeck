@@ -3,7 +3,7 @@
 //  leitor MP4 -> [ ≡ FERRAMENTAS & EPISÓDIOS ] (episódios da pasta, áudio, legendas, velocidade, bloquear)
 //  leitor IPTV -> [ ≡ LISTA DE CANAIS - <PAÍS> ] (canais do país, mudar país, atualizar lista)
 import React from 'react';
-import { Tv, FolderPlus, Link2, RefreshCw, ArrowDownUp, ListVideo, AudioLines, Subtitles, Gauge, Lock, Globe, FolderInput } from 'lucide-react';
+import { Tv, ArrowLeft, FolderPlus, Link2, RefreshCw, ArrowDownUp, ListVideo, AudioLines, Subtitles, Gauge, Lock, Globe, FolderInput } from 'lucide-react';
 import { useUi, setUi, goHome, openCountries, toggleMenu, cycleSpeed, toggleLock, pickSubtitle, playerCtl } from '@/media/mediaUi';
 import { useLib, setSort, createFolder, mediaToast } from '@/media/library';
 import { useIptv, loadIptv, groupByKey } from '@/media/iptv';
@@ -29,6 +29,9 @@ export default {
     return { text: `[ ≡ ${t('GESTÃO MULTIMÉDIA')} ]` };
   },
   items: [
+    // ---- dentro de uma pasta, do leitor (Cine) ou do IPTV: regressar ao ecrã SteelCine+ ----
+    { id: 'home', label: 'Voltar ao menu', icon: ArrowLeft, visibleWhen: (c) => c.ui.screen !== 'home', run: () => goHome() },
+
     // ---- biblioteca ----
     { id: 'import', label: 'Importar pasta SteelCine+', icon: FolderPlus, visibleWhen: isLib, run: () => addMp4Folder() },
     { id: 'newfolder', label: 'Criar pasta vazia', icon: FolderInput, visibleWhen: isLib,

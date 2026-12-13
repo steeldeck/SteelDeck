@@ -2168,4 +2168,13 @@ export default {
   "Abre no VLC": "Opens in VLC",
   "Link copiado. No VLC: Media > Abrir transmissão de rede (Ctrl+N) e cola.": "Link copied. In VLC: Media > Open Network Stream (Ctrl+N) and paste.",
   "Copia o link e abre-o no VLC:": "Copy the link and open it in VLC:",
+  "Voltar ao menu": "Back to menu",
+  "PRÓXIMO EPISÓDIO": "NEXT EPISODE",
+  "Próximo EP": "Next EP",
+  "FIM DA PASTA": "END OF FOLDER",
+  "Fontes do canal": "Channel sources",
+  "SteelCine+ (episódios)": "SteelCine+ (episodes)",
+  "No fim de cada vídeo aparece o botão Próximo EP. Com a sequência automática ligada, o episódio seguinte da pasta começa sozinho no fim da contagem.": "At the end of each video the Next EP button appears. With autoplay on, the folder's next episode starts by itself when the countdown ends.",
+  "Sequência automática (passar ao próximo episódio)": "Autoplay (go to the next episode)",
+  "Contagem antes de avançar": "Countdown before moving on",
 };

@@ -1,6 +1,6 @@
 // IPTV por link M3U: endereço (Definições), descarga, parse, cache local (IndexedDB) e estado dos canais.
 import { useSyncExternalStore } from 'react';
-import { parseM3U, groupChannels } from './m3u';
+import { parseM3U, groupChannels, splitTitle } from './m3u';
 import { kvGet, kvSet } from './mediaDb';
 import { t } from '@/i18n';
 
@@ -89,4 +89,19 @@ export function featuredGroups(s = state, n = 4) {
   const out = FEATURED.map((c) => s.groups.find((g) => g.code === c)).filter(Boolean);
   for (const g of [...s.groups].sort((a, b) => b.channels.length - a.channels.length)) if (!out.includes(g)) out.push(g);
   return out.slice(0, n);
+}
+
+// Fontes alternativas do mesmo canal (Player 1/2/3): entradas da lista com o mesmo tvg-id ou o mesmo nome.
+// As que só abrem no VLC (http:// numa página segura) ficam de fora. Máximo 3.
+const SECURE = typeof window !== 'undefined' && window.location.protocol === 'https:';
+const sameName = (c) => splitTitle(c.title || c.name).clean.toLowerCase();
+export function channelSources(ch, s = state, max = 3) {
+  if (!ch) return [];
+  const name = sameName(ch); const urls = [ch.url];
+  for (const c of s.channels) {
+    if (urls.length >= max) break;
+    if (c === ch || urls.includes(c.url) || (SECURE && /^http:/i.test(c.url))) continue;
+    if ((ch.id && c.id === ch.id) || sameName(c) === name) urls.push(c.url);
+  }
+  return urls;
 }

@@ -1,6 +1,6 @@
 # Estado atual (atualizar no fim de cada alteração relevante)
 
-_Última atualização: 2026-12-11 (Alloy-C)_
+_Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)_
 
 ## Artefactos de teste (claude.ai)
 - App: https://claude.ai/artifact/BigHXvwQaDJUV8MHfaGFSt (index.html com app.js/app.css/assets/*.js e `data/*.json`)
@@ -8,6 +8,10 @@ _Última atualização: 2026-12-11 (Alloy-C)_
 - Numa sessão nova: `Artifact read` do URL antes de publicar (o ficheiro local da sessão anterior não existe).
 
 ## Feito recentemente
+- **Holotape (SteelCine+/SatWave)**: botão voltar do Android (pasta/leitor/IPTV) regressa ao ecrã SteelCine+ (entrada `sdMedia` no histórico, `MediaTab.jsx`); em ecrã inteiro o 1.º voltar só sai do ecrã inteiro. Menu ≡ com "Voltar ao menu" fora do ecrã inicial.
+  Barras VOLUME/BRILHO do ecrã inteiro passam a responder a tocar+arrastar em cima da barra (`dragBar` em `Player.jsx`).
+  Fim do vídeo: cartão "PRÓXIMO EPISÓDIO" com contagem (ou "FIM DA PASTA" + Voltar ao menu); Definições > SteelCine+ (`src/media/CineSection.jsx`, settings `cineAuto`, `cineCountdown` 5/10/15/30).
+  SatWave: Player 1/2/3 = até 3 fontes do mesmo canal (mesmo tvg-id ou nome, `channelSources` em `iptv.js`); falha ou 15 s sem arrancar passa à seguinte; "Abrir no VLC" usa a fonte ativa.
 - **Mascotes de Natal** (1/12–6/1, hora local): `src/seasonal.js` (`isChristmasPeriod`, `useChristmas`), opção "Eventos sazonais" (pb_settings.seasonal, por omissão ligada) em Definições > Mascote; imagens `public/mascot/xmas-<tema>-<mr|mrs>.webp`; `Mascot.jsx` usa-as em todos os modos. Miniaturas das notificações não mudam.
 - `src/alloy/cooldown` (criado no GitHub sem .js) renomeado para `cooldown.js`: partia o build.
 - **ALLOY-C** (aba `/alloy`): `src/tabs/AlloyTab.jsx`, `src/alloy/{alloyStore,engine}.js`, `AlloyMiniBar.jsx`, menu ≡ `alloy.config.js` (extrair áudio, estúdio PDF, limpar histórico, monitor+notificações).
@@ -32,5 +36,6 @@ _Última atualização: 2026-12-11 (Alloy-C)_
 - Encriptação: AES próprio em JS (testado com vetor FIPS-197) + PBKDF2/HMAC-SHA1 do WebCrypto.
 
 ## Pendente / ideias
+- Player 1/2/3 não testado com a lista real (iptv-org bloqueado na sessão); confirmar no telemóvel.
 - Confirmar que o zip de backup abre no 7-Zip.
 - Capas para distritos sem jornal regional direto.

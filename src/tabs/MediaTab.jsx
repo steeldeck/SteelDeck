@@ -3,9 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Link2, FolderOpen, MoreVertical, Play, ArrowLeft, Image as ImageIcon, Pencil, FolderPlus, Trash2, Search, Globe, RefreshCw, Check, X, Film, Loader2 } from 'lucide-react';
 import { useLib, loadLibrary, sortedFolders, folderVideos, addFiles, addFolderFromDirectory, canPickDir, renameFolder, removeFolder, removeVideo, setCover, clearCover, saveProgress, videoUrl, fmtTime, fmtSize, durMin, mediaToast } from '@/media/library';
-import { useIptv, loadIptv, setM3uUrl, forgetLink, groupByKey, channelByKey, featuredGroups, markChannel, IPTV_DEFAULT_URL } from '@/media/iptv';
+import { useIptv, loadIptv, setM3uUrl, forgetLink, groupByKey, channelByKey, featuredGroups, markChannel, channelSources, IPTV_DEFAULT_URL } from '@/media/iptv';
 import { splitTitle } from '@/media/m3u';
-import { useUi, setUi, goHome, goBack, openFolder, playVideo, openCountries, openCountry, playChannel } from '@/media/mediaUi';
+import { useUi, getUi, setUi, goHome, goBack, openFolder, playVideo, openCountries, openCountry, playChannel } from '@/media/mediaUi';
 import Player from '@/media/Player';
 import { needsExternal, openExternal } from '@/media/external';
 import { ChannelList, ChannelLogo, EpisodeList, AMBER } from '@/media/Lists';
@@ -46,6 +46,31 @@ export default function MediaTab() {
   useEffect(() => { const f = (e) => mediaToast(e.detail, true); window.addEventListener('steeldeck:media-toast', f); return () => window.removeEventListener('steeldeck:media-toast', f); }, []);
   // ao sair da aba, o leitor é desmontado (o som para) e volta-se à biblioteca na próxima vez
   useEffect(() => () => goHome(), []);
+  // Botão voltar do Android/browser: dentro de uma pasta, leitor ou IPTV regressa ao ecrã SteelCine+ (sem sair da app).
+  // Enquanto não se está no ecrã inicial há uma entrada extra no histórico; o voltar retira-a e trata do regresso.
+  const deep = ui.screen !== 'home' || ui.full;
+  useEffect(() => {
+    if (deep && !window.history.state?.sdMedia) window.history.pushState({ ...(window.history.state || {}), sdMedia: 1 }, '');
+    else if (!deep && window.history.state?.sdMedia) window.history.back(); // voltou ao menu por um botão: retira a entrada
+  }, [deep, ui.screen, ui.full]);
+  useEffect(() => {
+    const onPop = () => {
+      const s = getUi();
+      if (s.screen === 'home' && !s.full) return;
+      if (s.full) {
+        setUi({ full: false, panel: false });
+        try { window.screen?.orientation?.unlock?.(); } catch { /* */ }
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+        return;
+      }
+      goHome();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if (window.history.state?.sdMedia) window.history.back(); // ao sair da aba não deixa a entrada pendurada
+    };
+  }, []);
   // Esc / botão voltar do teclado
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && ui.screen !== 'home' && !ui.full && !document.querySelector('[data-hotbar-menu]')) goBack(); };
@@ -288,8 +313,7 @@ function VideoScreen() {
     <div className="-mx-3 -mt-3">
       <Player kind="video" srcKey={v.id} load={() => videoUrl(v)} title={v.title} startAt={ui.startAt}
         onProgress={(pos, dur, force) => saveProgress(v.id, pos, dur, force)}
-        onEnded={() => { if (next) playVideo(f.id, next.id, 0); }}
-        onNext={() => next && playVideo(f.id, next.id, 0)} hasNext={!!next}
+        onNext={() => next && playVideo(f.id, next.id, 0)} hasNext={!!next} nextTitle={next?.title}
         onPrev={() => i > 0 && playVideo(f.id, vids[i - 1].id, 0)} hasPrev={i > 0}
         onBack={goBack} panelLabel={t('Episódios')}
         panel={(close) => <EpisodeList onPick={close} max={9999} />} />
@@ -359,8 +383,20 @@ function LiveScreen() {
   const iptv = useIptv(); const ui = useUi();
   const g = groupByKey(ui.groupKey, iptv);
   const ch = channelByKey(ui.channelKey, iptv);
+  const srcList = useMemo(() => channelSources(ch, iptv), [ch, iptv.channels]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [srcIdx, setSrcIdx] = useState(0); const [srcFail, setSrcFail] = useState({}); const [nonce, setNonce] = useState(0);
+  useEffect(() => { setSrcIdx(0); setSrcFail({}); }, [ch?.key]);
   if (!g || !ch) return <><Back label={t('Canais')} /><IptvState /></>;
   const i = g.channels.indexOf(ch);
+  const sources = srcList; const src = sources[Math.min(srcIdx, sources.length - 1)] || ch.url;
+  // Player 1/2/3: se a fonte atual falhar, passa à seguinte que ainda não falhou
+  const nextSource = () => {
+    const failed = { ...srcFail, [srcIdx]: true }; setSrcFail(failed);
+    const n = sources.findIndex((_u, k) => k > srcIdx && !failed[k]);
+    if (n < 0) return false;
+    setSrcIdx(n); return true;
+  };
+  const pickSource = (k) => { setSrcFail((f) => { const c = { ...f }; delete c[k]; return c; }); setSrcIdx(k); setNonce((x) => x + 1); };
   // anterior/seguinte saltam os canais que só abrem no VLC
   const step = (d) => { for (let k = i + d; k >= 0 && k < g.channels.length; k += d) if (!needsExternal(g.channels[k])) return g.channels[k]; return null; };
   const go = (d) => { const n = step(d); if (n) playChannel(g.key, n.key); };
@@ -369,9 +405,9 @@ function LiveScreen() {
   const upcoming = g.channels.slice(i + 1, i + 11);
   return (
     <div className="-mx-3 -mt-3">
-      <Player kind="live" srcKey={ch.key} url={ch.url} title={`${g.name} - ${st.clean}`}
-        onStatus={(ok) => markChannel(ch.key, ok)}
-        onNext={() => go(1)} onPrev={() => go(-1)} hasNext={!!step(1)} hasPrev={!!step(-1)} onExternal={() => openExternal(ch)}
+      <Player kind="live" srcKey={`${ch.key}#${srcIdx}#${nonce}`} url={src} title={`${g.name} - ${st.clean}`}
+        onStatus={(ok) => markChannel(ch.key, ok)} onSourceFail={sources.length > 1 ? nextSource : undefined}
+        onNext={() => go(1)} onPrev={() => go(-1)} hasNext={!!step(1)} hasPrev={!!step(-1)} onExternal={() => openExternal({ ...ch, url: src })}
         onBack={goBack} panelLabel={t('Canais')} badges={{ logo: ch.logo, country: g.name }}
         panel={(close) => <ChannelList onPick={close} max={9999} search />} />
       <div className="px-3 pt-3">
@@ -386,6 +422,20 @@ function LiveScreen() {
           {s?.h ? ` | ${s.h}p${s.fps ? ` ${s.fps}fps` : ''}` : st.quality ? ` | ${st.quality}` : ''}
           {st.note ? ` | ${st.note}` : ''}
         </p>
+        {sources.length > 1 && (
+          <div className="flex gap-1.5 mb-3" role="group" aria-label={t('Fontes do canal')}>
+            {sources.map((_u, k) => {
+              const on = k === srcIdx; const bad = srcFail[k] && !on;
+              return (
+                <button key={k} type="button" onClick={() => pickSource(k)} aria-pressed={on}
+                  className="flex-1 px-2 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider"
+                  style={{ border: `1px solid ${on ? AMBER : 'rgb(var(--c) / 0.35)'}`, color: on ? '#121412' : 'rgb(var(--c))', background: on ? AMBER : 'transparent', opacity: bad ? 0.45 : 1, textDecoration: bad ? 'line-through' : 'none' }}>
+                  Player {k + 1}{on ? ' ●' : bad ? ' ✕' : ''}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <H>{t('PRÓXIMOS CANAIS')}</H>
         {upcoming.length ? (
           <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">

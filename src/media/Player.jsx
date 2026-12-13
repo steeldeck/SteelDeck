@@ -4,7 +4,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink } from 'lucide-react';
 import { loadHls } from './hlsLoader';
-import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl } from './mediaUi';
+import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl, goHome } from './mediaUi';
+import { useSettings } from '@/theme';
 import { fmtTime } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
@@ -14,7 +15,7 @@ const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 
-export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, onStatus, panel, panelLabel, badges, onBack, onExternal }) {
+export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, nextTitle, onStatus, onSourceFail, panel, panelLabel, badges, onBack, onExternal }) {
   const live = kind === 'live';
   const ui = useUi();
   const vref = useRef(null); const rootRef = useRef(null);
@@ -26,14 +27,22 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
   const [gest, setGest] = useState(null);
   const [now, setNow] = useState(clock());
   const hlsRef = useRef(null);
-  const cb = useRef({}); cb.current = { onProgress, onEnded, onStatus, startAt };
+  const cb = useRef({}); cb.current = { onProgress, onEnded, onStatus, onSourceFail, startAt };
+  // fim do episódio: cartão "Próximo episódio" (contagem e avanço automático vêm de Definições > SteelCine+)
+  const cfg = useSettings(); const autoNext = cfg.cineAuto !== false; const countdown = cfg.cineCountdown || 10;
+  const [end, setEnd] = useState(false); const [endLeft, setEndLeft] = useState(null);
 
   // ---------- carregar a fonte ----------
   useEffect(() => {
     const v = vref.current; if (!v) return undefined;
     let dead = false; let objUrl = null; let retries = 0; let timer = 0; let triedNative = false;
     setSt((s) => ({ ...s, loading: true, error: '', time: 0, dur: 0, w: 0, h: 0, fps: 0 }));
-    const fail = (msg) => { if (dead) return; setSt((s) => ({ ...s, loading: false, playing: false, error: msg || t('Sinal indisponível') })); cb.current.onStatus?.(false); };
+    let started = false; let watch = 0;
+    const fail = (msg) => {
+      if (dead) return;
+      // SatWave: se houver outra fonte (Player 2/3), passa para ela em vez de mostrar o erro
+      if (live && cb.current.onSourceFail?.()) { dead = true; return; }
+      setSt((s) => ({ ...s, loading: false, playing: false, error: msg || t('Sinal indisponível') })); cb.current.onStatus?.(false); };
     const go = () => v.play().catch(() => setSt((s) => ({ ...s, playing: false })));
     const native = (src) => {
       triedNative = true;
@@ -44,6 +53,10 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
         fail(live ? t('Sinal indisponível') : t('Este formato não é suportado pelo browser (experimenta MP4 H.264).'));
       };
     };
+    const onPlaying = () => { started = true; clearTimeout(watch); };
+    v.addEventListener('playing', onPlaying);
+    // canal que não arranca em 15 s conta como falhado (passa ao Player seguinte)
+    if (live) watch = setTimeout(() => { if (started || dead) return; if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; } fail(t('Sinal indisponível')); }, 15000);
     (async () => {
       try {
         if (!live) { objUrl = await load(); if (dead) { URL.revokeObjectURL(objUrl); return; } native(objUrl); return; }
@@ -70,7 +83,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
       } catch (e) { fail(e.message); }
     })();
     return () => {
-      dead = true; clearTimeout(timer);
+      dead = true; clearTimeout(timer); clearTimeout(watch); v.removeEventListener('playing', onPlaying);
       if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
       v.onerror = null; v.pause(); v.removeAttribute('src'); v.load();
       if (objUrl) URL.revokeObjectURL(objUrl);
@@ -101,7 +114,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
       pause: () => { setSt((s) => ({ ...s, playing: false })); if (!live && v.duration) cb.current.onProgress?.(v.currentTime, v.duration, true); },
       waiting: () => setSt((s) => ({ ...s, loading: true })),
       canplay: () => setSt((s) => ({ ...s, loading: false })),
-      ended: () => { if (!live) { cb.current.onProgress?.(v.duration, v.duration, true); cb.current.onEnded?.(); } },
+      ended: () => { if (!live) { cb.current.onProgress?.(v.duration, v.duration, true); cb.current.onEnded?.(); setEnd(true); } },
       volumechange: () => setVol(v.muted ? 0 : v.volume),
     };
     Object.entries(on).forEach(([k, f]) => v.addEventListener(k, f));
@@ -181,11 +194,36 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
   useEffect(() => { if (!st.playing || pop || ui.panel) { clearTimeout(hideTimer.current); setHud(true); } else poke(); }, [st.playing, pop, ui.panel, poke]);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
+  // cartão de fim: contagem até ao próximo episódio
+  useEffect(() => { setEnd(false); setEndLeft(null); }, [srcKey]);
+  useEffect(() => {
+    if (!end || !autoNext || !hasNext) { setEndLeft(null); return undefined; }
+    setEndLeft(countdown);
+    const id = setInterval(() => setEndLeft((l) => (l > 0 ? l - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [end, autoNext, hasNext, countdown]);
+  useEffect(() => { if (end && endLeft === 0 && hasNext) { setEnd(false); onNext?.(); } }, [endLeft]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- controlos ----------
   const v = () => vref.current;
   const toggle = () => { const x = v(); if (!x) return; if (x.paused) x.play().catch(() => {}); else x.pause(); poke(); };
   const skip = (d) => { const x = v(); if (!x || live) return; x.currentTime = Math.max(0, Math.min((x.duration || 0) - 0.5, x.currentTime + d)); poke(); };
   const seekTo = (frac) => { const x = v(); if (!x || live || !x.duration) return; x.currentTime = frac * x.duration; };
+  // barras de volume/brilho: tocar na barra e arrastar para cima (sobe) ou para baixo (desce)
+  const dragBar = (k) => (e) => {
+    e.stopPropagation(); e.preventDefault();
+    const el = e.currentTarget; const track = el.querySelector('[data-track]');
+    try { el.setPointerCapture(e.pointerId); } catch { /* */ }
+    const h = Math.max(60, track?.getBoundingClientRect().height || 100);
+    const y0 = e.clientY; const f0 = k === 'vol' ? vol : (bri - 0.3) / 1.3;
+    clearTimeout(hideTimer.current); setHud(true);
+    const apply = (ev) => {
+      const f = Math.max(0, Math.min(1, f0 + (y0 - ev.clientY) / h));
+      if (k === 'vol') { const x = v(); if (x) { x.muted = f === 0; x.volume = f; } setVol(f); setGest({ side: 'vol', val: f }); } else { const b = 0.3 + f * 1.3; setBri(b); setGest({ side: 'bri', val: b }); }
+    };
+    el.onpointermove = apply;
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; el.onpointerup = null; el.onpointercancel = null; setTimeout(() => setGest(null), 700); poke(); };
+  };
   const retry = () => { setSt((s) => ({ ...s, error: '' })); setAttempt((a) => a + 1); };
   const setAudio = (i) => { const x = v(); if (!x?.audioTracks) return; [...x.audioTracks].forEach((a, k) => { a.enabled = k === i; }); setUi({ audio: { ...ui.audio, idx: i } }); };
   const setSubIdx = (i) => {
@@ -321,10 +359,11 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
             <span className="text-[11px] opacity-90 tabular-nums">{now}{res ? ` | ${res}` : ''}</span>
           </div>
           {/* barras de volume e brilho */}
-          {[['vol', vol, t('VOLUME'), Volume2, 'left-4'], ['bri', (bri - 0.3) / 1.3, t('BRILHO'), Sun, 'left-16']].map(([k, val, label, Icon, pos]) => (
-            <div key={k} className={`absolute ${pos} top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 px-1.5 py-2 rounded-md pointer-events-none`} style={{ ...glass, opacity: gest && gest.side !== k ? 0.4 : 1 }}>
-              <span className="text-[7px] tracking-wider opacity-80">{label}</span>
-              <div className="relative w-1.5 h-24 rounded-full" style={{ background: '#ffffff30' }}>
+          {[['vol', vol, t('VOLUME'), Volume2, 'left-4'], ['bri', (bri - 0.3) / 1.3, t('BRILHO'), Sun, 'left-[4.25rem]']].map(([k, val, label, Icon, pos]) => (
+            <div key={k} className={`absolute ${pos} top-1/2 -translate-y-1/2 w-11 flex flex-col items-center gap-1.5 py-3 rounded-md touch-none cursor-ns-resize`} style={{ ...glass, opacity: gest && gest.side !== k ? 0.4 : 1, borderColor: gest?.side === k ? AMBER : '#2A2E2A' }}
+              data-no-gesture="" onPointerDown={dragBar(k)} role="slider" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0, Math.min(1, val)) * 100)}>
+              <span className="w-full px-0.5 text-[6px] text-center truncate opacity-80">{label}</span>
+              <div data-track="" className="relative w-2 h-28 rounded-full" style={{ background: '#ffffff30' }}>
                 <div className="absolute bottom-0 inset-x-0 rounded-full" style={{ height: `${Math.round(Math.max(0, Math.min(1, val)) * 100)}%`, background: '#fff' }} />
               </div>
               <Icon size={12} />
@@ -375,6 +414,27 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
             <button type="button" onClick={() => setUi({ panel: false })} aria-label={t('Fechar')}><X size={15} /></button>
           </div>
           <div className="flex-1 min-h-0">{panel?.(() => {})}</div>
+        </div>
+      )}
+
+      {/* fim do episódio: próximo episódio / fim da pasta */}
+      {end && !live && !ui.locked && (
+        <div className={`absolute z-[25] right-3 ${full ? 'bottom-28' : 'bottom-10'} p-3 rounded-md text-[11px] w-[min(260px,80%)]`} style={{ ...glass, background: '#121412f2', borderColor: AMBER }} data-no-gesture="">
+          {hasNext ? (
+            <>
+              <p className="font-bold tracking-wider" style={{ color: AMBER }}>{t('PRÓXIMO EPISÓDIO')}</p>
+              <p className="truncate mb-2">{nextTitle}</p>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={() => { setEnd(false); onNext?.(); }} className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-sm font-bold uppercase tracking-wider" style={{ border: `1px solid ${AMBER}`, color: '#121412', background: AMBER }}><SkipForward size={13} /> {t('Próximo EP')}{endLeft != null ? ` (${endLeft})` : ''}</button>
+                <button type="button" onClick={() => setEnd(false)} className="px-2 py-1.5 rounded-sm uppercase tracking-wider" style={{ border: '1px solid #555', color: '#ddd' }}>{t('Cancelar')}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="font-bold tracking-wider mb-2" style={{ color: AMBER }}>{t('FIM DA PASTA')}</p>
+              <button type="button" onClick={() => { exitFull(); goHome(); }} className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-sm uppercase tracking-wider" style={{ border: `1px solid ${AMBER}`, color: AMBER }}><ArrowLeft size={13} /> {t('Voltar ao menu')}</button>
+            </>
+          )}
         </div>
       )}
 
