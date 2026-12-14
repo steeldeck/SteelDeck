@@ -134,7 +134,7 @@ function Home() {
       {(cat === 'all' || cat === 'live') && (
         <section ref={linkRef}>
           <CineHeading icon={CameraIcon} right={iptv.status === 'loading' || iptv.status === 'refreshing' ? <Loader2 size={13} className="animate-spin" /> : t('{n} canais', { n: iptv.channels.length })}>{t('TV ao vivo')} · SatWave</CineHeading>
-          <button type="button" onClick={() => setUi({ linkEdit: !ui.linkEdit })} className="block w-full text-left text-[10px] truncate mb-2 underline decoration-dotted" style={{ color: 'rgb(var(--c) / 0.7)' }}>{iptv.url || t('Sem link M3U — toca para adicionar')}</button>
+          <button type="button" onClick={() => setUi({ linkEdit: !ui.linkEdit })} className="block w-full text-left text-[10px] truncate mb-2 underline decoration-dotted" style={{ color: 'rgb(var(--c) / 0.7)' }}>{iptv.url || t('Sem link M3U — toca para adicionar')}{iptv.extras?.length ? ` + ${t('{n} listas extra', { n: iptv.extras.length })}` : ''}</button>
           {ui.linkEdit && <LinkEditor />}
           <IptvHome />
         </section>
@@ -226,7 +226,7 @@ function CountryCard({ g, onClick }) {
 
 function IptvState() {
   const iptv = useIptv();
-  if (!iptv.url) return <p className="text-[11px] p-3 rounded-sm" style={card}>{t('Adiciona um link M3U (aqui ou em Definições > SatWave) para veres os canais.')}</p>;
+  if (!iptv.url && !iptv.extras?.length) return <p className="text-[11px] p-3 rounded-sm" style={card}>{t('Adiciona um link M3U (aqui ou em Definições > SatWave) para veres os canais.')}</p>;
   if (iptv.status === 'loading') return <p className="flex items-center gap-2 text-[11px] p-3 rounded-sm" style={card}><Loader2 size={13} className="animate-spin" /> {t('A descarregar e a ler a lista M3U…')}</p>;
   if (iptv.status === 'error') return (
     <div className="p-3 rounded-sm text-[11px]" style={{ border: '1px solid #EF4444', background: '#EF444414', color: '#fca5a5' }} role="alert">

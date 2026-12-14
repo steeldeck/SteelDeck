@@ -71,6 +71,9 @@ function countryOf(ch) {
   if (tc && byName.has(norm(tc))) return byName.get(norm(tc));
   const g = (ch.group || '').split(';')[0].trim();
   if (g && byName.has(norm(g))) return byName.get(norm(g));
+  // tvg-id do iptv-org: "RTP1.pt@SD" -> PT (listas por categoria em vez de país)
+  const m = /\.([a-z]{2})(?:@|$)/i.exec(ch.id || '');
+  if (m) { const c = m[1].toUpperCase() === 'UK' ? 'GB' : m[1].toUpperCase(); if (regionMaps().ptName.has(c)) return c; }
   return null;
 }
 
