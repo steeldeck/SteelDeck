@@ -109,6 +109,7 @@ export async function createFolder(name) {
   await dbPut('folders', folder); await loadLibrary(); return folder;
 }
 export async function renameFolder(id, name) { const f = await dbGet('folders', id); if (!f || !name.trim()) return; await dbPut('folders', { ...f, name: name.trim() }); await loadLibrary(); }
+export async function setCategory(id, category) { const f = await dbGet('folders', id); if (!f) return; await dbPut('folders', { ...f, category: category || null }); await loadLibrary(); }
 export async function removeFolder(id) {
   for (const v of state.videos.filter((x) => x.folderId === id)) { if (v.src === 'blob') await dbDel('blobs', v.id); await dbDel('videos', v.id); }
   await dbDel('folders', id); await loadLibrary();

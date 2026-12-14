@@ -2,11 +2,12 @@
 // Estado: src/media/library.js (MP4), src/media/iptv.js (M3U), src/media/mediaUi.js (ecrã e ferramentas, partilhado com o menu ≡).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Link2, FolderOpen, MoreVertical, Play, ArrowLeft, Image as ImageIcon, Pencil, FolderPlus, Trash2, Search, Globe, RefreshCw, Check, X, Film, Loader2 } from 'lucide-react';
-import { useLib, loadLibrary, sortedFolders, folderVideos, addFiles, addFolderFromDirectory, canPickDir, renameFolder, removeFolder, removeVideo, setCover, clearCover, saveProgress, videoUrl, fmtTime, fmtSize, durMin, mediaToast } from '@/media/library';
+import { useLib, loadLibrary, sortedFolders, folderVideos, addFiles, addFolderFromDirectory, canPickDir, renameFolder, removeFolder, setCategory, removeVideo, setCover, clearCover, saveProgress, videoUrl, fmtTime, fmtSize, durMin, mediaToast } from '@/media/library';
 import { useIptv, loadIptv, setM3uUrl, forgetLink, groupByKey, channelByKey, featuredGroups, markChannel, channelSources, IPTV_DEFAULT_URL } from '@/media/iptv';
 import { splitTitle } from '@/media/m3u';
 import { useUi, getUi, setUi, goHome, goBack, openFolder, playVideo, openCountries, openCountry, playChannel } from '@/media/mediaUi';
 import Player from '@/media/Player';
+import { CineBanner, CategoryChips, NeonStrip, CineHeading, StarIcon, CameraIcon, CATEGORIES, FOLDER_CATEGORIES } from '@/media/CineHome';
 import { needsExternal, openExternal } from '@/media/external';
 import { ChannelList, ChannelLogo, EpisodeList, AMBER } from '@/media/Lists';
 import { t } from '@/i18n';
@@ -103,36 +104,41 @@ export default function MediaTab() {
 function Home() {
   const lib = useLib(); const iptv = useIptv(); const ui = useUi();
   const folders = sortedFolders(lib);
+  const cat = ui.cat || 'all';
+  const shown = cat === 'all' ? folders : folders.filter((f) => f.category === cat);
   const linkRef = useRef(null);
   useEffect(() => { if (ui.linkEdit) setTimeout(() => linkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }, [ui.linkEdit]);
+  const counts = Object.fromEntries(FOLDER_CATEGORIES.map((c) => [c.id, folders.filter((f) => f.category === c.id).length]));
+  const catLabel = CATEGORIES.find((c) => c.id === cat)?.label || 'Em cartaz';
   return (
     <>
-      <section className="p-3 rounded-sm mb-4" style={card}>
-        <h2 className="text-[15px] font-bold tracking-widest">[ SteelCine+ ]</h2>
-        <p className="text-[10px] tracking-wider mb-3" style={{ color: 'rgb(var(--c) / 0.6)' }}>{t('MODO')}: SteelCine+ + SatWave | CACHE: 1500ms</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={addMp4Folder} className="flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] uppercase tracking-wider" style={techBtn}><Plus size={13} /> {t('Adicionar pasta SteelCine+')}</button>
-          <button type="button" onClick={() => setUi({ linkEdit: !ui.linkEdit })} className="flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] uppercase tracking-wider" style={{ ...techBtn, borderColor: ui.linkEdit ? AMBER : techBtn.border.split(' ').slice(2).join(' ') }}><Plus size={13} /> {t('Link SatWave (M3U)')}</button>
-        </div>
-      </section>
+      <CineBanner onAddFolder={addMp4Folder} onLink={() => setUi({ linkEdit: !ui.linkEdit })} linkOpen={ui.linkEdit} />
+      <CategoryChips value={cat} onChange={(c) => setUi({ cat: c })} counts={counts} />
+      <NeonStrip />
 
-      <section className="mb-5">
-        <H>{t('BIBLIOTECA')}</H>
-        <div className="grid grid-cols-2 gap-3">
-          {folders.map((f) => <FolderCard key={f.id} f={f} count={lib.videos.filter((v) => v.folderId === f.id).length} />)}
-          <button type="button" onClick={addMp4Folder} className="rounded-sm flex flex-col items-center justify-center gap-2 text-[11px] uppercase tracking-wider" style={{ ...card, aspectRatio: '2 / 3.4', borderStyle: 'dashed', color: 'rgb(var(--c) / 0.7)' }}>
-            <FolderPlus size={30} /> {t('Adicionar pasta SteelCine+')}
-          </button>
-        </div>
-        {!canPickDir() && folders.length === 0 && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.55)' }}>{t('Escolhe os vídeos de uma série/pasta: são copiados para a app e ficam disponíveis offline.')}</p>}
-      </section>
+      {cat !== 'live' && (
+        <section className="mb-6">
+          <CineHeading icon={StarIcon} right={shown.length ? t('{n} títulos', { n: shown.length }) : null}>{cat === 'all' ? t('Em cartaz') : t(catLabel)}</CineHeading>
+          <div className="grid grid-cols-2 min-[520px]:grid-cols-3 gap-3">
+            {shown.map((f) => <FolderCard key={f.id} f={f} count={lib.videos.filter((v) => v.folderId === f.id).length} />)}
+            <button type="button" onClick={addMp4Folder} className="rounded-sm flex flex-col items-center justify-center gap-2 text-[11px] uppercase tracking-wider font-bold"
+              style={{ aspectRatio: '2 / 3.4', border: '2px dashed rgb(var(--c) / 0.45)', color: 'rgb(var(--c))', background: 'repeating-linear-gradient(135deg, rgb(var(--cd)) 0 14px, rgb(var(--c) / 0.05) 14px 28px)' }}>
+              <FolderPlus size={34} /> {t('Adicionar pasta SteelCine+')}
+            </button>
+          </div>
+          {!canPickDir() && folders.length === 0 && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Escolhe os vídeos de uma série/pasta: são copiados para a app e ficam disponíveis offline.')}</p>}
+          {cat !== 'all' && folders.length > 0 && !shown.length && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Nenhuma pasta nesta categoria. Usa ⋮ > Categoria numa pasta.')}</p>}
+        </section>
+      )}
 
-      <section ref={linkRef}>
-        <H right={iptv.status === 'loading' || iptv.status === 'refreshing' ? <Loader2 size={13} className="animate-spin" /> : null}><span style={{ textTransform: 'none' }}>SatWave Global - M3U</span></H>
-        <button type="button" onClick={() => setUi({ linkEdit: !ui.linkEdit })} className="block w-full text-left text-[10px] truncate mb-2 underline decoration-dotted" style={{ color: 'rgb(var(--c) / 0.6)' }}>{iptv.url || t('Sem link M3U — toca para adicionar')}</button>
-        {ui.linkEdit && <LinkEditor />}
-        <IptvHome />
-      </section>
+      {(cat === 'all' || cat === 'live') && (
+        <section ref={linkRef}>
+          <CineHeading icon={CameraIcon} right={iptv.status === 'loading' || iptv.status === 'refreshing' ? <Loader2 size={13} className="animate-spin" /> : t('{n} canais', { n: iptv.channels.length })}>{t('TV ao vivo')} · SatWave</CineHeading>
+          <button type="button" onClick={() => setUi({ linkEdit: !ui.linkEdit })} className="block w-full text-left text-[10px] truncate mb-2 underline decoration-dotted" style={{ color: 'rgb(var(--c) / 0.7)' }}>{iptv.url || t('Sem link M3U — toca para adicionar')}</button>
+          {ui.linkEdit && <LinkEditor />}
+          <IptvHome />
+        </section>
+      )}
     </>
   );
 }
@@ -167,6 +173,13 @@ function FolderCard({ f, count }) {
             ].map(([Icon, label, fn, color]) => (
               <button key={label} type="button" role="menuitem" onClick={act(fn)} className="flex items-center gap-2 px-3 py-2 text-left hover:bg-white/5" style={{ color: color || '#e8e8e8', borderBottom: '1px solid #1f221f' }}><Icon size={13} /> {label}</button>
             ))}
+            <p className="px-3 pt-2 pb-1 text-[9px] uppercase tracking-wider" style={{ color: '#a8a8a8' }}>{t('Categoria')}</p>
+            <div className="flex flex-wrap gap-1 px-2 pb-2">
+              {FOLDER_CATEGORIES.map((c) => (
+                <button key={c.id} type="button" onClick={act(() => setCategory(f.id, f.category === c.id ? null : c.id))} className="px-2 py-1 rounded-full text-[10px]"
+                  style={{ border: `1px solid ${f.category === c.id ? AMBER : '#3a3e3a'}`, color: f.category === c.id ? AMBER : '#e8e8e8' }}>{t(c.label)}</button>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -204,7 +217,7 @@ function CountryCard({ g, onClick }) {
     <button type="button" onClick={onClick} className="flex items-center gap-2 p-2 rounded-sm text-left" style={card}>
       <span className="text-[26px] leading-none shrink-0" aria-hidden="true">{g.flag}</span>
       <span className="min-w-0">
-        <span className="block text-[12px] font-bold truncate" style={{ color: '#f0f0f0' }}>{g.name}</span>
+        <span className="block text-[12px] font-bold truncate" style={{ color: 'rgb(var(--c))' }}>{g.name}</span>
         <span className="block text-[10px]" style={{ color: 'rgb(var(--c) / 0.6)' }}>({t('{n} canais', { n: g.channels.length })})</span>
       </span>
     </button>
@@ -286,7 +299,7 @@ function FolderView() {
                 {p > 0 && <span className="absolute left-0 bottom-0 h-1" style={{ width: `${p}%`, background: AMBER }} />}
               </button>
               <button type="button" onClick={() => playVideo(f.id, v.id, v.duration && v.pos < v.duration - 15 ? v.pos : 0)} className="flex-1 min-w-0 text-left">
-                <p className="text-[12px] leading-tight line-clamp-2" style={{ color: '#f0f0f0' }}>{v.title}</p>
+                <p className="text-[12px] leading-tight line-clamp-2" style={{ color: 'rgb(var(--c))' }}>{v.title}</p>
                 <p className="text-[10px] mt-0.5" style={{ color: 'rgb(var(--c) / 0.6)' }}>{v.duration ? fmtTime(v.duration) : '--:--'}{v.size ? ` • ${fmtSize(v.size)}` : ''}{p >= 95 ? ` • ${t('visto')}` : p > 0 ? ` • ${Math.round(p)}%` : ''}</p>
               </button>
               <button type="button" onClick={() => { if (confirm(t('Remover {f} da pasta?', { f: v.title }))) removeVideo(v.id); }} className="p-1.5 shrink-0" aria-label={t('Remover vídeo')} style={{ color: 'rgb(var(--c) / 0.5)' }}><Trash2 size={13} /></button>
@@ -318,7 +331,7 @@ function VideoScreen() {
         onBack={goBack} panelLabel={t('Episódios')}
         panel={(close) => <EpisodeList onPick={close} max={9999} />} />
       <div className="px-3 pt-3">
-        <h2 className="text-[13px] font-bold uppercase tracking-wide leading-snug mb-3" style={{ color: '#f0f0f0' }}>{f?.name} - <span style={{ color: 'rgb(var(--c))' }}>{v.title}</span></h2>
+        <h2 className="text-[13px] font-bold uppercase tracking-wide leading-snug mb-3" style={{ color: 'rgb(var(--c))' }}>{f?.name} - <span style={{ color: 'rgb(var(--c))' }}>{v.title}</span></h2>
         <H>{t('PRÓXIMOS EPISÓDIOS')}</H>
         {upcoming.length ? (
           <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
@@ -326,7 +339,7 @@ function VideoScreen() {
               <button key={x.id} type="button" onClick={() => playVideo(f.id, x.id, 0)} className="w-32 shrink-0 rounded-sm overflow-hidden text-left" style={card}>
                 <span className="block relative" style={{ aspectRatio: '16 / 9', background: '#000' }}>{x.thumb ? <img src={x.thumb} alt="" className="w-full h-full object-cover" /> : <Film size={18} className="absolute inset-0 m-auto" style={{ color: '#666' }} />}</span>
                 <span className="block px-1.5 py-1">
-                  <span className="block text-[11px] leading-tight line-clamp-2" style={{ color: '#f0f0f0' }}>{x.title}</span>
+                  <span className="block text-[11px] leading-tight line-clamp-2" style={{ color: 'rgb(var(--c))' }}>{x.title}</span>
                   <span className="block text-[9px]" style={{ color: 'rgb(var(--c) / 0.6)' }}>{durMin(x.duration)}</span>
                 </span>
               </button>
@@ -413,7 +426,7 @@ function LiveScreen() {
       <div className="px-3 pt-3">
         <div className="flex items-center gap-2 mb-1">
           <ChannelLogo ch={ch} size={26} />
-          <h2 className="flex-1 min-w-0 text-[13px] font-bold uppercase tracking-wide truncate" style={{ color: '#f0f0f0' }}>{g.name} - {st.clean} {t('DIRETO')}</h2>
+          <h2 className="flex-1 min-w-0 text-[13px] font-bold uppercase tracking-wide truncate" style={{ color: 'rgb(var(--c))' }}>{g.name} - {st.clean} {t('DIRETO')}</h2>
         </div>
         <p className="text-[10px] mb-3 tabular-nums" style={{ color: 'rgb(var(--c) / 0.7)' }}>
           {t('Sinal')}: <span style={{ color: s?.signal >= 60 ? GREEN : s?.signal >= 25 ? AMBER : '#EF4444' }}>{s ? `${s.signal}%` : '--'}</span>
@@ -442,7 +455,7 @@ function LiveScreen() {
             {upcoming.map((c) => (
               <button key={c.key} type="button" onClick={() => (needsExternal(c) ? openExternal(c) : playChannel(g.key, c.key))} className="w-28 shrink-0 p-2 rounded-sm flex flex-col items-center gap-1.5 text-center" style={card}>
                 <ChannelLogo ch={c} size={40} />
-                <span className="text-[10px] leading-tight line-clamp-2" style={{ color: '#f0f0f0' }}>{splitTitle(c.title).clean}</span>
+                <span className="text-[10px] leading-tight line-clamp-2" style={{ color: 'rgb(var(--c))' }}>{splitTitle(c.title).clean}</span>
               </button>
             ))}
           </div>
