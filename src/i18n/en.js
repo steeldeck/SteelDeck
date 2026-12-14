@@ -2203,4 +2203,5 @@ export default {
   "Essa lista já está adicionada.": "That list is already added.",
   "Máximo de {n} listas extra.": "Up to {n} extra lists.",
   "{n} de {t} listas não responderam.": "{n} of {t} lists did not respond.",
+  "Não foi possível abrir a pasta.": "Could not open the folder.",
 };

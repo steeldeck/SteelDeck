@@ -42,12 +42,21 @@ export function setSort(sort) { try { localStorage.setItem(SORT_KEY, sort); } ca
 export const folderVideos = (folderId, s = state) => s.videos.filter((v) => v.folderId === folderId).sort((a, b) => collator.compare(a.name, b.name));
 
 // ---------- adicionar ----------
-export const canPickDir = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && window.self === window.top;
+// Pasta ligada só no PC. No telemóvel (Android) o seletor de pastas não abre pastas da nuvem (Google Drive, etc.)
+// e os ficheiros podem nem estar no aparelho; lá usa-se o seletor de ficheiros, que copia os vídeos (inclui o Drive).
+const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+export const canPickDir = () => typeof window !== 'undefined' && !MOBILE && 'showDirectoryPicker' in window && window.self === window.top;
 
 // Pasta inteira (PC): fica ligada à pasta original
+let picking = false; // o seletor de pastas já está aberto (dois toques seguidos no botão)
 export async function addFolderFromDirectory() {
+  if (picking) return null;
+  picking = true;
   let dir;
-  try { dir = await window.showDirectoryPicker({ id: 'steeldeck-mp4', mode: 'read' }); } catch (e) { if (e?.name === 'AbortError') return null; throw e; }
+  try { dir = await window.showDirectoryPicker({ id: 'steeldeck-mp4', mode: 'read' }); } catch (e) {
+    if (e?.name === 'AbortError' || /already active/i.test(e?.message || '')) return null; // cancelado ou já aberto: não é erro
+    throw new Error(t('Não foi possível abrir a pasta.'));
+  } finally { picking = false; }
   const entries = [];
   await walk(dir, '', entries, 0);
   if (!entries.length) throw new Error(t('A pasta não tem vídeos.'));
