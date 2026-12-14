@@ -68,7 +68,7 @@ export default function StrikesTab() {
             const when = u.days.length > 1 ? `${f(u.days[0])} a ${f(u.days[u.days.length - 1])}` : f(u.days[0]);
             return (
               <a key={u.id} href={u.url || undefined} target="_blank" rel="noreferrer" className="block mb-2 last:mb-0">
-                <p className="text-xs font-bold" style={{ color: 'rgb(var(--c) / 0.9)' }}>📅 {when} · {t(u.sector)}</p>
+                <p className="ttl text-xs font-bold" style={{ color: 'rgb(var(--c) / 0.9)' }}>📅 {when} · {t(u.sector)}</p>
                 <p className="text-[11px] leading-snug" style={{ color: 'rgb(var(--c) / 0.6)' }}>{u.title}</p>
               </a>
             );

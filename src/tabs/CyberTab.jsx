@@ -23,7 +23,7 @@ function CyberCard({ a }) {
   return (
     <div className="mb-2 p-3 rounded-sm" style={{ background: 'rgb(var(--cd) / 0.45)', border: '1px solid rgb(var(--c) / 0.12)', borderLeft: `3px solid ${color}` }}>
       <div className="flex items-start gap-2">
-        <h4 className="text-xs font-bold flex-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.9)' }}>{plainText(a.title)}</h4>
+        <h4 className="ttl text-xs font-bold flex-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.9)' }}>{plainText(a.title)}</h4>
         <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-sm shrink-0 uppercase" style={{ color, border: `1px solid ${color}` }}>{t(a.severity)}</span>
       </div>
       {a.summary && <p className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.6)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{plainText(a.summary)}</p>}

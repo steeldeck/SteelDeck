@@ -273,7 +273,7 @@ export default function SurvivalAITab() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
               {starters.map((s) => (
                 <button key={s.q} type="button" onClick={() => send(s.q)} className="ai-card text-left">
-                  <span className="block text-sm">{s.q}</span>
+                  <span className="ttl block text-sm">{s.q}</span>
                   <span className="block text-[10px] mt-1 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.5)' }}>{s.sub}</span>
                 </button>
               ))}

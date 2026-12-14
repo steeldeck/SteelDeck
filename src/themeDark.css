@@ -1,12 +1,9 @@
 /* Temas escuros (todos menos o Bege): cada tema ganha uma só cor de destaque (--ac, monocromático), como na Economia e no Alloy-C: títulos, rótulos das secções, ícones, barras e botões ativos, ligações e a barra de
-   baixo. O texto corrido fica na cor do tema; os tons muito apagados ficam um pouco mais legíveis. Só aparência. */
+   baixo. Os títulos ficam na cor do tema e o texto a branco. Só aparência. */
 /* uma só cor de destaque por tema (monocromático), como na Economia e no Alloy-C */
 html[data-tone="dark"] { --ac: var(--c); }
 html[data-pb="black"] { --ac: 227 181 90; }   /* dourado */
 html[data-pb="white"] { --ac: 94 200 229; }   /* azul-gelo (o mesmo da Economia) */
-html[data-pb="green"] { --ac: 190 255 70; }   /* verde-lima */
-html[data-pb="blue"] { --ac: 140 235 255; }   /* ciano claro */
-html[data-pb="lilac"] { --ac: 250 130 225; }  /* magenta */
 /* zonas com arte própria mantêm as suas cores */
 html[data-tone="dark"] .arc-screen { --ac: 240 196 110; }
 
@@ -14,8 +11,8 @@ html[data-tone="dark"] .arc-screen { --ac: 240 196 110; }
 html[data-tone="dark"] main :is(h1, h2, h3.uppercase):not([style*="color: rgb("]):not([style*="color: #"]),
 html[data-tone="dark"] main :is(h1, h2, h3.uppercase)[style*="color: rgb(var(--c)"],
 html[data-tone="dark"] [role="dialog"] :is(h2, h3)[style*="color: rgb(var(--c)"] { color: rgb(var(--ac)) !important; }
-/* rótulos pequenos em maiúsculas (POR SETOR, NO ANO, fonte das notícias…) */
-html[data-tone="dark"] main :is(p, span, div, label).uppercase:is([style^="color: rgb(var(--c) /"], [style*="; color: rgb(var(--c) /"]) { color: rgb(var(--ac) / 0.85) !important; }
+/* títulos de cada cartão (notícia, documento, ficheiro, sugestão da IA): na cor do tema */
+html[data-tone="dark"] main .ttl.ttl { color: rgb(var(--ac)) !important; }
 
 /* ---- ícones na cor do tema -> cor do separador ---- */
 html[data-tone="dark"] main svg.lucide:not([style*="color: rgb("]):not([style*="color: #"]),
@@ -32,24 +29,22 @@ html[data-tone="dark"] main [style*="border-left: 2px solid rgb(var(--c)"] { bor
 html[data-tone="dark"] main a.underline:not([style*="color: #"]),
 html[data-tone="dark"] main a[target="_blank"][style*="color: rgb(var(--c)"] { color: rgb(var(--ac)) !important; }
 
-/* ---- texto secundário: os tons mais apagados ficam legíveis ---- */
-html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.3"],
-html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.3"],
-html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.4"],
-html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.4"] { color: rgb(var(--c) / 0.62) !important; }
-html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.5"],
-html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.5"] { color: rgb(var(--c) / 0.7) !important; }
-
 /* ---- barra de baixo: a aba ativa realçada a dourado ---- */
 html[data-tone="dark"] .tabbar [data-tabid][aria-current="page"] { background: rgb(var(--ac) / 0.12) !important; }
 html[data-tone="dark"] .tabbar [data-tabid][aria-current="page"] svg.lucide { color: rgb(var(--ac)) !important; opacity: 1; filter: drop-shadow(0 0 4px rgb(var(--ac) / .6)); }
 
-/* ---- Laranja e Vermelho: títulos e subtítulos na cor do tema, texto a branco e barras a azul-ciano (contraste) ---- */
-html:is([data-pb="amber"], [data-pb="red"]) { --tx: 240 236 228; }
-html:is([data-pb="amber"], [data-pb="red"]) main { color: rgb(var(--tx)); }
-html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c))"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c))"] { color: rgb(var(--tx)) !important; }
-html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.8"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.8"], html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.9"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.9"], html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.7"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.7"] { color: rgb(var(--tx) / 0.85) !important; }
-html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.6"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.6"], html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.5"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.5"], html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.4"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.4"], html:is([data-pb="amber"], [data-pb="red"]) main [style^="color: rgb(var(--c) / 0.3"], html:is([data-pb="amber"], [data-pb="red"]) main [style*="; color: rgb(var(--c) / 0.3"] { color: rgb(var(--tx) / 0.65) !important; }
+/* ---- todos os temas escuros: títulos e subtítulos na cor do tema, texto a branco; Laranja e Vermelho com barras azul-ciano ---- */
+html[data-tone="dark"] { --tx: 240 238 232; }
+html[data-pb="black"] { --tx: 232 234 220; }
+html[data-tone="dark"] main { color: rgb(var(--tx)); }
+html[data-tone="dark"] main [style^="color: rgb(var(--c))"], html[data-tone="dark"] main [style*="; color: rgb(var(--c))"] { color: rgb(var(--tx)) !important; }
+html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.8"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.8"], html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.9"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.9"], html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.7"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.7"] { color: rgb(var(--tx) / 0.85) !important; }
+html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.6"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.6"], html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.5"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.5"], html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.4"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.4"], html[data-tone="dark"] main [style^="color: rgb(var(--c) / 0.3"], html[data-tone="dark"] main [style*="; color: rgb(var(--c) / 0.3"] { color: rgb(var(--tx) / 0.65) !important; }
 html:is([data-pb="amber"], [data-pb="red"]) main div[style*="width: "][style*="%"][style*="background"]:not(:has(*)) { background: linear-gradient(90deg, rgb(0 120 255), rgb(56 220 255)) !important; box-shadow: 0 0 8px rgb(56 200 255 / 0.5) !important; }
 html:is([data-pb="amber"], [data-pb="red"]) main .tg-fill { background: linear-gradient(90deg, rgb(0 120 255 / 0.35), rgb(56 220 255)) !important; box-shadow: 0 0 10px rgb(56 200 255 / 0.45) !important; }
 html:is([data-pb="amber"], [data-pb="red"]) main .tg-fill > div { background: rgb(56 220 255) !important; }
+html[data-tone="dark"] main svg.mc { color: rgb(var(--c)) !important; }   /* mascotes desenhadas na cor do tema */
+html[data-tone="dark"] main .md { color: rgb(var(--tx) / 0.92); }          /* respostas da IA a branco */
+html[data-tone="dark"] main .md :is(h1, h2, h3, h4, strong) { color: rgb(var(--ac)); }
+html[data-tone="dark"] main .vp-track { color: rgb(var(--tx) / 0.88); }    /* nomes das músicas a branco */
+html[data-tone="dark"] main .vp-list li.sel .vp-track { color: rgb(var(--cd)); }

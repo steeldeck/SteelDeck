@@ -23,7 +23,7 @@ export default function NewsCard({ article, index = 0 }) {
       style={{ background: 'rgb(var(--cd) / 0.53)', border: '1px solid rgb(var(--c) / 0.13)', borderLeft: `3px solid ${color}` }}
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-bold leading-snug min-w-0" style={{ color: 'rgb(var(--c))' }}>{plainText(article.title)}</h3>
+        <h3 className="ttl text-sm font-bold leading-snug min-w-0" style={{ color: 'rgb(var(--c))' }}>{plainText(article.title)}</h3>
         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-sm shrink-0 tabular-nums" style={{ color, border: `1px solid ${alpha(color, '66')}` }}>
           {sev}/10
         </span>

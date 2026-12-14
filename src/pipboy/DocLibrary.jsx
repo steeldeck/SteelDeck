@@ -566,7 +566,7 @@ export default function DocLibrary() {
                   <Cover d={d} />
                   <span className="flex-1 min-w-0 flex flex-col">
                     {isGuide(d) && <span className="self-start text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t('eBook do sistema')}</span>}
-                    <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</span>
+                    <span className="ttl text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</span>
                     {d.author && <span className="text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.75)' }}>{d.author}</span>}
                     <span className="text-[10px] mt-0.5 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.6)' }}>
                       {t(d.category)} · {total} {t(d.unit)}{d.size_kb ? ` · ${d.size_kb >= 1024 ? `${(d.size_kb / 1024).toFixed(1)} MB` : `${d.size_kb} KB`}` : ''}

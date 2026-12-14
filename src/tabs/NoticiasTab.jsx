@@ -52,7 +52,7 @@ function Card({ item, saved }) {
             {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
           </button>
         </div>
-        <span className="text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', ...clamp(2) }}>{item.title}</span>
+        <span className="ttl text-sm font-bold leading-snug" style={{ color: 'rgb(var(--c))', ...clamp(2) }}>{item.title}</span>
         {item.summary && <span className="text-[11px] mt-1 leading-snug" style={{ color: 'rgb(var(--c) / 0.75)', ...clamp(3) }}>{item.summary}</span>}
         <div className="mt-auto pt-2 flex items-end justify-between gap-2 text-[10px]">
           <span style={{ color: 'rgb(var(--c) / 0.55)' }}>{when}</span>

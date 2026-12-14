@@ -165,7 +165,7 @@ export default function KnowledgeFilesTab() {
             <div className="flex items-center gap-2">
               <FileText size={15} className="shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="text-xs truncate">{d.title}</p>
+                <p className="ttl text-xs truncate">{d.title}</p>
                 <p className="text-[10px]" style={{ color: 'rgb(var(--c) / 0.55)' }}>
                   {t(d.category)} · {d.type.toUpperCase()} · {sizeLabel(d.size_kb)} · {new Date(d.created_date).toLocaleDateString(locale())} · {d.chars ? `${d.pages.length} ${d.unit}` : t('sem texto')}
                 </p>
