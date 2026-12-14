@@ -1,0 +1,83 @@
+/* ScrapPlay — máquina de arcade (moldura dourada, letreiro néon) */
+.arc-wrap { position: relative; padding: 8px 0 24px; }
+/* PC: sala de arcade a encher a janela, por trás de tudo */
+.arc-room { display: none; }
+@media (min-width: 768px) {
+  .arc-room { display: block; position: fixed; inset: 0; z-index: 0; background: #07060a center / cover no-repeat; }
+  .arc-wrap { padding: 16px 0 40px; }
+}
+.arc-cab { position: relative; z-index: 1; margin: 0 auto; max-width: 980px; padding: 0 14px 18px; border-radius: 34px 34px 12px 12px;
+  background: linear-gradient(90deg, #8a6a2c 0, #e7c372 6px, #6b4f1d 12px, #0b0a08 14px, #0b0a08 calc(100% - 14px), #6b4f1d calc(100% - 12px), #e7c372 calc(100% - 6px), #8a6a2c 100%);
+  box-shadow: 0 0 0 2px #3a2c12, 0 20px 50px rgb(0 0 0 / .7); }
+@media (max-width: 767px) { .arc-cab { border-radius: 22px 22px 8px 8px; padding: 0 8px 12px;
+  background: linear-gradient(90deg, #8a6a2c 0, #e7c372 4px, #6b4f1d 7px, #0b0a08 8px, #0b0a08 calc(100% - 8px), #6b4f1d calc(100% - 7px), #e7c372 calc(100% - 4px), #8a6a2c 100%); } }
+
+/* letreiro */
+.arc-marquee { position: relative; overflow: hidden; margin: 0 -14px; padding: 22px 120px 34px; text-align: center; border-radius: 30px 30px 4px 4px;
+  background: linear-gradient(#1a1209, #0d0905 70%, #160a16); border: 3px solid #e7b95a; border-bottom-width: 4px;
+  box-shadow: 0 0 22px rgb(255 190 80 / .45), inset 0 0 28px rgb(255 170 60 / .18); }
+@media (max-width: 767px) { .arc-marquee { margin: 0 -8px; padding: 18px 78px 26px; border-radius: 20px 20px 4px 4px; } }
+.arc-logo { position: relative; z-index: 2; margin: 0; font-family: 'Arial Black', Impact, 'Segoe UI', sans-serif; font-weight: 900; letter-spacing: .02em; line-height: 1;
+  font-size: clamp(30px, 8.5vw, 74px); -webkit-text-stroke: 2px #ffd27a; color: transparent !important;
+  text-shadow: 0 0 6px #ffb347, 0 0 16px #ff9a1f, 0 0 34px rgb(255 140 20 / .7); }
+.arc-sub { position: relative; z-index: 2; margin: 8px 0 0; font-family: Impact, 'Arial Narrow', sans-serif; font-size: clamp(9px, 2.4vw, 16px); letter-spacing: .06em;
+  text-transform: uppercase; color: #ffe2a6; text-shadow: 0 0 8px rgb(255 160 40 / .8); }
+.arc-grid { position: absolute; left: -20%; right: -20%; bottom: -10px; height: 52%; z-index: 0; opacity: .75;
+  background-image: linear-gradient(rgb(255 60 170 / .7) 1px, transparent 1px), linear-gradient(90deg, rgb(255 60 170 / .7) 1px, transparent 1px);
+  background-size: 34px 16px; transform: perspective(160px) rotateX(58deg); transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(transparent, #000 60%); mask-image: linear-gradient(transparent, #000 60%); }
+.arc-mascot { position: absolute; z-index: 3; bottom: 6px; height: 88%; max-height: 190px; width: auto; filter: drop-shadow(0 4px 8px rgb(0 0 0 / .6)); pointer-events: none; }
+.arc-mascot.l { left: 10px; } .arc-mascot.r { right: 10px; }
+@media (max-width: 767px) { .arc-logo { font-size: clamp(26px, 7.4vw, 56px); -webkit-text-stroke-width: 1.5px; } .arc-mascot { height: 84%; bottom: 2px; } .arc-mascot.l { left: 2px; } .arc-mascot.r { right: 2px; } }
+
+/* pescoço da máquina (grelhas de som) */
+.arc-neck { display: flex; justify-content: center; gap: 70px; height: 30px; align-items: center; }
+.arc-neck i { width: 60px; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, #1c1a16 0 3px, #050504 3px 6px); }
+@media (max-width: 767px) { .arc-neck { height: 16px; gap: 40px; } .arc-neck i { width: 40px; height: 5px; } }
+
+/* ecrã */
+.arc-screen { position: relative; border-radius: 16px; padding: 16px; color: rgb(var(--c));
+  background: radial-gradient(ellipse at 50% 0%, #17140f, #0d0c0a 70%); border: 2px solid #2a241a;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 40px rgb(0 0 0 / .8), 0 0 0 4px #121008; }
+@media (max-width: 767px) { .arc-screen { padding: 12px 10px; border-radius: 12px; } }
+.arc-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.arc-title { margin: 0; flex: 1; font-size: 22px; font-weight: bold; letter-spacing: .02em; }
+.arc-clock { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgb(240 196 110 / .6); border-radius: 6px;
+  font-size: 11px; letter-spacing: .08em; color: rgb(246 232 200); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 420px) { .arc-title { font-size: 18px; } .arc-clock { font-size: 10px; padding: 4px 7px; } }
+
+/* demo: etiquetas de arcade sobre a pré-visualização */
+.arc-demo-tag { position: absolute; z-index: 2; left: 12px; top: 12px; padding: 4px 9px; font-size: 11px; font-weight: bold; letter-spacing: .06em;
+  color: #fff; background: rgb(0 0 0 / .78); border: 1px solid rgb(255 255 255 / .25); border-radius: 4px; pointer-events: none; }
+.arc-hud { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: flex; gap: 8px; align-items: flex-end; pointer-events: none; }
+.arc-score, .arc-credit { padding: 4px 8px; background: rgb(0 0 0 / .8); border: 1px solid #7a1d12; border-radius: 6px; text-align: center; line-height: 1; }
+.arc-score b { display: block; font-family: 'Courier New', monospace; font-size: 18px; color: #ff3b2f; text-shadow: 0 0 6px #ff2a1a; letter-spacing: .04em; }
+.arc-score i { font-style: normal; font-size: 9px; letter-spacing: .1em; color: #ffcf9a; }
+.arc-credit { font-size: 10px; letter-spacing: .08em; color: #ffcf9a; }
+.arc-credit b { font-family: 'Courier New', monospace; font-size: 14px; color: #ff3b2f; text-shadow: 0 0 6px #ff2a1a; }
+
+/* tema claro (Bege): o ecrã da máquina continua escuro e dourado */
+html[data-tone="light"] .arc-screen { --ac: 240 196 110; }
+html[data-tone="light"] .arc-screen .rd-card { background: linear-gradient(180deg, rgb(22 19 14 / .55), rgb(13 12 10 / .85)) !important; }
+html[data-tone="light"] .arc-screen .rd-card[aria-selected="true"] { background: linear-gradient(180deg, rgb(240 196 110 / .14), rgb(13 12 10 / .85)) !important; border-color: rgb(240 196 110) !important; }
+html[data-tone="light"] .arc-screen [style*="background: rgb(var(--c))"] { color: rgb(13 12 10) !important; }
+
+/* ---- PC: moldura com a imagem da máquina, parada; só o ecrã faz scroll ---- */
+.arc-img-top, .arc-img-mid, .arc-img-bot { display: none; }
+@media (min-width: 768px) {
+  .arc-wrap { padding: 0; }
+  .arc-cab { --h: calc(100dvh - var(--arc-t, 32px) - var(--arc-b, 70px));
+    --w: min(1500px, calc(100vw - 40px), calc(var(--h) * 1.55));
+    position: fixed; top: var(--arc-t, 32px); bottom: var(--arc-b, 70px); left: 50%; transform: translateX(-50%); width: var(--w); max-width: none; z-index: 1;
+    display: flex; flex-direction: column; background: none; box-shadow: none; border-radius: 0;
+    padding: calc(var(--w) * .195) calc(var(--w) * .2285) calc(var(--w) * .07) calc(var(--w) * .231); }
+  .arc-cab > .arc-marquee, .arc-cab > .arc-neck { display: none; }
+  .arc-img-top, .arc-img-bot { display: block; position: absolute; left: 0; width: 100%; height: auto; pointer-events: none; z-index: 0; }
+  .arc-img-top { top: 0; } .arc-img-bot { bottom: 0; }
+  .arc-img-mid { display: block; position: absolute; left: 0; right: 0; top: calc(var(--w) * .295); bottom: calc(var(--w) * .165); z-index: 0;
+    background-repeat: repeat-y; background-size: 100% auto; pointer-events: none; }
+  .arc-cab > .arc-screen { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgb(240 196 110 / .6) transparent; }
+  .arc-cab > .arc-screen::-webkit-scrollbar { width: 8px; }
+  .arc-cab > .arc-screen::-webkit-scrollbar-thumb { background: rgb(240 196 110 / .55); border-radius: 4px; }
+}

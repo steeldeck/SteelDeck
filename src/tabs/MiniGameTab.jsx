@@ -19,6 +19,7 @@ import { SYSTEM as ROM_SYSTEM } from '../game/roms/systems';
 import { X, AlertTriangle } from 'lucide-react';
 import '../game/lcd/lcd.css';
 import { t } from '@/i18n';
+import ArcadeShell, { DemoOverlay } from '../game/arcade/ArcadeShell';
 
 const GAMES = [
   { id: 'erawar', name: t('Guerra das Eras'), sub: t('Defesa de base'), icon: Swords },
@@ -396,14 +397,9 @@ export default function MiniGameTab() {
 
   const box = { background: 'rgb(var(--cd) / 0.45)', border: '2px solid rgb(var(--c) / 0.3)' };
   return (
-    <div className="p-4 max-w-3xl mx-auto" onPointerDown={startMenuMusic}>
+    <div className="px-2 sm:px-4" onPointerDown={startMenuMusic}>
       {panelEl}
-      <div className="flex items-center gap-2 mb-4">
-        <Gamepad2 size={16} style={{ color: 'rgb(var(--c))' }} />
-        <h2 className="text-sm uppercase tracking-wider font-bold flex-1" style={{ color: 'rgb(var(--c))' }}>{t('Sala de Jogos Tática')}</h2>
-        {sndBtn('music', t('♫ MÚSICA'))}
-        {sndBtn('sfx', t('♬ EFEITOS'))}
-      </div>
+      <ArcadeShell right={<span className="flex gap-1.5">{sndBtn('music', t('♫ MÚSICA'))}{sndBtn('sfx', t('♬ EFEITOS'))}</span>}>
 
       <div className="p-3 rounded-sm mb-4" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033' }}>
         <p className="text-[10px] uppercase tracking-wider" style={{ color: '#ffaa0099' }}>{view === 'roms'
@@ -464,6 +460,7 @@ export default function MiniGameTab() {
         <section className="rounded-md overflow-hidden" style={box}>
           <div className="relative py-3" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)', background: 'rgb(var(--cb) / 0.8)' }}>
             <PinballPreview />
+            <DemoOverlay name="FlipperScrap" score={loadBest(PINBALL_BEST).toLocaleString()} />
           </div>
           <div className="p-4">
             <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>FLIPPERSCRAP</h3>
@@ -510,6 +507,7 @@ export default function MiniGameTab() {
         <section className="rounded-md overflow-hidden" style={box}>
           <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)' }}>
             <LcdPreview kind={game} />
+            <DemoOverlay name={GAMES.find((g) => g.id === game)?.name} score={String(loadBest(LCD_INFO[game].best)).padStart(LCD_INFO[game].digits, '0')} />
           </div>
           <div className="p-4">
             <h3 className="text-xl font-bold tracking-widest" style={{ textShadow: '0 0 10px rgb(var(--c) / 0.6)' }}>{LCD_INFO[game].title}</h3>
@@ -537,6 +535,7 @@ export default function MiniGameTab() {
       <section className="rounded-md overflow-hidden" style={box}>
         <div className="relative" style={{ borderBottom: '2px solid rgb(var(--c) / 0.3)' }}>
           <Preview />
+          <DemoOverlay name={t('Guerra das Eras')} />
           <div className="scan-ov absolute inset-0 pointer-events-none" style={{ background: 'repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px)' }} />
         </div>
         <div className="p-4">
@@ -576,6 +575,7 @@ export default function MiniGameTab() {
       </section>
       )}
       </div>
+      </ArcadeShell>
     </div>
   );
 }

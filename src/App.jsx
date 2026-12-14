@@ -96,7 +96,7 @@ export default function App() {
         )}
       </div>
       {/* o Mr. Steel usa a largura toda no computador (barra lateral + conversa); os outros separadores ficam numa coluna */}
-      <main key={lang} className={`${activeTab === 'assistente' ? 'max-w-6xl' : 'max-w-2xl'} mx-auto pb-40`}>
+      <main key={lang} className={`${activeTab === 'assistente' ? 'max-w-6xl' : activeTab === 'minijogo' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto pb-40`}>
         {/* ao mudar de país (viagem) os separadores voltam a montar e pedem os dados do novo país; o rádio e a música
             (mantidos montados abaixo) não são interrompidos — o rádio troca as emissoras pela própria chave */}
         <React.Fragment key={country.code || 'detecting'}>

@@ -2209,4 +2209,5 @@ export default {
   "a subir": "rising",
   "a descer": "falling",
   "Reprodutor offline": "Offline player",
+  "Offline retro arcade": "Offline retro arcade",
 };
