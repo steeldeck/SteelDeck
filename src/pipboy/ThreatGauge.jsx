@@ -42,7 +42,7 @@ export default function ThreatGauge({ label, value, maxValue = 10, color = 'rgb(
         
         {/* Fill bar */}
         <motion.div
-          className="h-full relative"
+          className="tg-fill h-full relative"
           initial={{ width: 0 }}
           animate={{ width: `${percentage}%` }}
           transition={{ duration: 1.5, ease: 'easeOut' }}
