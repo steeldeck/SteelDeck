@@ -3,7 +3,7 @@
 /* PC: sala de arcade a encher a janela, por trás de tudo */
 .arc-room { display: none; }
 @media (min-width: 768px) {
-  .arc-room { display: block; position: fixed; inset: 0; z-index: 0; background: #07060a center / cover no-repeat; }
+  .arc-room { display: block; position: fixed; inset: 0; z-index: 0; background: #07060a center 42% / cover no-repeat; }
   .arc-wrap { padding: 16px 0 40px; }
 }
 .arc-cab { position: relative; z-index: 1; margin: 0 auto; max-width: 980px; padding: 0 14px 18px; border-radius: 34px 34px 12px 12px;
@@ -80,4 +80,20 @@ html[data-tone="light"] .arc-screen [style*="background: rgb(var(--c))"] { color
     scrollbar-width: thin; scrollbar-color: rgb(240 196 110 / .6) transparent; }
   .arc-cab > .arc-screen::-webkit-scrollbar { width: 8px; }
   .arc-cab > .arc-screen::-webkit-scrollbar-thumb { background: rgb(240 196 110 / .55); border-radius: 4px; }
+}
+
+/* ---- telemóvel: máquina da imagem (margens cortadas), parada; só o ecrã faz scroll ---- */
+.arc-imgm-top, .arc-imgm-mid, .arc-imgm-bot { display: none; }
+@media (max-width: 767px) {
+  .arc-wrap { padding: 0; }
+  .arc-cab { --h: calc(100dvh - var(--arc-t, 32px) - var(--arc-b, 70px)); --w: min(calc(100vw - 4px), calc(var(--h) * .9));
+    position: fixed; top: var(--arc-t, 32px); bottom: var(--arc-b, 70px); left: 50%; transform: translateX(-50%); width: var(--w); z-index: 1;
+    display: flex; flex-direction: column; background: none; box-shadow: none; border-radius: 0;
+    padding: calc(var(--w) * .3145) calc(var(--w) * .062) calc(var(--w) * .1) calc(var(--w) * .066); }
+  .arc-cab > .arc-marquee, .arc-cab > .arc-neck { display: none; }
+  .arc-imgm-top, .arc-imgm-bot { display: block; position: absolute; left: 0; width: 100%; height: auto; pointer-events: none; z-index: 0; }
+  .arc-imgm-top { top: 0; } .arc-imgm-bot { bottom: 0; }
+  .arc-imgm-mid { display: block; position: absolute; left: 0; right: 0; top: calc(var(--w) * .47); bottom: calc(var(--w) * .265); z-index: 0;
+    background-repeat: repeat-y; background-size: 100% auto; pointer-events: none; }
+  .arc-cab > .arc-screen { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 10px; }
 }

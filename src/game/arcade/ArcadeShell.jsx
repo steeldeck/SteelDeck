@@ -35,12 +35,16 @@ export default function ArcadeShell({ children, right }) {
   const bars = useBars();
   return (
     <div className="arc-wrap" style={{ '--arc-t': `${bars.t}px`, '--arc-b': `${bars.b}px` }}>
-      <div className="arc-room" aria-hidden="true" style={{ backgroundImage: "url('./arcade/sala.webp')" }} />
+      <div className="arc-room" aria-hidden="true" style={{ backgroundImage: "url('./arcade/sala.webp?v=2')" }} />
       <div className="arc-cab">
         {/* PC: moldura real da máquina (imagem em 3 partes: topo com letreiro, laterais que esticam, base) */}
         <img className="arc-img-top" src="./arcade/cab-top.webp?v=6" alt="" draggable="false" />
         <div className="arc-img-mid" aria-hidden="true" style={{ backgroundImage: "url('./arcade/cab-mid.webp?v=6')" }} />
         <img className="arc-img-bot" src="./arcade/cab-bot.webp?v=6" alt="" draggable="false" />
+        {/* telemóvel: a mesma máquina com as margens de fora cortadas (ecrã mais largo) */}
+        <img className="arc-imgm-top" src="./arcade/cabm-top.webp?v=1" alt="" draggable="false" />
+        <div className="arc-imgm-mid" aria-hidden="true" style={{ backgroundImage: "url('./arcade/cabm-mid.webp?v=1')" }} />
+        <img className="arc-imgm-bot" src="./arcade/cabm-bot.webp?v=1" alt="" draggable="false" />
         <header className="arc-marquee">
           <img className="arc-mascot l" src="./arcade/mascot-mr.webp" alt="" draggable="false" />
           <img className="arc-mascot r" src="./arcade/mascot-mrs.webp" alt="" draggable="false" />
