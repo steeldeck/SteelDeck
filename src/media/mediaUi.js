@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 // screen: 'home' | 'folder' | 'countries' | 'country' | 'video' | 'live'
 const initial = { screen: 'home', folderId: null, videoId: null, groupKey: null, channelKey: null, startAt: 0,
-  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, stats: null, linkEdit: false, cat: 'all', menu: { episodes: true, channels: true, sort: false } };
+  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, stats: null, linkEdit: false, cat: 'all', cinema: null, menu: { episodes: true, channels: true, sort: false } };
 let state = { ...initial };
 const subsSet = new Set();
 const set = (p) => { state = { ...state, ...p }; subsSet.forEach((f) => f()); };

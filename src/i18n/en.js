@@ -2190,4 +2190,6 @@ export default {
   "{n} títulos": "{n} titles",
   "Categorias": "Categories",
   "Nenhuma pasta nesta categoria. Usa ⋮ > Categoria numa pasta.": "No folders in this category. Use ⋮ > Category on a folder.",
+  "Modo cinema": "Cinema mode",
+  "Abrir o ecrã inteiro em modo cinema (sala com as luzes a apagar quando o vídeo começa)": "Open fullscreen in cinema mode (a theatre whose lights dim when the video starts)",
 };

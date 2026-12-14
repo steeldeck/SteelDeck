@@ -19,6 +19,10 @@ export default function CineSection() {
         <input type="checkbox" checked={auto} onChange={(e) => setSettings({ cineAuto: e.target.checked })} className="mt-0.5" style={{ accentColor: 'rgb(var(--c))' }} />
         <span>{t('Sequência automática (passar ao próximo episódio)')}</span>
       </label>
+      <label className="flex items-start gap-2 text-[11px] mb-3 cursor-pointer" style={{ color: 'rgb(var(--c) / 0.85)' }}>
+        <input type="checkbox" checked={!!s.cineRoom} onChange={(e) => setSettings({ cineRoom: e.target.checked })} className="mt-0.5" style={{ accentColor: 'rgb(var(--c))' }} />
+        <span>{t('Abrir o ecrã inteiro em modo cinema (sala com as luzes a apagar quando o vídeo começa)')}</span>
+      </label>
       <p className="text-[10px] mb-1.5 uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.7)', opacity: auto ? 1 : 0.45 }}>{t('Contagem antes de avançar')}</p>
       <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('Contagem antes de avançar')}>
         {COUNTS.map((n) => {

@@ -2,7 +2,7 @@
 // MP4/WebM locais pelo motor do browser; IPTV (.m3u8/HLS) pelo hls.js com reconexão automática.
 // Ecrã inteiro: HUD que se esconde após 3 s, gestos (esquerda = volume, direita = brilho), bloqueio, faixas, velocidade e painel lateral.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink, Clapperboard } from 'lucide-react';
 import { loadHls } from './hlsLoader';
 import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl, goHome } from './mediaUi';
 import { useSettings } from '@/theme';
@@ -11,6 +11,8 @@ import { AMBER } from './Lists';
 import { t } from '@/i18n';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
+// Modo cinema: sala (2000x1257) com o vídeo dentro do ecrã branco (x 475–1488, y 283–757)
+const ROOM = { w: 2000, h: 1257, x: 475, y: 283, sw: 1013, sh: 474 };
 const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -165,7 +167,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen?.orientation?.lock?.('landscape')).catch(() => {});
   }, []);
   const exitFull = useCallback(() => {
-    setUi({ full: false, panel: false });
+    setUi({ full: false, panel: false, cinema: null });
     try { window.screen?.orientation?.unlock?.(); } catch { /* */ }
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
@@ -184,6 +186,17 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
     };
   }, []);
   const full = ui.full;
+  // sala de cinema: escolhida no leitor (ui.cinema) ou sempre (Definições > SteelCine+)
+  const cinema = full && (ui.cinema == null ? !!cfg.cineRoom : ui.cinema);
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => {
+    if (!cinema) return undefined;
+    const f = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
+  }, [cinema]);
+  const stage = (() => { const r = ROOM.w / ROOM.h; const w = Math.min(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 }; })();
+  const screenBox = { left: stage.x + (ROOM.x / ROOM.w) * stage.w, top: stage.y + (ROOM.y / ROOM.h) * stage.h, width: (ROOM.sw / ROOM.w) * stage.w, height: (ROOM.sh / ROOM.h) * stage.h };
+  const lightsOff = cinema && st.playing;
 
   // HUD: esconde 3 s depois do último toque (a tocar e sem menus abertos)
   const hideTimer = useRef(0);
@@ -310,7 +323,15 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
       className={full ? 'fixed inset-0 z-[70] bg-black select-none' : 'relative w-full bg-black select-none overflow-hidden'}
       style={full ? { paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', cursor: showHud ? 'auto' : 'none' } : { aspectRatio: '16 / 9', borderBottom: '1px solid #2A2E2A' }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { g.current = null; }}>
-      <video ref={vref} playsInline preload="auto" className="absolute inset-0 w-full h-full object-contain" style={{ filter: bri !== 1 ? `brightness(${bri})` : undefined }}>
+      {cinema && (
+        <div className="absolute pointer-events-none" style={{ left: stage.x, top: stage.y, width: stage.w, height: stage.h }} aria-hidden="true">
+          <img src="./cinema/sala-luz.webp?v=2" alt="" className="absolute inset-0 w-full h-full" draggable={false} />
+          <img src="./cinema/sala-escura.webp?v=2" alt="" className="absolute inset-0 w-full h-full" draggable={false} style={{ opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
+          {/* luz do projetor a espalhar-se pela sala às escuras */}
+          <div className="absolute" style={{ left: `${(ROOM.x / ROOM.w) * 100 - 6}%`, top: `${(ROOM.y / ROOM.h) * 100 - 4}%`, width: `${(ROOM.sw / ROOM.w) * 100 + 12}%`, height: `${(ROOM.sh / ROOM.h) * 100 + 30}%`, background: 'radial-gradient(ellipse at 50% 35%, rgb(255 245 220 / .18), transparent 65%)', opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
+        </div>
+      )}
+      <video ref={vref} playsInline preload="auto" className={cinema ? 'absolute object-contain' : 'absolute inset-0 w-full h-full object-contain'} style={{ filter: bri !== 1 ? `brightness(${bri})` : undefined, ...(cinema ? { ...screenBox, background: '#000', boxShadow: lightsOff ? '0 0 40px rgb(255 240 210 / .25)' : 'none' } : {}) }}>
         {ui.sub && <track key={ui.sub.url} kind="subtitles" label={ui.sub.name} src={ui.sub.url} default />}
       </video>
 
@@ -343,7 +364,8 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
                 <span className="flex-1 truncate text-center">{title}</span>
                 {live && res && <span className="text-[10px] opacity-90">{res}{st.fps ? ` | ${st.fps}fps` : ''}</span>}
                 <button type="button" onClick={toggle} className="p-1" aria-label={st.playing ? 'Pause' : 'Play'}>{st.playing ? <Pause size={16} /> : <Play size={16} />}</button>
-                <button type="button" onClick={enterFull} className="p-1" aria-label={t('Ecrã inteiro')}><Maximize size={17} /></button>
+                <button type="button" onClick={() => { setUi({ cinema: true }); enterFull(); }} className="p-1" aria-label={t('Modo cinema')} title={t('Modo cinema')}><Clapperboard size={17} /></button>
+                <button type="button" onClick={() => { setUi({ cinema: false }); enterFull(); }} className="p-1" aria-label={t('Ecrã inteiro')}><Maximize size={17} /></button>
               </div>
             </div>
           )}
@@ -389,6 +411,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
               <button type="button" onClick={() => { toggleLock(); setPop(null); poke(); }} className={toolBtn} style={glass}><Lock size={13} /> {t('Bloquear')}</button>
               <button type="button" onClick={() => setPop(pop === 'av' ? null : 'av')} className={toolBtn} style={{ ...glass, borderColor: pop === 'av' ? AMBER : '#2A2E2A' }}><MessageSquare size={13} /> {t('Áudio & Legendas')}</button>
               {!live && <button type="button" onClick={() => setPop(pop === 'speed' ? null : 'speed')} className={toolBtn} style={{ ...glass, borderColor: pop === 'speed' ? AMBER : '#2A2E2A' }}><Timer size={13} /> {t('Velocidade')}{ui.speed !== 1 ? ` ${ui.speed}x` : ''}</button>}
+              <button type="button" onClick={() => setUi({ cinema: !cinema })} className={toolBtn} style={{ ...glass, borderColor: cinema ? AMBER : '#2A2E2A' }} aria-pressed={cinema}><Clapperboard size={13} /> {t('Modo cinema')}</button>
               <button type="button" disabled={!hasNext} onClick={onNext} className={`${toolBtn} disabled:opacity-40`} style={glass}><SkipForward size={13} /> {t('Próximo')}</button>
             </div>
           </div>
