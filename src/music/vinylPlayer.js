@@ -4,9 +4,9 @@ import { attachPlayer, reportMusic, getMusic, EQ_GAINS } from './musicRemote';
 // localmente pelo elemento <audio> e guardados no próprio browser (IndexedDB). Nada é enviado para fora.
 
 const BLOCKS = 28;
-const ARM_REST = 0; // graus: braço no descanso, fora do disco
-const ARM_START = 25; // pousado no sulco exterior
-const ARM_END = 40; // perto da etiqueta, no fim da faixa
+const ARM_REST = 0; // graus: braço no descanso, fora do disco (como na imagem)
+const ARM_START = 15; // agulha no sulco exterior
+const ARM_END = 35; // perto da etiqueta, no fim da faixa
 
 function grooves() {
   let s = '';
@@ -14,43 +14,35 @@ function grooves() {
   return s;
 }
 
+// ícones simples (traço na cor do tema)
+const ico = (d, extra = '') => `<svg class="vp-ico" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${d}</svg>`;
+const ICON_DISC = ico('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M12 5a7 7 0 0 1 7 7M5 12a7 7 0 0 0 7 7" opacity=".6"/>');
+const ICON_NOTE = ico('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>');
+const ICON_WIFI_OFF = ico('<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5"/><circle cx="12" cy="20" r="1"/>', 'data-off');
+const BTN = { play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', pause: '<path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/>', prev: '<rect x="4" y="4" width="3" height="16" fill="currentColor"/><path d="M20 4L8 12l12 8z" fill="currentColor"/>', next: '<rect x="17" y="4" width="3" height="16" fill="currentColor"/><path d="M4 4l12 8-12 8z" fill="currentColor"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>' };
+// rótulo com ícone no lugar do "[" (ex.: "▶ PLAY ]")
+const btn = (k, label) => `${ico(BTN[k])}<span>${label.replace(/^\[\s*/, '')}</span>`;
+
 const TEMPLATE = `
-<div class="vp-head"><h2>${tr('Música local')}</h2><span data-vp="count">${tr('0 faixas')}</span></div>
-<div class="vp-clock">${tr('HORA ATUAL: ')}<b data-vp="clock">--:--:--</b></div>
+<div class="vp-banner">
+  <span class="vp-count" data-vp="count">${tr('0 faixas')}</span>
+  <img class="vp-mascot l" src="./mascot/music-mr.webp?v=2" alt="" draggable="false" />
+  <img class="vp-mascot r" src="./mascot/music-mrs.webp?v=2" alt="" draggable="false" />
+  <span class="vp-fnotes l" aria-hidden="true"><i>♪</i><i>♫</i><i>♪</i><i>♬</i></span>
+  <span class="vp-fnotes r" aria-hidden="true"><i>♫</i><i>♪</i><i>♬</i><i>♪</i></span>
+  <p class="vp-kicker">★ ${tr('Música local')} ★</p>
+  <h2 class="vp-title" style="color: rgb(255 244 216)">${ICON_DISC}<span>Bunker Beats</span>${ICON_NOTE}</h2>
+  <p class="vp-sub">${tr('Reprodutor offline')} · MP3 · WAV · OGG · M4A</p>
+  <div class="vp-clock">${tr('HORA ATUAL: ')}<b data-vp="clock">--:--:--</b></div>
+</div>
 <div class="vp-grid">
   <div class="vp-box vp-deck">
-    <svg viewBox="0 0 320 262" role="img" aria-label="${tr('Gira-discos')}">
-      <rect class="st fillbg" x="8" y="14" width="304" height="240" rx="14"/>
-      <circle class="st" cx="130" cy="135" r="106"/>
-      <g class="vp-disc">
-        <circle class="st fillbg" cx="130" cy="135" r="100"/>
-        ${grooves()}
-        <path class="st" d="M130 41a94 94 0 0 1 66 27" opacity=".9"/>
-        <path class="st" d="M130 229a94 94 0 0 1-66-27" opacity=".9"/>
-        <path class="st thin" d="M58 135a72 72 0 0 1 21-51"/>
-        <path class="st thin" d="M202 135a72 72 0 0 1-21 51"/>
-        <circle class="st" cx="130" cy="135" r="34"/>
-        <path class="st" d="M108 127h44M112 143h36"/>
-        <path class="st thin" d="M130 104v10M130 156v10"/>
-        <circle cx="130" cy="135" r="3.5" style="fill:rgb(var(--c))"/>
-      </g>
-      <g class="vp-arm" data-vp="arm">
-        <path class="st" d="M270 50V168" stroke-width="3.2"/>
-        <path class="st fillbg" d="M262 168h16l-2 26h-12z"/>
-        <path class="st thin" d="M266 176h8M266 184h8"/>
-        <rect class="st fillbg" x="262" y="20" width="16" height="16" rx="2"/>
-      </g>
-      <circle class="st fillbg" cx="270" cy="50" r="13"/>
-      <circle cx="270" cy="50" r="4" style="fill:rgb(var(--c))"/>
-      <path class="st" d="M286 196v8" stroke-width="5" opacity=".6"/>
-      <circle class="st" cx="34" cy="232" r="9"/><circle class="st" cx="62" cy="232" r="9"/>
-      <rect class="st" x="244" y="222" width="52" height="18" rx="3"/>
-      <path class="st thin" d="M252 231h36"/>
-      <path class="vp-note n1" d="M40 70v-18l12-3v16a5 4 0 1 1-2-3v-9l-8 2v14a5 4 0 1 1-2-3z"/>
-      <path class="vp-note n2" d="M228 30v-14l9-2v13a4 3 0 1 1-2-2.500v-7l-5 1v11a4 3 0 1 1-2-2.500z"/>
-      <path class="vp-note n3" d="M22 150v-12l8-2v11a3.500 3 0 1 1-2-2v-6l-4 1v9a3.500 3 0 1 1-2-2z"/>
-    </svg>
-    <div class="vp-now" data-vp="now">${tr('Modo offline')}<b data-vp="nowname">${tr('Adiciona músicas para começar')}</b>
+    <div class="vp-tt" role="img" aria-label="${tr('Gira-discos')}">
+      <img src="./music/tt-base.webp" alt="" draggable="false" />
+      <img class="vp-tt-disc" src="./music/tt-disc.webp" alt="" draggable="false" />
+      <img class="vp-tt-arm" data-vp="arm" src="./music/tt-arm.webp" alt="" draggable="false" />
+    </div>
+    <div class="vp-now" data-vp="now">${tr('Modo offline')}${ICON_WIFI_OFF}<b data-vp="nowname">${tr('Adiciona músicas para começar')}</b>
       <div class="vp-levels" aria-hidden="true">${'<i></i>'.repeat(24)}</div>
     </div>
   </div>
@@ -64,11 +56,11 @@ const TEMPLATE = `
     <div class="vp-prog" data-vp="prog" role="slider" tabindex="0" aria-label="${tr('Progresso da faixa')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${'<i></i>'.repeat(BLOCKS)}</div>
     <div class="vp-time"><span data-vp="cur">0:00</span><span data-vp="dur">0:00</span></div>
     <div class="vp-ctrl">
-      <button type="button" data-vp="play">${tr('[ PLAY ]')}</button>
-      <button type="button" data-vp="pause">${tr('[ PAUSE ]')}</button>
-      <button type="button" data-vp="prev">${tr('[ ANTERIOR ]')}</button>
-      <button type="button" data-vp="next">${tr('[ PRÓXIMA ]')}</button>
-      <button type="button" class="wide" data-vp="stop">${tr('[ STOP ]')}</button>
+      <button type="button" data-vp="play">${btn('play', tr('[ PLAY ]'))}</button>
+      <button type="button" data-vp="pause">${btn('pause', tr('[ PAUSE ]'))}</button>
+      <button type="button" data-vp="prev">${btn('prev', tr('[ ANTERIOR ]'))}</button>
+      <button type="button" data-vp="next">${btn('next', tr('[ PRÓXIMA ]'))}</button>
+      <button type="button" class="wide" data-vp="stop">${btn('stop', tr('[ STOP ]'))}</button>
     </div>
     <div class="vp-msg" data-vp="msg" role="status"></div>
   </div>

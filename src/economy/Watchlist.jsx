@@ -143,7 +143,7 @@ export default function Watchlist() {
   return (
     <section id="eco-ativos" className="mb-4 rounded-sm scroll-mt-20" aria-label={t('Meus ativos')}>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-[10px] uppercase tracking-wider" style={{ color: 'rgb(var(--c) / 0.45)' }}>{t('Meus ativos')} ({SLOTS - slots.filter((s) => !s).length}/{SLOTS})</p>
+        <p className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold" style={{ color: 'var(--eco, rgb(var(--c) / 0.6))' }}><span className="w-1 h-4 rounded-sm" style={{ background: 'var(--eco, rgb(var(--c)))' }} />{t('Meus ativos')} ({SLOTS - slots.filter((s) => !s).length}/{SLOTS})</p>
         <p className="text-[9px]" style={{ color: 'rgb(var(--c) / 0.4)' }}>{t('toque: abrir · manter 5 s: apagar')}</p>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
