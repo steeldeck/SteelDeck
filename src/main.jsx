@@ -5,6 +5,7 @@ import App from './App';
 import { IS_ARTIFACT } from '@/api/base44Client';
 import './index.css';
 import './themeLight.css';
+import './themeBlack.css';
 import { applyTheme } from './theme';
 import { t } from './i18n';
 import { startAutoFlip } from './autoFlip';
