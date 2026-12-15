@@ -63,12 +63,34 @@ function Card({ item, saved }) {
   );
 }
 
+// junta várias listas de notícias (distritos/países): sem repetidas, das mais recentes para as mais antigas
+async function mergeNews(jobs) {
+  const res = await Promise.allSettled(jobs);
+  const seen = new Set(); const out = [];
+  for (const r of res) if (r.status === 'fulfilled') for (const it of r.value || []) { const k = it.url || it.title; if (k && !seen.has(k)) { seen.add(k); out.push(it); } }
+  if (!out.length && res.length && res.every((r) => r.status === 'rejected')) throw res[0].reason;
+  const ts = (it) => { const v = new Date(it.date).getTime(); return Number.isFinite(v) ? v : 0; };
+  return out.sort((a, b) => ts(b) - ts(a));
+}
+// nível + distritos de Portugal + outros países (as notícias nacionais de cada um)
+function noticiasMulti(level, place, districts, extras, fresh) {
+  const main = level === 'region' && districts
+    ? districts.map((d) => noticiasFor('region', { ...place, district: d, city: DISTRICTS[d] }, fresh))
+    : [noticiasFor(level, place, fresh)];
+  return mergeNews([...main, ...extras.map((c) => noticiasFor('country', { country: c, district: null, city: '' }, fresh))]);
+}
+
 function Picker({ prefs, place, onClose }) {
   const [cc, setCc] = useState(place.country || 'PT');
-  const [district, setDistrict] = useState(place.district || 'BRG');
+  // vários distritos de uma vez (sugestão de utilizador): chips que se ligam/desligam, pelo menos um
+  const [sel, setSel] = useState(() => (prefs.mode === 'manual' && prefs.districts?.length ? prefs.districts : [place.district || 'BRG']));
+  const toggle = (k) => setSel((v) => (v.includes(k) ? (v.length > 1 ? v.filter((x) => x !== k) : v) : [...v, k]));
   const [city, setCity] = useState(prefs.mode === 'manual' ? prefs.city || '' : place.city || '');
+  // outros países (ex.: Portugal + Espanha + Brasil): as notícias nacionais de cada um juntam-se às do local principal
+  const [extra, setExtra] = useState(() => (prefs.mode === 'manual' && prefs.extraCountries) || []);
+  const addable = [...new Set(COUNTRIES)].filter((c) => c !== cc && !extra.includes(c)).map((c) => ({ c, n: countryName(c) })).sort((a, b) => a.n.localeCompare(b.n));
   const field = { background: 'rgb(var(--cb))', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))' };
-  const save = () => { setNoticiasPrefs({ mode: 'manual', country: cc, district: cc === 'PT' ? district : null, city: cc === 'PT' ? DISTRICTS[district] : city.trim() }); onClose(); };
+  const save = () => { setNoticiasPrefs({ mode: 'manual', country: cc, district: cc === 'PT' ? sel[0] : null, districts: cc === 'PT' ? sel : null, extraCountries: extra.filter((c) => c !== cc), city: cc === 'PT' ? DISTRICTS[sel[0]] : city.trim() }); onClose(); };
   return (
     <div className="p-3 mb-3 rounded-md text-[11px] flex flex-col gap-2" style={box}>
       <div className="flex items-center justify-between">
@@ -84,12 +106,38 @@ function Picker({ prefs, place, onClose }) {
           {[...new Set([cc, ...COUNTRIES])].map((c) => ({ c, n: countryName(c) })).sort((a, b) => a.n.localeCompare(b.n)).map(({ c, n }) => <option key={c} value={c}>{n}</option>)}
         </select>
       </label>
+      <div className="flex flex-col gap-1">
+        <span>{t('Outros países')} <span style={{ color: 'rgb(var(--c) / 0.55)' }}>· {t('notícias nacionais de cada um')}</span></span>
+        {extra.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {extra.map((c) => (
+              <button key={c} type="button" onClick={() => setExtra((v) => v.filter((x) => x !== c))} aria-label={`${t('Remover')} ${countryName(c)}`}
+                className="flex items-center gap-1 px-2 py-1 rounded-sm font-bold" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))', border: '1px solid rgb(var(--c))' }}>
+                {countryName(c)} <X size={12} />
+              </button>
+            ))}
+          </div>
+        )}
+        <select value="" onChange={(e) => { const c = e.target.value; if (c) setExtra((v) => (v.includes(c) ? v : [...v, c])); }} className="px-2 py-1.5 rounded-sm" style={field} aria-label={t('Adicionar país')}>
+          <option value="">{t('+ Adicionar país')}</option>
+          {addable.map(({ c, n }) => <option key={c} value={c}>{n}</option>)}
+        </select>
+      </div>
       {cc === 'PT' ? (
-        <label className="flex flex-col gap-1">{t('Distrito / região')}
-          <select value={district} onChange={(e) => setDistrict(e.target.value)} className="px-2 py-1.5 rounded-sm" style={field}>
-            {Object.entries(DISTRICTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
+        <div className="flex flex-col gap-1">
+          <span>{t('Distritos / regiões')} <span style={{ color: 'rgb(var(--c) / 0.55)' }}>· {t('toca para escolher vários')} ({sel.length})</span></span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Distritos / regiões')}>
+            {Object.entries(DISTRICTS).map(([k, v]) => {
+              const on = sel.includes(k);
+              return (
+                <button key={k} type="button" aria-pressed={on} onClick={() => toggle(k)} className="px-2 py-1 rounded-sm"
+                  style={on ? { background: 'rgb(var(--c))', color: 'rgb(var(--cb))', border: '1px solid rgb(var(--c))', fontWeight: 700 } : field}>
+                  {on ? '✓ ' : ''}{v}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <label className="flex flex-col gap-1">{t('Cidade')}
           <input value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} className="px-2 py-1.5 rounded-sm" style={field} />
@@ -111,18 +159,22 @@ export default function NoticiasTab() {
   const [tick, setTick] = useState(0);
   const searchRef = useRef(null);
   const cName = place.country ? countryName(place.country) : '';
-  const regionName = place.country === 'PT' && place.district ? DISTRICTS[place.district] : (place.city && place.city !== cName && place.city !== place.country ? place.city : '');
+  const districts = place.country === 'PT' && prefs.mode === 'manual' && prefs.districts?.length > 1 ? prefs.districts : null;
+  const extras = prefs.mode === 'manual' ? (prefs.extraCountries || []).filter((c) => c !== place.country) : [];
+  const regionName = districts ? `${DISTRICTS[districts[0]]} +${districts.length - 1}`
+    : place.country === 'PT' && place.district ? DISTRICTS[place.district] : (place.city && place.city !== cName && place.city !== place.country ? place.city : '');
+  const multiKey = `${districts ? districts.join(',') : ''}|${extras.join(',')}`;
 
   useEffect(() => {
     if (!loc.ready && prefs.mode !== 'manual') return undefined;
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: null }));
     reportNewsLoading(true);
-    noticiasFor(level, { ...place, city: regionName }, tick > 0)
+    ((districts && level === 'region') || (extras.length && level !== 'global') ? noticiasMulti(level, { ...place, city: regionName }, districts, extras, tick > 0) : noticiasFor(level, { ...place, city: regionName }, tick > 0))
       .then((items) => { if (!alive) return; setState({ loading: false, items, error: null }); reportNewsLoading(false); })
       .catch((e) => { if (!alive) return; setState({ loading: false, items: [], error: e.message }); reportNewsLoading(false, false); });
     return () => { alive = false; };
-  }, [level, place.country, place.district, place.city, tick, loc.ready, prefs.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [level, place.country, place.district, place.city, multiKey, tick, loc.ready, prefs.mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // menu ≡: ↻ ATUALIZAR FEED (sem cache) e 🔍 PESQUISAR (sobe ao topo e foca o campo depois de o menu sair)
   useEffect(() => onNewsRefreshRequest(() => setTick((n) => n + 1)), []);
@@ -169,7 +221,7 @@ export default function NoticiasTab() {
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>|</span>
         {crumb('global', t('Global'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
-        {crumb('country', cName || t('País'))}
+        {crumb('country', cName ? (extras.length ? `${cName} +${extras.length}` : cName) : t('País'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
         {crumb('region', regionName || t('Região'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>|</span>

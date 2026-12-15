@@ -20,7 +20,7 @@ html[data-tone="dark"] main svg.lucide[style*="color: rgb(var(--c)"] { color: rg
 
 /* ---- barras, marcas e botões ativos ---- */
 html[data-tone="dark"] main [style*="background: rgb(var(--c))"] { background: rgb(var(--ac)) !important; }
-html[data-tone="dark"] main [style*="background: rgb(var(--c))"] svg.lucide { color: inherit !important; }
+html[data-tone="dark"] main [style*="background: rgb(var(--c))"] svg.lucide.lucide.lucide { color: inherit !important; }
 html[data-tone="dark"] main [style*="border-left: 3px solid rgb(var(--c)"],
 html[data-tone="dark"] main [style*="border-left: 4px solid rgb(var(--c)"],
 html[data-tone="dark"] main [style*="border-left: 2px solid rgb(var(--c)"] { border-left-color: rgb(var(--ac)) !important; }

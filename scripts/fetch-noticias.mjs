@@ -1,5 +1,5 @@
 // Recolhe notícias para a aba NOTÍCIAS e grava public/data/noticias.json:
-// { generated, global: [...], countries: { PT: { national, regions: { <distrito>: [...] } }, GB: { national }, US: { national } } }
+// { generated, global: [...], countries: { PT: { national, regions: { <distrito>: [...] } }, GB|US|ES|BR|…: { national } } }
 // Global e nacional vêm dos feeds RSS dos jornais; as regiões portuguesas vêm do Google News (pesquisa por distrito)
 // e, em Braga, também do O Minho. Corre no GitHub Actions de hora a hora (o browser não pode ler estes feeds).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,21 @@ const NATIONAL = {
   GB: [{ source: 'BBC News', url: 'https://feeds.bbci.co.uk/news/uk/rss.xml' }, { source: 'The Guardian', url: 'https://www.theguardian.com/uk-news/rss' }],
   US: [{ source: 'NPR', url: 'https://feeds.npr.org/1003/rss.xml' }, { source: 'CBS News', url: 'https://www.cbsnews.com/latest/rss/us' }],
 };
+// outros países (escolhidos na app, ex.: Portugal + Espanha + Brasil): edição nacional do Google News de cada país;
+// os que não têm edição própria vão por pesquisa na edição portuguesa. [hl, ceid]
+const GN_ED = {
+  ES: ['es', 'ES:es'], FR: ['fr', 'FR:fr'], DE: ['de', 'DE:de'], IT: ['it', 'IT:it'], IE: ['en-IE', 'IE:en'], NL: ['nl', 'NL:nl'], BE: ['fr', 'BE:fr'],
+  CH: ['de', 'CH:de'], AT: ['de', 'AT:de'], PL: ['pl', 'PL:pl'], CZ: ['cs', 'CZ:cs'], SE: ['sv', 'SE:sv'], NO: ['no', 'NO:no'], GR: ['el', 'GR:el'],
+  RO: ['ro', 'RO:ro'], HU: ['hu', 'HU:hu'], UA: ['uk', 'UA:uk'], RU: ['ru', 'RU:ru'], TR: ['tr', 'TR:tr'], CA: ['en-CA', 'CA:en'], MX: ['es-419', 'MX:es-419'],
+  BR: ['pt-BR', 'BR:pt-419'], AR: ['es-419', 'AR:es-419'], CL: ['es-419', 'CL:es-419'], CO: ['es-419', 'CO:es-419'], PE: ['es-419', 'PE:es-419'],
+  VE: ['es-419', 'VE:es-419'], ZA: ['en-ZA', 'ZA:en'], MA: ['fr', 'MA:fr'], EG: ['ar', 'EG:ar'], NG: ['en-NG', 'NG:en'], IL: ['he', 'IL:he'],
+  SA: ['ar', 'SA:ar'], AE: ['ar', 'AE:ar'], IN: ['en-IN', 'IN:en'], CN: ['zh-CN', 'CN:zh-Hans'], JP: ['ja', 'JP:ja'], KR: ['ko', 'KR:ko'],
+  AU: ['en-AU', 'AU:en'], NZ: ['en-NZ', 'NZ:en'],
+};
+const GN_SEARCH = { LU: 'Luxemburgo', DK: 'Dinamarca', FI: 'Finlândia', AO: 'Angola', MZ: 'Moçambique', CV: 'Cabo Verde', GW: 'Guiné-Bissau',
+  ST: 'São Tomé e Príncipe', TL: 'Timor-Leste', MO: 'Macau' };
+for (const [cc, [hl, ceid]] of Object.entries(GN_ED)) NATIONAL[cc] ||= [{ source: 'Google News', url: `https://news.google.com/rss?hl=${hl}&gl=${cc}&ceid=${ceid}`, gn: true, max: 15 }];
+for (const [cc, name] of Object.entries(GN_SEARCH)) NATIONAL[cc] ||= [{ source: 'Google News', url: GN(name), gn: true, max: 15 }];
 // distritos (mesmos códigos de área de src/location.js)
 const DISTRICTS = { AVR: 'Aveiro', BJA: 'Beja', BRG: 'Braga', BGC: 'Bragança', CBO: 'Castelo Branco', CBR: 'Coimbra', EVR: 'Évora', FAR: 'Faro',
   GDA: 'Guarda', LRA: 'Leiria', LSB: 'Lisboa', PTG: 'Portalegre', PTO: 'Porto', STM: 'Santarém', STB: 'Setúbal', VCT: 'Viana do Castelo',
@@ -133,7 +148,7 @@ async function gather(feeds, max = 40) {
 }
 
 const result = { generated: new Date().toISOString(), global: await gather(GLOBAL), countries: {} };
-for (const [cc, feeds] of Object.entries(NATIONAL)) result.countries[cc] = { national: await gather(feeds) };
+for (const [cc, feeds] of Object.entries(NATIONAL)) result.countries[cc] = { national: await gather(feeds, feeds[0].max || 40) };
 result.countries.PT.regions = {};
 for (const [code, name] of Object.entries(DISTRICTS)) {
   const q = code === 'ACORES' || code === 'MADEIRA' ? name : `"${name}" distrito OR concelho OR câmara`;

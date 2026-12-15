@@ -111,19 +111,52 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     if (system.analog) onAxis(dx, dy);
     fire('up', dy < -0.4); fire('down', dy > 0.4); fire('left', dx < -0.4); fire('right', dx > 0.4);
   };
+  // botões de ação (A/B/X/Y): o mesmo dedo pode carregar em dois ao mesmo tempo (tocar no meio de A e B, ou deslizar
+  // de B para A sem largar — ex.: correr e saltar no Mario); cada dedo tem o seu conjunto de botões premidos
+  const FACE = ['A', 'B', 'X', 'Y'];
+  const faceHits = (x, y) => {
+    const cs = FACE.filter((f) => els[f] && !els[f].hidden && visible(f)).map((f) => {
+      const r = els[f].querySelector('button').getBoundingClientRect(); const rad = r.width / 2;
+      return { f, cx: r.left + rad, cy: r.top + rad, rad, d: Math.hypot(x - (r.left + rad), y - (r.top + rad)) };
+    });
+    const hit = new Set(cs.filter((c) => c.d <= c.rad * 1.2).map((c) => c.f));
+    // no espaço entre dois botões (perto da linha que os une) carrega nos dois
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+      const a = cs[i]; const b = cs[j]; const D = Math.hypot(a.cx - b.cx, a.cy - b.cy);
+      if (a.d + b.d <= D * 1.2 && Math.max(a.d, b.d) < D) { hit.add(a.f); hit.add(b.f); }
+    }
+    return [...hit];
+  };
+  const faceSet = (pid, x, y, first) => {
+    const now = new Set(faceHits(x, y)); if (first && !now.size) now.add(first);
+    const before = held.get(pid) || new Set();
+    before.forEach((f) => { if (!now.has(f) && ![...held].some(([k, v]) => k !== pid && v instanceof Set && v.has(f))) fire(f, false); });
+    now.forEach((f) => { if (!before.has(f)) fire(f, true); });
+    held.set(pid, now);
+  };
   function bind() {
     Object.entries(els).forEach(([id, e]) => {
+      e.addEventListener('contextmenu', (ev) => ev.preventDefault()); // toque longo: sem menu de copiar/selecionar
       e.addEventListener('pointerdown', (ev) => {
         ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* ok */ }
         if (editing) { startDrag(id, e, ev); return; }
         if (id === 'stick') { sid = ev.pointerId; moveStick(ev); return; }
-        held.set(ev.pointerId, id); fire(id, true); if (navigator.vibrate) try { navigator.vibrate(8); } catch { /* sem vibração */ }
+        if (FACE.includes(id)) faceSet(ev.pointerId, ev.clientX, ev.clientY, id);
+        else { held.set(ev.pointerId, id); fire(id, true); }
+        if (navigator.vibrate) try { navigator.vibrate(8); } catch { /* sem vibração */ }
       });
-      e.addEventListener('pointermove', (ev) => { if (!editing && id === 'stick' && ev.pointerId === sid) moveStick(ev); });
+      e.addEventListener('pointermove', (ev) => {
+        if (editing) return;
+        if (id === 'stick' && ev.pointerId === sid) moveStick(ev);
+        else if (FACE.includes(id) && held.get(ev.pointerId) instanceof Set) faceSet(ev.pointerId, ev.clientX, ev.clientY);
+      });
       const end = (ev) => {
         if (editing) return;
         if (id === 'stick' && ev.pointerId === sid) { sid = null; setStick(0, 0); return; }
-        const h = held.get(ev.pointerId); if (h) { held.delete(ev.pointerId); if (PAD_BTNS.includes(h)) fire(h, false); else { pressed.delete(h); els[h]?.classList.remove('emc-down'); } }
+        const h = held.get(ev.pointerId); if (!h) return;
+        held.delete(ev.pointerId);
+        if (h instanceof Set) { h.forEach((f) => { if (![...held.values()].some((v) => v instanceof Set && v.has(f))) fire(f, false); }); return; }
+        if (PAD_BTNS.includes(h)) fire(h, false); else { pressed.delete(h); els[h]?.classList.remove('emc-down'); }
       };
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => e.addEventListener(t, end));
     });

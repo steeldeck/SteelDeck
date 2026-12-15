@@ -7,9 +7,12 @@ import { alpha } from '../theme';
 import { t, locale } from '@/i18n';
 import { useVisibleTabs } from '@/components/HotBar/config/tabs';
 import { pickToday } from '@/api/dailySummary';
+import { setTabAlert } from '@/tabAlerts';
 
 export default function DashboardTab({ onThreatLevelChange }) {
   const [data, setData] = useState(null);
+  // ponto vermelho do Painel na barra de baixo: só com eventos críticos (gravidade 8/10 ou mais)
+  useEffect(() => { if (data) setTabAlert('dashboard', (data.critical_events || []).some((e) => Number(e?.severity) >= 8)); }, [data]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);

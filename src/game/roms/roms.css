@@ -16,6 +16,10 @@
 
 /* controlos */
 .emc-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+/* comandos: sem seleção de texto, sem menu de copiar no toque longo e sem o realce azul (Android, iOS/Safari) */
+.emc, .emc * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.emc button:focus, .emc button:focus-visible { outline: none; }
+.emp ::selection { background: transparent; }
 .emc { position: absolute; transform: translate(-50%, -50%) scale(var(--s, 1)); pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .emc button { font-family: inherit; font-weight: 700; cursor: pointer; color: rgb(var(--ec)); -webkit-tap-highlight-color: transparent; }
 .emc-round button { width: 58px; height: 58px; border-radius: 50%; font-size: 20px; background: rgb(var(--ec) / 0.14); border: 2px solid rgb(var(--ec) / 0.6); box-shadow: 0 0 12px rgb(var(--ec) / 0.25); }

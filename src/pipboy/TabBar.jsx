@@ -2,9 +2,11 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { usePipBoySound } from './usePipBoySound';
 import { t } from '@/i18n';
+import { useTabAlerts } from '@/tabAlerts';
 
 export default function TabBar({ tabs, activeTab, onTabChange, compact = false }) {
   const { playTabSound } = usePipBoySound();
+  const alerts = useTabAlerts(); // tab.alert = o separador pode ter alertas; o ponto só aparece se houver algum ativo
   
   const handleTabClick = (tabId) => {
     playTabSound();
@@ -48,7 +50,7 @@ export default function TabBar({ tabs, activeTab, onTabChange, compact = false }
             />
           )}
           
-          {tab.alert && (
+          {tab.alert && alerts[tab.id] && (
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: '#ff0000' }} />
           )}
         </button>
