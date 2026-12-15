@@ -170,7 +170,7 @@ export default function NoticiasTab() {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: null }));
     reportNewsLoading(true);
-    ((districts && level === 'region') || (extras.length && level !== 'global') ? noticiasMulti(level, { ...place, city: regionName }, districts, extras, tick > 0) : noticiasFor(level, { ...place, city: regionName }, tick > 0))
+    ((districts && level === 'region') || extras.length > 0 ? noticiasMulti(level, { ...place, city: regionName }, districts, extras, tick > 0) : noticiasFor(level, { ...place, city: regionName }, tick > 0))
       .then((items) => { if (!alive) return; setState({ loading: false, items, error: null }); reportNewsLoading(false); })
       .catch((e) => { if (!alive) return; setState({ loading: false, items: [], error: e.message }); reportNewsLoading(false, false); });
     return () => { alive = false; };
@@ -219,7 +219,7 @@ export default function NoticiasTab() {
       )}
       <div className="flex items-center gap-1 mb-3 px-2 py-1.5 rounded-md text-[11px] min-w-0" style={box}>
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>|</span>
-        {crumb('global', t('Global'))}
+        {crumb('global', extras.length ? `${t('Global')} +${extras.length}` : t('Global'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
         {crumb('country', cName ? (extras.length ? `${cName} +${extras.length}` : cName) : t('País'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
