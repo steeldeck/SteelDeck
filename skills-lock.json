@@ -14,6 +14,13 @@
       "source": "trailofbits/skills",
       "sourceType": "github"
     },
+    "agent-browser": {
+      "commit": "d0f06133e8e30f699c6ac7d435e4dd04c899beea",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
     "agentic-actions-auditor": {
       "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
       "computedHash": "cc7b3d1a75443e02b5fbd5955adf64da393b4ed202ef7be152ac14a506b6ec95",
@@ -406,6 +413,13 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "find-skills": {
+      "commit": "589a5553fa12fdb489a2b551c3a289f4db7ad4c4",
+      "computedHash": "eef1286b68248a1e06278bc21833a44f61d0bc9bea17a3191cc2a254b15313c7",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
     "finishing-a-development-branch": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
       "computedHash": "00bdeb50326a4075f05891b90a24b057beffcb720dbfad59ad245a55ec58010b",
@@ -497,6 +511,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "grill-with-docs": {
+      "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
+      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
+      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "guidelines-advisor": {
       "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
       "computedHash": "6ecbf533b1d7ffbc08b791a1c2f7ba4a81a57b22086ca99676102b7f1478e00b",
@@ -551,6 +572,13 @@
       "computedHash": "5fb3007c566b8cb3cae7b1e4a03e359f7773a52a281d018f598d95cdbb0d5a35",
       "skillPath": "skills/improve-animations/SKILL.md",
       "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "improve-codebase-architecture": {
+      "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
+      "computedHash": "ba3c687d1f7e318ce14494332edac52d2ee8acc79ed5026b2772ee2fbc4212d3",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
       "sourceType": "github"
     },
     "incremental-implementation": {
@@ -1055,6 +1083,13 @@
       "computedHash": "0bbf5b72dc71e7768b2d910e77d8648e2c5599aede4d10d17364ea17804bae5e",
       "skillPath": "plugins/trailmark/skills/taint-trace/SKILL.md",
       "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
       "sourceType": "github"
     },
     "test-driven-development": {

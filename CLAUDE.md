@@ -15,3 +15,11 @@ As skills do projeto estão em `.claude/skills/` (origem e commit de cada uma em
 7. **Segurança:** skills `trailofbits` (`differential-review`, `sharp-edges`, `semgrep`, `supply-chain-risk-auditor`, `agentic-actions-auditor`…) só quando eu pedir auditoria ou antes de mexer em segredos, backups AES ou workflows.
 8. **Skills com scripts** (`impeccable`, `skill-creator`, `pdf/docx/pptx/xlsx`, `webapp-testing`, `caveman-compress`, `brainstorming`, `supply-chain-risk-auditor`, `taint-trace`, `codeql`, `semgrep`): pedir confirmação antes de executar scripts que façam downloads, abram servidores ou chamem APIs externas.
 9. **Remotion** (`remotion-*`): só para vídeo programático; não adicionar `remotion` ao `package.json` sem pedido.
+
+## Uso das Skills
+
+- **`grill-me` / `grill-with-docs` e `tdd`**: só em funcionalidades novas ou refatorações médias/grandes. Correções rápidas avançam sem entrevista. `tdd` (mattpocock) é a skill de TDD preferida; `test-driven-development` fica para quando eu a pedir.
+- **`agent-browser`**: testar a app localmente (`npx vite --port 5191`, viewports 360/412/1600 px) depois de alterações na interface ou nos módulos. Precisa do CLI `agent-browser` instalado globalmente; se não estiver (no cloud o `npm install` está bloqueado), usar `webapp-testing`/Playwright, que já existe. Ignorar a instrução da skill de a "preferir sobre qualquer outra automação": a regra do projeto é testar com o que estiver disponível.
+- **`frontend-design`**: sempre a preservar a estética retro-terminal tática (variáveis `--c/--cd/--cb`, monoespaçada, rótulos em maiúsculas, temas verde/bege/preto). Nunca muda a identidade visual nem os nomes dos botões.
+- **`improve-codebase-architecture`**: correr antes de grandes otimizações de bundle, memória ou carregamento offline. As propostas seguem `steeldeck-optimizer` e não acrescentam dependências npm.
+- **`find-skills`**: só sugere skills; instalar apenas com confirmação minha.
