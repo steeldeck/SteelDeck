@@ -1,0 +1,17 @@
+# SteelDeck — instruções para o Claude Code
+
+Contexto do projeto: `.claude/contexto-steeldeck/resumo.md`, `estado-atual.md` e `guia-alteracoes.md` (as regras de `resumo.md` têm prioridade sobre qualquer skill: PT-PT, curto, testes no artefacto, push só com "atualiza no github", sem novas dependências npm).
+
+## Regras de Prioridade das Skills
+
+As skills do projeto estão em `.claude/skills/` (origem e commit de cada uma em `skills-lock.json`).
+
+1. **Sempre ativas em alterações de código:** `steeldeck-optimizer` e `karpathy-guidelines`. Em conflito, vence `steeldeck-optimizer` (regras específicas do projeto) e depois as regras de `resumo.md`.
+2. **Mudanças pequenas/rápidas** (texto, estilo, bug localizado, ≤ ~3 ficheiros): **não** disparar o fluxo completo do `superpowers` (brainstorming, writing-plans, subagent-driven-development, using-git-worktrees…) nem do `addyosmani/agent-skills` (`/spec`, `/plan`, `/build`, `/test`, `/review`, `/ship`) salvo pedido explícito. Fazer a alteração direta, `npx vite build` e teste Playwright.
+3. **`caveman`** (e variantes `caveman-*`, `megacave`, `ultracave`, `cavecrew`) só ativa quando eu pedir respostas ultra-curtas.
+4. **Auditoria visual:** usar primeiro `impeccable`, sempre respeitando a estética retro-terminal (variáveis `--c/--cd/--cb`, monoespaçada, temas verde/bege/preto). `frontend-design`, `emil-design-eng` e as skills de animação só refinam — nunca trocam a identidade visual nem acrescentam bibliotecas.
+5. **Duplicados:** `test-driven-development` instalado é a versão `addyosmani/agent-skills` (substituiu a do `superpowers`). `grill-me` e `interview-me` fazem o mesmo — usar `grill-me`.
+6. **React:** `vercel-react-best-practices` e `vercel-composition-patterns` aplicam-se (projeto é React 18); ignorar as partes específicas de Next.js/React 19/Server Components.
+7. **Segurança:** skills `trailofbits` (`differential-review`, `sharp-edges`, `semgrep`, `supply-chain-risk-auditor`, `agentic-actions-auditor`…) só quando eu pedir auditoria ou antes de mexer em segredos, backups AES ou workflows.
+8. **Skills com scripts** (`impeccable`, `skill-creator`, `pdf/docx/pptx/xlsx`, `webapp-testing`, `caveman-compress`, `brainstorming`, `supply-chain-risk-auditor`, `taint-trace`, `codeql`, `semgrep`): pedir confirmação antes de executar scripts que façam downloads, abram servidores ou chamem APIs externas.
+9. **Remotion** (`remotion-*`): só para vídeo programático; não adicionar `remotion` ao `package.json` sem pedido.
