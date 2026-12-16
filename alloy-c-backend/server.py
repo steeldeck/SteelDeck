@@ -1,7 +1,7 @@
 """Alloy-C backend (um só ficheiro).
 - PDF: Chromium headless (Playwright) abre a página e gera um PDF A4 (sem limite de tempo).
 - MP3/MP4: yt-dlp + ffmpeg com cascata de 10 fallbacks e persistência de cookies (Render + GitHub Gist).
-Endpoints: GET /health · GET /cooldown · POST /api/convert/url · POST /convert + GET /status/{id} (JSON) ou /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
+Endpoints: GET /health · GET /cooldown · GET /subs/search + GET /subs/file/{id} (legendas PT) · POST /api/convert/url · POST /convert + GET /status/{id} (JSON) ou /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
 """
 import asyncio
 import glob
@@ -893,6 +893,143 @@ async def health():
         "cookies_loaded": count,
         "github_gist_sync": gist_active,
     }
+
+
+# ---------- Legendas (SteelCine+): procura e descarrega legendas PT no OpenSubtitles ----------
+# A chave e a conta ficam só nas variáveis de ambiente do servidor (OS_API_KEY, OS_USERNAME, OS_PASSWORD).
+# As legendas já descarregadas ficam guardadas no disco (poupa a quota diária da conta).
+OS_API = "https://api.opensubtitles.com/api/v1"
+OS_UA = "SteelDeck v1.0"
+SUBS_DIR = os.path.join(TMP, "subs")
+_os_token = {"value": "", "at": 0.0}
+_subs_hits: dict = {}
+SUBS_PER_HOUR = 20
+
+
+def _os_key() -> str:
+    return os.environ.get("OS_API_KEY", "").strip()
+
+
+def _os_call(method: str, path: str, body=None, token: str = ""):
+    headers = {"Api-Key": _os_key(), "User-Agent": OS_UA, "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(OS_API + path, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _os_login() -> str:
+    """Token da conta (dá mais descargas por dia do que sem conta); renovado a cada 20 h."""
+    user, pwd = os.environ.get("OS_USERNAME", "").strip(), os.environ.get("OS_PASSWORD", "").strip()
+    if not (user and pwd):
+        return ""
+    if _os_token["value"] and time.time() - _os_token["at"] < 20 * 3600:
+        return _os_token["value"]
+    try:
+        j = _os_call("POST", "/login", {"username": user, "password": pwd})
+        _os_token.update(value=j.get("token", ""), at=time.time())
+    except Exception as e:  # noqa: BLE001
+        print(f"[subs] login falhou: {e}", flush=True)
+        _os_token.update(value="", at=0.0)
+    return _os_token["value"]
+
+
+def _subs_rate(ip: str):
+    now = time.time()
+    hits = [t for t in _subs_hits.get(ip, []) if now - t < 3600]
+    if len(hits) >= SUBS_PER_HOUR:
+        raise HTTPException(429, "Demasiados pedidos de legendas. Tenta daqui a pouco.")
+    hits.append(now)
+    _subs_hits[ip] = hits
+
+
+@app.get("/subs/search")
+async def subs_search(request: Request, q: str = "", year: int = 0, season: int = 0, episode: int = 0, hash: str = ""):
+    if not _os_key():
+        raise HTTPException(503, "Legendas automáticas ainda não configuradas no servidor.")
+    q = re.sub(r"\s+", " ", q).strip()[:120]
+    if not q and not re.fullmatch(r"[0-9a-f]{16}", hash or ""):
+        raise HTTPException(400, "Falta o nome do filme.")
+    _subs_rate(get_client_ip(request))
+    params = {"languages": "pt-pt,pt-br", "order_by": "download_count"}
+    if q:
+        params["query"] = q
+    if year:
+        params["year"] = str(year)
+    if season:
+        params["season_number"] = str(season)
+    if episode:
+        params["episode_number"] = str(episode)
+    if re.fullmatch(r"[0-9a-f]{16}", hash or ""):
+        params["moviehash"] = hash
+    path = "/subtitles?" + "&".join(f"{k}={quote(v)}" for k, v in sorted(params.items()))
+    try:
+        j = await asyncio.to_thread(_os_call, "GET", path)
+    except urllib.error.HTTPError as e:
+        raise HTTPException(502, f"OpenSubtitles respondeu {e.code}.")
+    except Exception:  # noqa: BLE001
+        raise HTTPException(502, "OpenSubtitles indisponível.")
+    out = []
+    for it in j.get("data", []):
+        a = it.get("attributes", {})
+        files = a.get("files") or []
+        if not files:
+            continue
+        lang = (a.get("language") or "").lower()
+        fd = a.get("feature_details") or {}
+        out.append({
+            "file_id": files[0].get("file_id"),
+            "lang": "pt-PT" if lang == "pt-pt" else "pt-BR" if lang == "pt-br" else lang,
+            "release": (a.get("release") or files[0].get("file_name") or "")[:140],
+            "title": fd.get("movie_name") or fd.get("title") or "",
+            "downloads": a.get("download_count") or 0,
+            "match": bool(a.get("moviehash_match")),
+        })
+    # PT-PT primeiro, depois as que batem certo com o ficheiro (hash), depois as mais descarregadas
+    out.sort(key=lambda x: (x["lang"] != "pt-PT", not x["match"], -x["downloads"]))
+    return {"results": out[:10]}
+
+
+@app.get("/subs/file/{file_id}")
+async def subs_file(file_id: int, request: Request):
+    if not _os_key():
+        raise HTTPException(503, "Legendas automáticas ainda não configuradas no servidor.")
+    os.makedirs(SUBS_DIR, exist_ok=True)
+    cached = os.path.join(SUBS_DIR, f"{file_id}.vtt")
+    if not os.path.exists(cached):
+        _subs_rate(get_client_ip(request))
+
+        def fetch():
+            token = _os_login()
+            j = _os_call("POST", "/download", {"file_id": file_id, "sub_format": "webvtt"}, token)
+            link = j.get("link")
+            if not link:
+                raise HTTPException(502, j.get("message") or "Sem ligação para a legenda.")
+            with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": OS_UA}), timeout=30) as r:
+                raw = r.read(3 * 1024 * 1024)
+            for enc in ("utf-8", "cp1252", "latin-1"):
+                try:
+                    return raw.decode(enc)
+                except UnicodeDecodeError:
+                    continue
+            return raw.decode("utf-8", "replace")
+        try:
+            text = await asyncio.to_thread(fetch)
+        except urllib.error.HTTPError as e:
+            msg = "Limite diário de legendas atingido. Tenta amanhã." if e.code in (406, 429) else f"OpenSubtitles respondeu {e.code}."
+            raise HTTPException(502, msg)
+        if "-->" not in text:
+            raise HTTPException(502, "Legenda inválida.")
+        if not text.lstrip("\ufeff").startswith("WEBVTT"):
+            text = "WEBVTT\n\n" + re.sub(r"(\d{2}:\d{2}:\d{2}),(\d{3})", r"\1.\2", text)
+        with open(cached, "w", encoding="utf-8") as f:
+            f.write(text)
+    return FileResponse(cached, media_type="text/vtt; charset=utf-8")
 
 
 @app.get("/cooldown")

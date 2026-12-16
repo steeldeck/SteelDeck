@@ -22,6 +22,31 @@ const NATIONAL = {
   GB: [{ source: 'BBC News', url: 'https://feeds.bbci.co.uk/news/uk/rss.xml' }, { source: 'The Guardian', url: 'https://www.theguardian.com/uk-news/rss' }],
   US: [{ source: 'NPR', url: 'https://feeds.npr.org/1003/rss.xml' }, { source: 'CBS News', url: 'https://www.cbsnews.com/latest/rss/us' }],
 };
+// jornais de cada país com RSS próprio (trazem capa; sem capa no RSS vai a og:image da página). O Google News fica só
+// para os países sem feed que funcione (os links dele não dão acesso à imagem)
+const PRESS = {
+  ES: [{ source: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada' }, { source: '20minutos', url: 'https://www.20minutos.es/rss/' }],
+  BR: [{ source: 'g1', url: 'https://g1.globo.com/rss/g1/' }, { source: 'Folha', url: 'https://feeds.folha.uol.com.br/emcimadahora/rss091.xml' }, { source: 'CNN Brasil', url: 'https://www.cnnbrasil.com.br/feed/' }],
+  FR: [{ source: 'Le Monde', url: 'https://www.lemonde.fr/rss/une.xml' }, { source: 'France 24', url: 'https://www.france24.com/fr/france/rss' }],
+  DE: [{ source: 'DW', url: 'https://rss.dw.com/xml/rss-de-all' }, { source: 'tagesschau', url: 'https://www.tagesschau.de/xml/rss2/' }],
+  IT: [{ source: 'la Repubblica', url: 'https://www.repubblica.it/rss/homepage/rss2.0.xml' }, { source: 'ANSA', url: 'https://www.ansa.it/sito/ansait_rss.xml' }],
+  IE: [{ source: 'RTÉ', url: 'https://www.rte.ie/feeds/rss/?index=/news/' }], NL: [{ source: 'NOS', url: 'https://feeds.nos.nl/nosnieuwsalgemeen' }],
+  BE: [{ source: 'RTBF', url: 'https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml' }], CH: [{ source: 'SRF', url: 'https://www.srf.ch/news/bnf/rss/1646' }],
+  AT: [{ source: 'ORF', url: 'https://rss.orf.at/news.xml' }], PL: [{ source: 'TVN24', url: 'https://tvn24.pl/najnowsze.xml' }],
+  CZ: [{ source: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/hlavni-zpravy' }], SE: [{ source: 'SVT', url: 'https://www.svt.se/nyheter/rss.xml' }],
+  NO: [{ source: 'NRK', url: 'https://www.nrk.no/toppsaker.rss' }], DK: [{ source: 'DR', url: 'https://www.dr.dk/nyheder/service/feeds/allenyheder' }],
+  FI: [{ source: 'Yle', url: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss' }], RO: [{ source: 'Digi24', url: 'https://www.digi24.ro/rss' }],
+  UA: [{ source: 'Ukrinform', url: 'https://www.ukrinform.net/rss/block-lastnews' }], CA: [{ source: 'CBC', url: 'https://www.cbc.ca/webfeed/rss/rss-topstories' }],
+  MX: [{ source: 'El Universal', url: 'https://www.eluniversal.com.mx/arc/outboundfeeds/rss/?outputType=xml' }],
+  AR: [{ source: 'Clarín', url: 'https://www.clarin.com/rss/lo-ultimo/' }], CL: [{ source: 'Cooperativa', url: 'https://www.cooperativa.cl/noticias/site/tax/port/all/rss_3___1.xml' }],
+  CO: [{ source: 'El Tiempo', url: 'https://www.eltiempo.com/rss/colombia.xml' }], PE: [{ source: 'El Comercio', url: 'https://elcomercio.pe/arcio/rss/' }],
+  VE: [{ source: 'El Nacional', url: 'https://www.elnacional.com/feed/' }], AU: [{ source: 'ABC News', url: 'https://www.abc.net.au/news/feed/51120/rss.xml' }],
+  NZ: [{ source: 'RNZ', url: 'https://www.rnz.co.nz/rss/national.xml' }], IN: [{ source: 'The Hindu', url: 'https://www.thehindu.com/news/national/feeder/default.rss' }],
+  KR: [{ source: 'Yonhap', url: 'https://en.yna.co.kr/RSS/news.xml' }], JP: [{ source: 'NHK', url: 'https://www3.nhk.or.jp/rss/news/cat0.xml' }],
+  MZ: [{ source: 'O País', url: 'https://opais.co.mz/feed/' }, { source: 'Notícias', url: 'https://www.jornalnoticias.co.mz/feed/' }],
+  CV: [{ source: 'Expresso das Ilhas', url: 'https://expressodasilhas.cv/rss' }],
+};
+for (const [cc, feeds] of Object.entries(PRESS)) NATIONAL[cc] ||= feeds.map((f) => ({ ...f, max: 15 }));
 // outros países (escolhidos na app, ex.: Portugal + Espanha + Brasil): edição nacional do Google News de cada país;
 // os que não têm edição própria vão por pesquisa na edição portuguesa. [hl, ceid]
 const GN_ED = {
@@ -148,7 +173,13 @@ async function gather(feeds, max = 40) {
 }
 
 const result = { generated: new Date().toISOString(), global: await gather(GLOBAL), countries: {} };
-for (const [cc, feeds] of Object.entries(NATIONAL)) result.countries[cc] = { national: await gather(feeds, feeds[0].max || 40) };
+const GN_FALLBACK = {};
+for (const [cc, [hl, ceid]] of Object.entries(GN_ED)) GN_FALLBACK[cc] = [{ source: 'Google News', url: `https://news.google.com/rss?hl=${hl}&gl=${cc}&ceid=${ceid}`, gn: true }];
+for (const [cc, feeds] of Object.entries(NATIONAL)) {
+  let list = await gather(feeds, feeds[0].max || 40);
+  if (!list.length && GN_FALLBACK[cc] && !feeds[0].gn) list = await gather(GN_FALLBACK[cc], 15); // jornais em baixo: Google News (sem capa)
+  result.countries[cc] = { national: list };
+}
 result.countries.PT.regions = {};
 for (const [code, name] of Object.entries(DISTRICTS)) {
   const q = code === 'ACORES' || code === 'MADEIRA' ? name : `"${name}" distrito OR concelho OR câmara`;

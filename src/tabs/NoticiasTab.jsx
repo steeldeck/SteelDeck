@@ -18,6 +18,16 @@ const RED = '#ef4444';
 const COUNTRIES = ['PT', 'ES', 'FR', 'DE', 'IT', 'GB', 'IE', 'NL', 'BE', 'LU', 'CH', 'AT', 'PL', 'CZ', 'SE', 'NO', 'DK', 'FI', 'GR', 'RO', 'HU', 'UA',
   'RU', 'TR', 'US', 'CA', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE', 'VE', 'AO', 'MZ', 'CV', 'GW', 'ST', 'TL', 'MO', 'ZA', 'MA', 'EG', 'NG', 'IL', 'SA', 'AE',
   'IN', 'CN', 'JP', 'KR', 'AU', 'NZ'];
+// sugestões de regiões (o campo aceita qualquer região ou cidade)
+const REGION_HINTS = {
+  BR: ['Acre', 'Alagoas', 'Amapá', 'Amazonas', 'Bahia', 'Ceará', 'Distrito Federal', 'Espírito Santo', 'Goiás', 'Maranhão', 'Mato Grosso', 'Mato Grosso do Sul',
+    'Minas Gerais', 'Pará', 'Paraíba', 'Paraná', 'Pernambuco', 'Piauí', 'Rio de Janeiro', 'Rio Grande do Norte', 'Rio Grande do Sul', 'Rondônia', 'Roraima',
+    'Santa Catarina', 'São Paulo', 'Sergipe', 'Tocantins'],
+  ES: ['Andalucía', 'Aragón', 'Asturias', 'Baleares', 'Canarias', 'Cantabria', 'Castilla-La Mancha', 'Castilla y León', 'Cataluña', 'Extremadura', 'Galicia',
+    'La Rioja', 'Madrid', 'Murcia', 'Navarra', 'País Vasco', 'Valencia', 'Ceuta', 'Melilla'],
+  AO: ['Luanda', 'Benguela', 'Huambo', 'Huíla', 'Cabinda', 'Malanje', 'Namibe', 'Uíge', 'Zaire', 'Bié', 'Moxico', 'Cunene', 'Cuando Cubango', 'Lunda Norte', 'Lunda Sul', 'Bengo', 'Cuanza Norte', 'Cuanza Sul'],
+  MZ: ['Maputo', 'Gaza', 'Inhambane', 'Sofala', 'Manica', 'Tete', 'Zambézia', 'Nampula', 'Cabo Delgado', 'Niassa'],
+};
 const box = { background: 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: '1px solid rgb(var(--c) / 0.3)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' };
 const clamp = (n) => ({ display: '-webkit-box', WebkitLineClamp: n, WebkitBoxOrient: 'vertical', overflow: 'hidden' });
 
@@ -72,12 +82,16 @@ async function mergeNews(jobs) {
   const ts = (it) => { const v = new Date(it.date).getTime(); return Number.isFinite(v) ? v : 0; };
   return out.sort((a, b) => ts(b) - ts(a));
 }
-// nível + distritos de Portugal + outros países (as notícias nacionais de cada um)
-function noticiasMulti(level, place, districts, extras, fresh) {
+// região/cidade de outro país (pesquisa no GDELT, com capa); se falhar ou vier vazia, ficam as notícias nacionais desse país
+const regionOr = (c, city, fresh) => noticiasFor('region', { country: c, district: null, city }, fresh).catch(() => [])
+  .then((l) => (l.length ? l : noticiasFor('country', { country: c, district: null, city: '' }, fresh)));
+// nível + distritos de Portugal + outros países (nacionais de cada um; no nível Região, a região/cidade escolhida desse país)
+function noticiasMulti(level, place, districts, extras, fresh, cities = {}) {
   const main = level === 'region' && districts
     ? districts.map((d) => noticiasFor('region', { ...place, district: d, city: DISTRICTS[d] }, fresh))
     : [noticiasFor(level, place, fresh)];
-  return mergeNews([...main, ...extras.map((c) => noticiasFor('country', { country: c, district: null, city: '' }, fresh))]);
+  return mergeNews([...main, ...extras.map((c) => (level === 'region' && cities[c] ? regionOr(c, cities[c], fresh) : noticiasFor('country', { country: c, district: null, city: '' }, fresh))
+    .then((l) => (l || []).map((it) => ({ ...it, foreign: true }))))]);
 }
 
 function Picker({ prefs, place, onClose }) {
@@ -88,9 +102,10 @@ function Picker({ prefs, place, onClose }) {
   const [city, setCity] = useState(prefs.mode === 'manual' ? prefs.city || '' : place.city || '');
   // outros países (ex.: Portugal + Espanha + Brasil): as notícias nacionais de cada um juntam-se às do local principal
   const [extra, setExtra] = useState(() => (prefs.mode === 'manual' && prefs.extraCountries) || []);
+  const [xcity, setXcity] = useState(() => (prefs.mode === 'manual' && prefs.extraCities) || {});
   const addable = [...new Set(COUNTRIES)].filter((c) => c !== cc && !extra.includes(c)).map((c) => ({ c, n: countryName(c) })).sort((a, b) => a.n.localeCompare(b.n));
   const field = { background: 'rgb(var(--cb))', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))' };
-  const save = () => { setNoticiasPrefs({ mode: 'manual', country: cc, district: cc === 'PT' ? sel[0] : null, districts: cc === 'PT' ? sel : null, extraCountries: extra.filter((c) => c !== cc), city: cc === 'PT' ? DISTRICTS[sel[0]] : city.trim() }); onClose(); };
+  const save = () => { setNoticiasPrefs({ mode: 'manual', country: cc, district: cc === 'PT' ? sel[0] : null, districts: cc === 'PT' ? sel : null, extraCountries: extra.filter((c) => c !== cc), extraCities: Object.fromEntries(extra.filter((c) => c !== cc && (xcity[c] || '').trim()).map((c) => [c, xcity[c].trim()])), city: cc === 'PT' ? DISTRICTS[sel[0]] : city.trim() }); onClose(); };
   return (
     <div className="p-3 mb-3 rounded-md text-[11px] flex flex-col gap-2" style={box}>
       <div className="flex items-center justify-between">
@@ -107,17 +122,20 @@ function Picker({ prefs, place, onClose }) {
         </select>
       </label>
       <div className="flex flex-col gap-1">
-        <span>{t('Outros países')} <span style={{ color: 'rgb(var(--c) / 0.55)' }}>· {t('notícias nacionais de cada um')}</span></span>
-        {extra.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {extra.map((c) => (
-              <button key={c} type="button" onClick={() => setExtra((v) => v.filter((x) => x !== c))} aria-label={`${t('Remover')} ${countryName(c)}`}
-                className="flex items-center gap-1 px-2 py-1 rounded-sm font-bold" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))', border: '1px solid rgb(var(--c))' }}>
-                {countryName(c)} <X size={12} />
-              </button>
-            ))}
+        <span>{t('Outros países')} <span style={{ color: 'rgb(var(--c) / 0.55)' }}>· {t('com região opcional')}</span></span>
+        {extra.map((c) => (
+          <div key={c} className="flex items-center gap-1.5">
+            <button type="button" onClick={() => setExtra((v) => v.filter((x) => x !== c))} aria-label={`${t('Remover')} ${countryName(c)}`}
+              className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-sm font-bold" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))', border: '1px solid rgb(var(--c))' }}>
+              {countryName(c)} <X size={12} />
+            </button>
+            {/* região/cidade desse país (opcional): no nível Região as notícias vêm dela; vazio = notícias nacionais */}
+            <input value={xcity[c] || ''} onChange={(e) => setXcity((m) => ({ ...m, [c]: e.target.value }))} list={REGION_HINTS[c] ? `rg-${c}` : undefined}
+              placeholder={t('Região / cidade (opcional)')} aria-label={`${t('Região / cidade (opcional)')} · ${countryName(c)}`}
+              className="flex-1 min-w-0 px-2 py-1 rounded-sm" style={field} enterKeyHint="done" autoComplete="off" />
+            {REGION_HINTS[c] && <datalist id={`rg-${c}`}>{REGION_HINTS[c].map((r) => <option key={r} value={r} />)}</datalist>}
           </div>
-        )}
+        ))}
         <select value="" onChange={(e) => { const c = e.target.value; if (c) setExtra((v) => (v.includes(c) ? v : [...v, c])); }} className="px-2 py-1.5 rounded-sm" style={field} aria-label={t('Adicionar país')}>
           <option value="">{t('+ Adicionar país')}</option>
           {addable.map(({ c, n }) => <option key={c} value={c}>{n}</option>)}
@@ -163,14 +181,15 @@ export default function NoticiasTab() {
   const extras = prefs.mode === 'manual' ? (prefs.extraCountries || []).filter((c) => c !== place.country) : [];
   const regionName = districts ? `${DISTRICTS[districts[0]]} +${districts.length - 1}`
     : place.country === 'PT' && place.district ? DISTRICTS[place.district] : (place.city && place.city !== cName && place.city !== place.country ? place.city : '');
-  const multiKey = `${districts ? districts.join(',') : ''}|${extras.join(',')}`;
+  const xcities = prefs.mode === 'manual' ? prefs.extraCities || {} : {};
+  const multiKey = `${districts ? districts.join(',') : ''}|${extras.map((c) => `${c}:${xcities[c] || ''}`).join(',')}`;
 
   useEffect(() => {
     if (!loc.ready && prefs.mode !== 'manual') return undefined;
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: null }));
     reportNewsLoading(true);
-    ((districts && level === 'region') || extras.length > 0 ? noticiasMulti(level, { ...place, city: regionName }, districts, extras, tick > 0) : noticiasFor(level, { ...place, city: regionName }, tick > 0))
+    ((districts && level === 'region') || extras.length > 0 ? noticiasMulti(level, { ...place, city: regionName }, districts, extras, tick > 0, xcities) : noticiasFor(level, { ...place, city: regionName }, tick > 0))
       .then((items) => { if (!alive) return; setState({ loading: false, items, error: null }); reportNewsLoading(false); })
       .catch((e) => { if (!alive) return; setState({ loading: false, items: [], error: e.message }); reportNewsLoading(false, false); });
     return () => { alive = false; };
@@ -223,7 +242,7 @@ export default function NoticiasTab() {
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
         {crumb('country', cName ? (extras.length ? `${cName} +${extras.length}` : cName) : t('País'))}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>&gt;</span>
-        {crumb('region', regionName || t('Região'))}
+        {crumb('region', (() => { const n = extras.filter((c) => xcities[c]).length; const b = regionName || t('Região'); return n ? `${b} +${n}` : b; })())}
         <span style={{ color: 'rgb(var(--c) / 0.5)' }}>|</span>
         <button type="button" onClick={() => setPicking((v) => !v)} className="ml-auto shrink-0 p-0.5" aria-label={t('Escolher local')} title={prefs.mode === 'manual' ? t('Local escolhido à mão') : t('Localização atual')}>
           <MapPin size={14} style={{ color: prefs.mode === 'manual' ? 'rgb(var(--c))' : 'rgb(var(--c) / 0.6)' }} />

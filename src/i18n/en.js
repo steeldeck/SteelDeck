@@ -1927,6 +1927,8 @@ export default {
   "toca para escolher vários": "tap to pick several",
   "Outros países": "Other countries",
   "notícias nacionais de cada um": "national news from each",
+  "com região opcional": "with optional region",
+  "Região / cidade (opcional)": "Region / city (optional)",
   "Adicionar país": "Add country",
   "+ Adicionar país": "+ Add country",
   "Usar localização atual (GPS)": "Use current location (GPS)",

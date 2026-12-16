@@ -113,6 +113,7 @@ const PT_MARK = /\b(portugal|portugues\w*|lisboa|porto|braga|coimbra|faro|aveiro
 export function categoryOf(a, fallback = 'mundo') {
   const x = normTxt(`${a.title} ${a.summary || ''}`);
   for (const [id, re] of THEMATIC) if (re.test(x)) return /** @type {NewsCategoryId} */ (id);
+  if (a.foreign) return 'mundo'; // notícia de outro país escolhido (não é «Portugal» por estar em português)
   return PT_MARK.test(x) ? 'portugal' : fallback;
 }
 

@@ -9,6 +9,7 @@ import { useSettings } from '@/theme';
 import { fmtTime } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
+import { searchSubs, applyOnlineSub } from './subsOnline';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
 // Modo cinema: sala (2000x1257) com o vídeo dentro do ecrã branco (x 475–1488, y 283–757)
@@ -487,6 +488,49 @@ export function AvPicker({ ui, setAudio, setSubIdx, live }) {
           <button key={s.i} type="button" onClick={() => setSubIdx(s.i)} className="block w-full text-left px-2 py-1 rounded-sm mb-1 truncate" style={{ border: `1px solid ${ui.subs.idx === s.i ? AMBER : '#2A2E2A'}`, color: ui.subs.idx === s.i ? AMBER : '#eee' }}>{s.label}</button>
         ))}
         {!live && <button type="button" onClick={pickSubtitle} className="block w-full text-left px-2 py-1 rounded-sm" style={{ border: '1px dashed #555', color: '#ddd' }}>+ {t('Carregar .srt / .vtt / .ass')}</button>}
+      </div>
+      {!live && ui.videoId && <OnlineSubs videoId={ui.videoId} current={ui.sub?.name} />}
+    </div>
+  );
+}
+
+// legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme
+const subsCache = new Map();
+function OnlineSubs({ videoId, current }) {
+  const [st, setSt] = useState(() => subsCache.get(videoId) || { loading: true, results: [], error: '' });
+  const [busy, setBusy] = useState(null);
+  useEffect(() => {
+    if (subsCache.has(videoId)) return undefined;
+    let alive = true;
+    searchSubs(videoId).then((r) => { const v = { loading: false, results: r.results, error: '' }; subsCache.set(videoId, v); if (alive) setSt(v); })
+      .catch((e) => { if (alive) setSt({ loading: false, results: [], error: e.message }); });
+    return () => { alive = false; };
+  }, [videoId]);
+  const pick = async (it) => {
+    setBusy(it.file_id);
+    try { await applyOnlineSub(it); } catch (e) { window.dispatchEvent(new CustomEvent('steeldeck:media-toast', { detail: e.message })); }
+    setBusy(null);
+  };
+  return (
+    <div className="col-span-2">
+      <p className="mb-1.5 font-bold tracking-wider" style={{ color: AMBER }}>{t('LEGENDAS EM PORTUGUÊS (INTERNET)')}</p>
+      {st.loading && <p className="opacity-70 flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> {t('A procurar legendas em português…')}</p>}
+      {!st.loading && st.error && <p style={{ color: '#f87171' }}>{st.error}</p>}
+      {!st.loading && !st.error && !st.results.length && <p className="opacity-70">{t('Não encontrei legendas PT para este vídeo. Podes carregar um ficheiro .srt acima.')}</p>}
+      <div className="max-h-40 overflow-y-auto">
+        {st.results.map((it, k) => {
+          const on = current && current.includes(it.release || it.title);
+          return (
+            <button key={it.file_id} type="button" disabled={!!busy} onClick={() => pick(it)} className="w-full text-left px-2 py-1 rounded-sm mb-1 flex items-center gap-1.5"
+              style={{ border: `1px solid ${on ? AMBER : '#2A2E2A'}`, color: on ? AMBER : '#eee' }}>
+              <span className="shrink-0 px-1 rounded-sm text-[10px] font-bold" style={{ background: it.lang === 'pt-PT' ? GREEN : '#3b82f6', color: '#000' }}>{it.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'}</span>
+              <span className="truncate flex-1">{it.release || it.title}</span>
+              {k === 0 && <span className="shrink-0 text-[10px]" style={{ color: AMBER }}>{t('recomendada')}</span>}
+              {it.match && <span className="shrink-0 text-[10px]" style={{ color: GREEN }}>✓ {t('versão exata')}</span>}
+              {busy === it.file_id && <Loader2 size={12} className="animate-spin shrink-0" />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
