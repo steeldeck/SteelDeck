@@ -8,7 +8,9 @@ import { serverFor } from '@/alloy/backend';
 import { t } from '@/i18n';
 import { useNavigate } from 'react-router-dom';
 import { importFile, requestOpen } from '@/lib/kb';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ArrowLeft, Upload } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+const covPdf = './alloy/covers/pdf.webp'; const covMp3 = './alloy/covers/mp3.webp'; const covMp4 = './alloy/covers/mp4.webp'; const covMorse = './alloy/covers/morse.webp';
 
 const GOLD = '#D4AF37'; const GOLD2 = '#C89B3C';
 const card = { background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.18)' };
@@ -121,17 +123,22 @@ function StudioModal({ files, onClose }) {
   );
 }
 
-export default function AlloyTab() {
+// Spark-M e Steel Academic só carregam ao abrir (chunk próprio)
+const SparkM = React.lazy(() => import('@/alloy/SparkM'));
+const SteelAcademic = React.lazy(() => import('@/alloy/SteelAcademic'));
+let morseMod = null; const morse = () => (morseMod ||= import('@/alloy/morseStore').catch((e) => { morseMod = null; throw e; }));
+const Loading = () => <p className="p-6 text-center text-[11px] uppercase tracking-widest animate-pulse" style={{ color: 'rgb(var(--c))' }}>Spark-M…</p>;
+
+const MOD_TITLE = { pdf: 'To Web for PDF', mp3: 'URL to MP3', mp4: 'URL to MP4' };
+
+function Converter({ initFormat = 'mp3', initFile = null, onBack }) {
   const { files, toast: tst } = useAlloy();
-  const [mode, setMode] = useState('link');
+  const [mode, setMode] = useState(initFile ? 'file' : 'link');
   const [url, setUrl] = useState('');
-  const [file, setFile] = useState(null);
-  const [format, setFormat] = useState('mp3');
-  const [profile, setProfile] = useState('mp3-320');
-  const [studio, setStudio] = useState(null);
-  const fileRef = useRef(null); const videoRef = useRef(null); const studioRef = useRef(null);
-  useEffect(() => { loadFiles(); }, []);
-  useEffect(() => onAlloyRequest((w) => { if (w === 'extract') videoRef.current?.click(); if (w === 'studio') studioRef.current?.click(); }), []);
+  const [file, setFile] = useState(initFile);
+  const [format, setFormat] = useState(initFormat);
+  const [profile, setProfile] = useState(PROFILES[initFormat][0][0]);
+  const fileRef = useRef(null);
   const pickFormat = (f) => { setFormat(f); setProfile(PROFILES[f][0][0]); };
   const paste = async () => { try { setUrl((await navigator.clipboard.readText()).trim()); } catch { toast(t('Não foi possível colar. Cola com toque longo no campo.'), true); } };
   const left = useCooldown(format);
@@ -154,16 +161,14 @@ export default function AlloyTab() {
   return (
     <div className="p-3 max-w-3xl mx-auto">
       <div className="flex items-center gap-3 mb-4">
-        <ArrowLeftRight size={24} style={{ color: 'rgb(var(--c))' }} />
-        <div><h2 className="text-lg font-bold" style={{ color: 'rgb(var(--c))' }}>Alloy-C</h2><p className="text-[11px] uppercase tracking-wider opacity-70">{t('Conversor PDF • MP3 • MP4')}</p></div>
+        <button type="button" onClick={onBack} aria-label={t('Voltar')} className="p-1 -ml-1"><ArrowLeft size={22} style={{ color: 'rgb(var(--c))' }} /></button>
+        <div className="min-w-0"><h2 className="text-lg font-bold" style={{ color: 'rgb(var(--c))' }}>{MOD_TITLE[format]}</h2><p className="text-[11px] uppercase tracking-wider opacity-70 truncate">Alloy-C • {t('Conversor PDF • MP3 • MP4')}</p></div>
       </div>
       <p className="flex gap-2 p-3 mb-4 rounded-md text-[11px] uppercase tracking-wide leading-relaxed" style={{ background: '#d4af3714', border: `1px solid ${GOLD2}88`, color: GOLD }}>
         <AlertTriangle size={14} className="shrink-0 mt-0.5" /> <span>{t('Sistema operacional - conversor multimédia compatível com PDF, MP3 e MP4.')}</span>
       </p>
       <div className="flex gap-2 mb-4">{srcBtn('link', Link2, t('Conversor de link'))}{srcBtn('file', FolderOpen, t('Carregar ficheiro'))}</div>
       <input ref={fileRef} type="file" accept={ACCEPT[format]} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setMode('file'); } e.target.value = ''; }} />
-      <input ref={videoRef} type="file" accept="video/*,.mkv,.mov,.mp4,.webm" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) extractAudio(f); }} />
-      <input ref={studioRef} type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) setStudio(fs); }} />
 
       <p className="text-[11px] uppercase tracking-wider mb-1.5">{t('Insira o link do vídeo / áudio ou carregue o ficheiro')}</p>
       <div className="flex items-center gap-2 px-3 py-2.5 mb-4 rounded-md" style={{ border: '1px solid #ffffff33', background: 'rgb(var(--cb))' }}>
@@ -191,7 +196,113 @@ export default function AlloyTab() {
       <h3 className="mt-6 mb-2 text-sm uppercase tracking-wider">{t('Histórico de conversões ({n})', { n: files.length })}</h3>
       {files.length ? <ul className="flex flex-col gap-2">{files.map((f) => <HistoryItem key={f.id} f={f} />)}</ul>
         : <p className="p-3 rounded-md text-[11px] opacity-70" style={card}>{t('Ainda não há ficheiros convertidos.')}</p>}
-      {studio && <StudioModal files={studio} onClose={() => setStudio(null)} />}
     </div>
+  );
+}
+
+// ---------- HUB: diretório de conversores (mesma linguagem visual da estante do Manual) ----------
+const MODULES = [
+  { id: 'pdf', cover: covPdf, tag: 'Conversor web', title: 'To Web for PDF', sub: 'ALLOY-C MODULE • FORMATO PDF • OFFLINE', desc: 'Converte páginas e artigos da web em documentos PDF portáteis. Salva páginas e manuais para leitura offline no bunker.', ver: 'v1.2', act: 'Converter' },
+  { id: 'mp3', cover: covMp3, tag: 'Conversor de áudio', title: 'URL to MP3', sub: 'EXTRAÇÃO DE ÁUDIO • MP3 HQ • 320 KBPS', desc: 'Extrai áudio de links de vídeo e transmissões da web diretamente para arquivos MP3 de alta fidelidade.', ver: 'v1.1', act: 'Converter' },
+  { id: 'mp4', cover: covMp4, tag: 'Conversor de vídeo', title: 'URL to MP4', sub: 'EXTRAÇÃO DE VÍDEO • MP4 HD • 1080P', desc: 'Baixa e converte links de vídeo da web em arquivos MP4 compactados para visualização offline.', ver: 'v1.1', act: 'Converter' },
+  { id: 'morse', cover: covMorse, tag: 'Código Morse & sinais', title: 'Text in Morse', sub: 'SPARK-M ENGINE • SINAL S.O.S • TELEGRAFIA', desc: 'Codifica texto corrido em Código Morse. Integração com manipulador manual, emissor de luz e áudio de emergência.', ver: 'v2.0', act: 'Transmitir' },
+];
+const MOD_DATE = '15/12/2026';
+const RIVET = { width: 7, height: 7, borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #9a9a9a, #3a3a3a 70%)', boxShadow: '0 0 0 1px #00000088' };
+function Rivets({ inset = 5 }) {
+  return ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map((k) => {
+    const [v, h] = k.split('-');
+    return <span key={k} aria-hidden className="absolute pointer-events-none" style={{ ...RIVET, [v]: inset, [h]: inset }} />;
+  });
+}
+const guessFormat = (f) => (/pdf|image/.test(f.type) || /\.(pdf|jpe?g|png|webp)$/i.test(f.name) ? 'pdf' : /^audio/.test(f.type) ? 'mp3' : 'mp4');
+
+function Hub({ open }) {
+  const go = useNavigate();
+  const pickRef = useRef(null);
+  return (
+    <div className="p-3 max-w-3xl mx-auto">
+      <div className="flex items-center gap-3 mb-4">
+        <button type="button" onClick={() => go('/dashboard')} aria-label={t('Voltar')} className="p-1 -ml-1"><ArrowLeft size={22} style={{ color: 'rgb(var(--c))' }} /></button>
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-xl font-bold" style={{ color: 'rgb(var(--c))' }}><ArrowLeftRight size={20} /> Alloy-C</h2>
+          <p className="text-[11px] uppercase tracking-wider opacity-80">{t('Conversor multimédia')} • PDF • MP3 • MP4 • MORSE</p>
+        </div>
+      </div>
+
+      <div className="relative p-[5px] mb-5 rounded-md" style={{ background: hazard }}>
+        <div className="relative flex gap-2.5 px-4 py-3 rounded-sm" style={{ background: '#2a2110' }}>
+          <AlertTriangle size={18} className="shrink-0 mt-0.5" style={{ color: GOLD }} />
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold uppercase tracking-wide leading-snug" style={{ color: GOLD }}>{t('Sistema operacional - conversores multimédia Alloy-C')}</p>
+            <p className="mt-1 text-[11px] uppercase tracking-wide leading-relaxed" style={{ color: GOLD }}>{t('Módulos de conversão tática compatíveis com web, PDF, MP3, MP4 e Código Morse.')}</p>
+          </div>
+        </div>
+        <Rivets inset={2} />
+      </div>
+
+      <div className="flex items-center gap-2 mb-2">
+        <h3 className="flex-1 flex items-center gap-2 text-sm uppercase tracking-wider font-bold" style={{ color: 'rgb(var(--c))' }}><ArrowLeftRight size={15} /> {t('Conversores')} ({MODULES.length})</h3>
+        <button type="button" onClick={() => pickRef.current?.click()} className="flex items-center gap-1.5 px-3 py-2 rounded-sm text-[11px] uppercase tracking-wider font-bold"
+          style={{ border: '1.5px solid rgb(var(--c) / 0.8)', color: 'rgb(var(--c))', background: 'rgb(var(--c) / 0.08)' }}><Upload size={14} /> {t('Importar ficheiro')}</button>
+        <input ref={pickRef} type="file" accept=".pdf,image/jpeg,image/png,image/webp,video/*,audio/*,.mkv,.mov" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) open(guessFormat(f), f); }} />
+      </div>
+      <p className="text-[12px] mb-4 leading-relaxed">{t('Suite de conversão tática integrada no SteelDeck. Selecione uma ferramenta para converter links, páginas web, áudio, vídeo ou codificar mensagens de emergência.')}</p>
+
+      <ul className="grid grid-cols-1 gap-3">
+        {MODULES.map((m) => (
+          <li key={m.id} className="min-w-0">
+            <button type="button" onClick={() => open(m.id)} className="relative w-full min-w-0 overflow-hidden flex gap-3 p-3 rounded-md text-left rd-card"
+              style={{ background: 'linear-gradient(180deg, rgb(var(--cd) / 0.55), rgb(var(--cb) / 0.85))', border: '1.5px solid rgb(var(--c) / 0.45)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.4)' }}>
+              <img src={m.cover} alt="" width={240} height={240} className="shrink-0 rounded-sm self-center" style={{ width: 'clamp(92px, 26vw, 150px)', height: 'auto', aspectRatio: '1', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)' }} />
+              <span className="flex-1 min-w-0 flex flex-col">
+                <span className="self-start text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(m.tag)}</span>
+                <span className="ttl text-lg font-bold leading-tight" style={{ color: 'rgb(var(--c))' }}>{m.title}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider truncate">{m.sub}</span>
+                <span className="text-[11px] mt-1 leading-snug" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t(m.desc)}</span>
+                <span className="mt-auto pt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-wider">
+                  <span className="opacity-70">{m.ver}</span><span>•</span><span className="font-bold">{t('Pronto')}</span><span>•</span>
+                  <span className="font-bold" style={{ color: 'rgb(var(--c))' }}>[ {t(m.act)} ]</span>
+                  <span className="ml-auto opacity-60 hidden min-[380px]:inline">{MOD_DATE}</span>
+                </span>
+              </span>
+              <Rivets />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function AlloyTab() {
+  const go = useNavigate();
+  const loc = useLocation();
+  const m = new URLSearchParams(loc.search).get('m');
+  const mod = ['pdf', 'mp3', 'mp4', 'morse', 'academy'].includes(m) ? m : null;
+  const inMorse = mod === 'morse' || mod === 'academy';
+  // ao sair do Spark-M/Academia: lanterna, câmara, som e emissões desligam-se
+  useEffect(() => (inMorse ? () => { morse().then((x) => x.stopAll()).catch(() => {}); } : undefined), [inMorse]);
+  const [studio, setStudio] = useState(null);
+  const [picked, setPicked] = useState(null); // ficheiro escolhido no hub (IMPORTAR FICHEIRO): o conversor abre já carregado
+  const videoRef = useRef(null); const studioRef = useRef(null);
+  useEffect(() => { loadFiles(); }, []);
+  // menu ≡ (extrair áudio / estúdio PDF): funciona em qualquer ecrã do Alloy-C
+  useEffect(() => onAlloyRequest((w) => { if (w === 'extract') videoRef.current?.click(); if (w === 'studio') studioRef.current?.click(); }), []);
+  useEffect(() => { window.scrollTo(0, 0); }, [mod]);
+  const open = (id, f = null) => { setPicked(f); go(`/alloy?m=${id}`, { state: { hub: true } }); };
+  const back = () => (loc.state?.hub ? go(-1) : go(mod === 'academy' ? '/alloy?m=morse' : '/alloy', { replace: true }));
+  return (
+    <>
+      {!mod ? <Hub open={open} /> : inMorse ? (
+        <React.Suspense fallback={<Loading />}>
+          {mod === 'morse' ? <SparkM onBack={back} onAcademy={() => go('/alloy?m=academy', { state: { hub: true } })} /> : <SteelAcademic onBack={back} />}
+        </React.Suspense>
+      ) : <Converter key={mod} initFormat={mod} initFile={picked} onBack={back} />}
+      <input ref={videoRef} type="file" accept="video/*,.mkv,.mov,.mp4,.webm" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) extractAudio(x); }} />
+      <input ref={studioRef} type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) setStudio(fs); }} />
+      {studio && <StudioModal files={studio} onClose={() => setStudio(null)} />}
+    </>
   );
 }

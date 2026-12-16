@@ -1,5 +1,7 @@
 // ALLOY-C — 4 ferramentas: extrair áudio, estúdio PDF, limpar histórico e monitor em segundo plano (estado em src/alloy/alloyStore.js)
-import { ArrowLeftRight, Music, FileStack, Trash2, BellRing, Server } from 'lucide-react';
+import { ArrowLeftRight, Music, FileStack, Trash2, BellRing, Server, GraduationCap, Camera, BookOpen, Siren, Flashlight, SlidersHorizontal } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { useMorse, openPanel, toggleMenu, transmit, QUICK, setLamp, LAMP_MODES, setOut, OUT_LABEL } from '@/alloy/morseStore';
 import { useBackend, setBackendUrl, checkBackend, backendUrl } from '@/alloy/backend';
 import { useAlloy, requestAlloy, clearHistory, toast, setMonitor, isBusy, fmtMB } from '@/alloy/alloyStore';
 import { t } from '@/i18n';
@@ -8,20 +10,39 @@ export default {
   tab: { id: 'alloy', path: '/alloy', label: 'Alloy-C', icon: ArrowLeftRight },
   ariaLabel: 'Ferramentas do Alloy-C',
   minWidth: 250,
-  useContext: () => ({ ...useAlloy(), server: useBackend() }),
+  useContext: () => {
+    const { search } = useLocation(); const m = useMorse();
+    return { ...useAlloy(), server: useBackend(), morse: /[?&]m=(morse|academy)\b/.test(search), ms: m };
+  },
   onEnter: () => { if (backendUrl()) checkBackend(); },
   status: (a) => (a.job && !a.job.error ? { text: `${a.job.done ? t('Concluído') : a.job.phase} ${Math.round(a.job.pct)}%` } : null),
   items: [
     // síncronos no clique: o seletor de ficheiros exige o gesto do utilizador
-    { id: 'extract', label: 'Extrair áudio de vídeo', icon: Music, badge: () => 'MP4 → MP3', disabledWhen: () => isBusy(), run: () => requestAlloy('extract') },
-    { id: 'studio', label: 'Estúdio PDF', icon: FileStack, badge: () => 'PDF', disabledWhen: () => isBusy(), run: () => requestAlloy('studio') },
-    { id: 'clear', label: 'Limpar histórico', icon: Trash2, tone: 'danger', disabledWhen: (a) => !a.files.length || isBusy(),
+    // ---- Spark-M (Código Morse): só aparecem dentro do módulo ----
+    { id: 'm-academy', label: 'Abrir Academia (Steel Academic)', icon: GraduationCap, visibleWhen: (a) => a.morse, run: (_a, api) => api.navigate('/alloy?m=academy') },
+    { id: 'm-rx', label: 'Recetor ótico (Câmara RX)', icon: Camera, visibleWhen: (a) => a.morse, run: () => openPanel('rx') },
+    { id: 'm-table', label: 'Tabela Morse interativa (Codex-M)', icon: BookOpen, visibleWhen: (a) => a.morse, run: () => openPanel('table') },
+    { id: 'm-quick', label: 'Mensagens rápidas de emergência', icon: Siren, keepOpen: true, visibleWhen: (a) => a.morse,
+      isActive: (a) => !!a.ms.tx && !a.ms.tx.quiet,
+      submenu: { layout: 'list', isOpen: (a) => a.ms.menu === 'quick', toggle: () => toggleMenu('quick'),
+        options: () => QUICK.map((q) => ({ id: q, label: q })), onPick: (o, _a, api) => { transmit(o.id, { label: o.id }); api.close(); } } },
+    { id: 'm-lamp', label: 'Lanterna tática & estrobo', icon: Flashlight, keepOpen: true, visibleWhen: (a) => a.morse,
+      badge: (a) => (a.ms.lamp !== 'off' ? { text: LAMP_MODES.find(([id]) => id === a.ms.lamp)?.[1].toUpperCase(), color: '#22c55e' } : null),
+      submenu: { isOpen: (a) => a.ms.menu === 'lamp', toggle: () => toggleMenu('lamp'),
+        options: (a) => LAMP_MODES.map(([id, lb]) => ({ id, label: lb, selected: a.ms.lamp === id })), onPick: (o) => setLamp(o.id) } },
+    { id: 'm-out', label: 'Calibrador & modo silencioso', icon: SlidersHorizontal, keepOpen: true, visibleWhen: (a) => a.morse,
+      badge: (a) => ({ all: 'ÁUDIO+LUZ', light: 'SÓ LUZ', audio: 'SÓ ÁUDIO' }[a.ms.out]),
+      submenu: { layout: 'list', isOpen: (a) => a.ms.menu === 'out', toggle: () => toggleMenu('out'),
+        options: (a) => Object.entries(OUT_LABEL).map(([id, lb]) => ({ id, label: lb, selected: a.ms.out === id })), onPick: (o) => setOut(o.id) } },
+    { id: 'extract', visibleWhen: (a) => !a.morse, label: 'Extrair áudio de vídeo', icon: Music, badge: () => 'MP4 → MP3', disabledWhen: () => isBusy(), run: () => requestAlloy('extract') },
+    { id: 'studio', visibleWhen: (a) => !a.morse, label: 'Estúdio PDF', icon: FileStack, badge: () => 'PDF', disabledWhen: () => isBusy(), run: () => requestAlloy('studio') },
+    { id: 'clear', visibleWhen: (a) => !a.morse, label: 'Limpar histórico', icon: Trash2, tone: 'danger', disabledWhen: (a) => !a.files.length || isBusy(),
       badge: (a) => (a.files.length ? String(a.files.length) : null),
       run: async () => { if (!confirm(t('Limpar todo o histórico de conversões?'))) return; const b = await clearHistory(); toast(t('Histórico limpo • {s} libertados', { s: fmtMB(b) })); } },
-    { id: 'monitor', label: 'Monitor e notificações', icon: BellRing, toggle: true, keepOpen: true, isActive: (a) => a.monitor,
+    { id: 'monitor', visibleWhen: (a) => !a.morse, label: 'Monitor e notificações', icon: BellRing, toggle: true, keepOpen: true, isActive: (a) => a.monitor,
       badge: (a) => (a.monitor ? 'ON' : 'OFF'), run: (a) => setMonitor(!a.monitor) },
     // servidor opcional para links (páginas web → PDF, áudio/vídeo → MP3/MP4)
-    { id: 'server', label: 'Servidor Alloy-C', icon: Server, keepOpen: true,
+    { id: 'server', visibleWhen: (a) => !a.morse, label: 'Servidor Alloy-C', icon: Server, keepOpen: true,
       badge: (a) => (!a.server.url ? t('NENHUM') : a.server.home ? { text: t('CASA'), color: '#22c55e' } : { online: { text: 'ONLINE', color: '#22c55e' }, offline: { text: 'OFFLINE', color: '#ef4444' }, checking: '…' }[a.server.status] || '?'),
       run: (a) => {
         const v = prompt(t('Endereço do servidor Alloy-C (ex.: https://meu-alloy-c.hf.space). Vazio = sem servidor.'), a.server.url || '');
