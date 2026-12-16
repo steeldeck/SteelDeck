@@ -9,7 +9,8 @@ import { useSettings } from '@/theme';
 import { fmtTime } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
-import { searchSubs, applyOnlineSub } from './subsOnline';
+import { searchSubs, applyOnlineSub, guessFor } from './subsOnline';
+import { nudgeSub, cycleSubRate } from './mediaUi';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
 // Modo cinema: sala (2000x1257) com o vídeo dentro do ecrã branco (x 475–1488, y 283–757)
@@ -494,40 +495,69 @@ export function AvPicker({ ui, setAudio, setSubIdx, live }) {
   );
 }
 
-// legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme
+// legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme.
+// O nome procurado pode ser corrigido; a legenda ligada pode ser acertada no tempo (±) e no ritmo (23,976 ↔ 25 fps).
 const subsCache = new Map();
 function OnlineSubs({ videoId, current }) {
+  const ui = useUi();
+  const [q, setQ] = useState(() => { const g = guessFor(videoId); return { q: g.q, year: g.year || '', season: g.season, episode: g.episode }; });
   const [st, setSt] = useState(() => subsCache.get(videoId) || { loading: true, results: [], error: '' });
   const [busy, setBusy] = useState(null);
-  useEffect(() => {
-    if (subsCache.has(videoId)) return undefined;
-    let alive = true;
-    searchSubs(videoId).then((r) => { const v = { loading: false, results: r.results, error: '' }; subsCache.set(videoId, v); if (alive) setSt(v); })
-      .catch((e) => { if (alive) setSt({ loading: false, results: [], error: e.message }); });
-    return () => { alive = false; };
+  const run = useCallback((override) => {
+    setSt({ loading: true, results: [], error: '' });
+    return searchSubs(videoId, override).then((r) => { const v = { loading: false, results: r.results, error: '' }; subsCache.set(videoId, v); setSt(v); })
+      .catch((e) => setSt({ loading: false, results: [], error: e.message }));
   }, [videoId]);
+  useEffect(() => { if (!subsCache.has(videoId)) run(null); }, [videoId, run]);
+  const again = () => run({ q: q.q.trim(), year: Number(q.year) || 0, season: q.season, episode: q.episode });
   const pick = async (it) => {
     setBusy(it.file_id);
     try { await applyOnlineSub(it); } catch (e) { window.dispatchEvent(new CustomEvent('steeldeck:media-toast', { detail: e.message })); }
     setBusy(null);
   };
+  const sub = ui.sub; const field = { background: '#000', border: '1px solid #2A2E2A', color: '#eee' };
+  const rateLabel = !sub?.rate || Math.abs(sub.rate - 1) < 1e-6 ? t('normal') : sub.rate < 1 ? '25 → 23,976' : '23,976 → 25';
   return (
     <div className="col-span-2">
       <p className="mb-1.5 font-bold tracking-wider" style={{ color: AMBER }}>{t('LEGENDAS EM PORTUGUÊS (INTERNET)')}</p>
+      {sub?.vtt && (
+        <div className="mb-2 p-1.5 rounded-sm" style={{ border: '1px solid #2A2E2A' }}>
+          <p className="mb-1 opacity-80">{t('Acertar legenda')}: <b style={{ color: AMBER }}>{sub.offset > 0 ? '+' : ''}{(sub.offset || 0).toFixed(1)} s</b> · {t('ritmo')} <b style={{ color: AMBER }}>{rateLabel}</b></p>
+          <div className="flex flex-wrap gap-1">
+            {[-2, -0.5, -0.1, 0.1, 0.5, 2].map((d) => (
+              <button key={d} type="button" onClick={() => nudgeSub(d)} className="px-1.5 py-0.5 rounded-sm" style={field}>{d > 0 ? '+' : ''}{d}s</button>
+            ))}
+            <button type="button" onClick={cycleSubRate} className="px-1.5 py-0.5 rounded-sm" style={field}>{t('ritmo')} ⟳</button>
+          </div>
+          <p className="mt-1 text-[10px] opacity-60">{t('Legenda adiantada: carrega em +. Atrasada: em −. Se se vai desacertando ao longo do filme, muda o ritmo.')}</p>
+        </div>
+      )}
+      <div className="flex gap-1 mb-1.5">
+        <input value={q.q} onChange={(e) => setQ({ ...q, q: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && again()} aria-label={t('Nome do filme ou série')} placeholder={t('Nome do filme ou série')} className="flex-1 min-w-0 px-1.5 py-1 rounded-sm" style={field} />
+        <input value={q.year} onChange={(e) => setQ({ ...q, year: e.target.value.replace(/\D/g, '').slice(0, 4) })} inputMode="numeric" aria-label={t('Ano')} placeholder={t('Ano')} className="w-14 px-1.5 py-1 rounded-sm" style={field} />
+        <button type="button" onClick={again} className="px-2 py-1 rounded-sm font-bold" style={{ background: AMBER, color: '#000' }}>{t('Procurar')}</button>
+      </div>
+      {q.season > 0 && <p className="mb-1 opacity-70">{t('Episódio')} S{String(q.season).padStart(2, '0')}E{String(q.episode).padStart(2, '0')}</p>}
       {st.loading && <p className="opacity-70 flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> {t('A procurar legendas em português…')}</p>}
       {!st.loading && st.error && <p style={{ color: '#f87171' }}>{st.error}</p>}
-      {!st.loading && !st.error && !st.results.length && <p className="opacity-70">{t('Não encontrei legendas PT para este vídeo. Podes carregar um ficheiro .srt acima.')}</p>}
-      <div className="max-h-40 overflow-y-auto">
+      {!st.loading && !st.error && !st.results.length && <p className="opacity-70">{t('Não encontrei legendas PT. Corrige o nome acima ou carrega um ficheiro .srt.')}</p>}
+      {!st.loading && st.results[0]?.unsure && <p className="mb-1" style={{ color: '#fbbf24' }}>{t('Não encontrei este título exato — confirma o nome do filme acima.')}</p>}
+      <div className="max-h-48 overflow-y-auto">
         {st.results.map((it, k) => {
           const on = current && current.includes(it.release || it.title);
           return (
-            <button key={it.file_id} type="button" disabled={!!busy} onClick={() => pick(it)} className="w-full text-left px-2 py-1 rounded-sm mb-1 flex items-center gap-1.5"
+            <button key={it.file_id} type="button" disabled={!!busy} onClick={() => pick(it)} className="w-full text-left px-2 py-1 rounded-sm mb-1"
               style={{ border: `1px solid ${on ? AMBER : '#2A2E2A'}`, color: on ? AMBER : '#eee' }}>
-              <span className="shrink-0 px-1 rounded-sm text-[10px] font-bold" style={{ background: it.lang === 'pt-PT' ? GREEN : '#3b82f6', color: '#000' }}>{it.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'}</span>
-              <span className="truncate flex-1">{it.release || it.title}</span>
-              {k === 0 && <span className="shrink-0 text-[10px]" style={{ color: AMBER }}>{t('recomendada')}</span>}
-              {it.match && <span className="shrink-0 text-[10px]" style={{ color: GREEN }}>✓ {t('versão exata')}</span>}
-              {busy === it.file_id && <Loader2 size={12} className="animate-spin shrink-0" />}
+              <span className="flex items-center gap-1.5">
+                <span className="shrink-0 px-1 rounded-sm text-[10px] font-bold" style={{ background: it.lang === 'pt-PT' ? GREEN : '#3b82f6', color: '#000' }}>{it.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'}</span>
+                <span className="truncate flex-1 font-bold">{it.parent ? `${it.parent} · ` : ''}{it.title}{it.year ? ` (${it.year})` : ''}</span>
+                {busy === it.file_id && <Loader2 size={12} className="animate-spin shrink-0" />}
+              </span>
+              <span className="flex items-center gap-1.5 text-[10px] opacity-80">
+                <span className="truncate flex-1">{it.release}</span>
+                {it.match ? <span className="shrink-0" style={{ color: GREEN }}>✓ {t('feita para este ficheiro')}</span>
+                  : k === 0 ? <span className="shrink-0" style={{ color: AMBER }}>{t('recomendada')}</span> : null}
+              </span>
             </button>
           );
         })}

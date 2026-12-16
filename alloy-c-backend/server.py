@@ -986,13 +986,18 @@ async def subs_search(request: Request, q: str = "", year: int = 0, season: int 
             "file_id": files[0].get("file_id"),
             "lang": "pt-PT" if lang == "pt-pt" else "pt-BR" if lang == "pt-br" else lang,
             "release": (a.get("release") or files[0].get("file_name") or "")[:140],
-            "title": fd.get("movie_name") or fd.get("title") or "",
+            "title": fd.get("title") or fd.get("movie_name") or "",
+            "parent": fd.get("parent_title") or "",
+            "year": fd.get("year") or 0,
+            "season": fd.get("season_number") or 0,
+            "episode": fd.get("episode_number") or 0,
+            "fps": a.get("fps") or 0,
             "downloads": a.get("download_count") or 0,
             "match": bool(a.get("moviehash_match")),
         })
     # PT-PT primeiro, depois as que batem certo com o ficheiro (hash), depois as mais descarregadas
     out.sort(key=lambda x: (x["lang"] != "pt-PT", not x["match"], -x["downloads"]))
-    return {"results": out[:10]}
+    return {"results": out[:30]}
 
 
 @app.get("/subs/file/{file_id}")

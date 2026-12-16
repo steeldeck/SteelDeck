@@ -41,9 +41,22 @@ export async function loadSubtitleFile(file) {
   const text = await file.text();
   const vtt = /\.ass$|\.ssa$/i.test(file.name) ? assToVtt(text) : /^WEBVTT/.test(text.trim()) ? text : srtToVtt(text);
   if (!/-->/.test(vtt)) throw new Error('Ficheiro de legendas inválido.');
-  const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+  setSubText(vtt, file.name.replace(/\.[^.]+$/, ''));
+}
+// legenda ativa: texto original + acerto de tempo (offset, s) e de ritmo (fator, para 23,976 ↔ 25 fps)
+export function setSubText(vtt, name, offset = 0, rate = 1) {
+  const shifted = offset || rate !== 1 ? shiftVtt(vtt, offset, rate) : vtt;
+  const url = URL.createObjectURL(new Blob([shifted], { type: 'text/vtt' }));
   if (state.sub?.url) URL.revokeObjectURL(state.sub.url);
-  set({ sub: { url, name: file.name.replace(/\.[^.]+$/, '') } });
+  set({ sub: { url, name, vtt, offset, rate } });
+}
+export const nudgeSub = (d) => { const s = state.sub; if (s?.vtt) setSubText(s.vtt, s.name, Math.round(((s.offset || 0) + d) * 10) / 10, s.rate || 1); };
+export const RATES = [1, 23.976 / 25, 25 / 23.976];
+export const cycleSubRate = () => { const s = state.sub; if (!s?.vtt) return; const i = RATES.findIndex((r) => Math.abs(r - (s.rate || 1)) < 1e-6); setSubText(s.vtt, s.name, s.offset || 0, RATES[(i + 1) % RATES.length]); };
+export function shiftVtt(vtt, offset, rate = 1) {
+  const fmt = (x) => { x = Math.max(0, x); const h = Math.floor(x / 3600); const m = Math.floor((x % 3600) / 60); const sec = x % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${sec.toFixed(3).padStart(6, '0')}`; };
+  const sec = (t) => { const p = t.split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
+  return vtt.replace(/((?:\d+:)?\d{2}:\d{2}\.\d{3}) --> ((?:\d+:)?\d{2}:\d{2}\.\d{3})/g, (_m, a, b) => `${fmt(sec(a) * rate + offset)} --> ${fmt(sec(b) * rate + offset)}`);
 }
 export function pickSubtitle() {
   const i = document.createElement('input');

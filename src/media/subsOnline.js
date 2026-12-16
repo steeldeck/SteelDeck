@@ -3,7 +3,7 @@
 import { backendUrl } from '@/alloy/backend';
 import { getLib } from './library';
 import { dbGet } from './mediaDb';
-import { setUi, getUi } from './mediaUi';
+import { setSubText } from './mediaUi';
 import { t } from '@/i18n';
 
 const JUNK = /\b(1080p|720p|480p|2160p|4k|uhd|hdr|x26[45]|h\.?26[45]|hevc|web-?dl|web-?rip|webrip|bluray|blu-ray|brrip|bdrip|dvdrip|hdtv|hdrip|aac\d?(\.\d)?|ac3|dts|ddp?5\.?1|5\.1|10bit|yify|yts|rarbg|proper|repack|extended|dublado|legendado|dual|audio|multi|pt-?br|pt-?pt|eng?)\b.*$/i;
@@ -44,21 +44,49 @@ async function api(path) {
   return r;
 }
 
-/** Procura legendas PT para o vídeo que está a dar. */
-export async function searchSubs(videoId) {
+const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const toks = (x) => new Set(norm(x).split(' ').filter((w) => w.length > 1));
+
+/** O que a app vai procurar para este vídeo (o utilizador pode corrigir no painel). */
+export function guessFor(videoId) {
+  const v = getLib().videos.find((x) => x.id === videoId);
+  return v ? parseName(v.name || v.title) : { q: '', year: 0, season: 0, episode: 0 };
+}
+
+/**
+ * Procura legendas PT. Só ficam as do filme/episódio certo (título, ano, temporada/episódio) e, entre essas,
+ * primeiro as feitas para este ficheiro (hash), depois PT-PT, depois as da mesma versão (BluRay/WEB, 1080p, grupo).
+ */
+export async function searchSubs(videoId, override = null) {
   const v = getLib().videos.find((x) => x.id === videoId); if (!v) throw new Error(t('Vídeo não encontrado.'));
-  const n = parseName(v.name || v.title);
-  const file = await videoFile(v); const hash = file ? await osHash(file).catch(() => '') : '';
+  const n = override || parseName(v.name || v.title);
+  const file = await videoFile(v); const hash = !override && file ? await osHash(file).catch(() => '') : '';
   const qs = new URLSearchParams({ q: n.q || v.title || '' });
   if (n.year) qs.set('year', n.year); if (n.season) qs.set('season', n.season); if (n.episode) qs.set('episode', n.episode); if (hash) qs.set('hash', hash);
   const j = await (await api(`/subs/search?${qs}`)).json();
-  return { query: n, results: j.results || [] };
+  const all = j.results || [];
+  const q = norm(n.q);
+  const fileToks = toks(v.name || v.title);
+  const right = (r) => {
+    if (r.match) return true;
+    const names = [r.title, r.parent].map(norm).filter(Boolean);
+    const nameOk = !q || names.some((x) => x === q || x.includes(q) || (q.includes(x) && x.length > 3));
+    const yearOk = !n.year || !r.year || Math.abs(r.year - n.year) <= 1 || n.season;
+    const epOk = !n.season || ((!r.season || r.season === n.season) && (!r.episode || r.episode === n.episode));
+    return nameOk && yearOk && epOk;
+  };
+  const sure = all.filter(right);
+  const list = (sure.length ? sure : all).map((r) => {
+    const rt = toks(r.release); let same = 0; rt.forEach((w) => { if (fileToks.has(w)) same++; });
+    return { ...r, same, unsure: !sure.length };
+  });
+  list.sort((a, b) => (b.match - a.match) || ((a.lang !== 'pt-PT') - (b.lang !== 'pt-PT')) || (b.same - a.same) || (b.downloads - a.downloads));
+  return { query: n, results: list.slice(0, 12) };
 }
 
 /** Descarrega a legenda escolhida e liga-a ao vídeo. */
 export async function applyOnlineSub(item) {
   const vtt = await (await api(`/subs/file/${item.file_id}`)).text();
-  const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-  const old = getUi().sub; if (old?.url) URL.revokeObjectURL(old.url);
-  setUi({ sub: { url, name: `${item.lang === 'pt-PT' ? 'Português (PT)' : 'Português (BR)'} · ${item.release || item.title}`.slice(0, 80) } });
+  const name = `${item.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'} · ${item.release || item.title}`.slice(0, 80);
+  setSubText(vtt, name);
 }
