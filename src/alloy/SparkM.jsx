@@ -88,7 +88,7 @@ export default function SparkM({ onBack, onAcademy }) {
       {/* placa de título */}
       <Art src="sm-plate.webp" w={1353} h={532} alt="Spark-M — Conversor & lanterna • Código Morse • Lanterna S.O.S • Telegrafia">
         <div className="flex items-center justify-center whitespace-nowrap overflow-hidden" style={{ ...at(1353, 532, [345, 422, 1008, 484]), fontSize: '2.7cqw', letterSpacing: '0.06em', color: CREAM }}>
-          <span style={{ color: '#b9ab88' }}>STATUS:</span>&nbsp;<span style={{ color: active ? '#fff1c6' : CREAM, textShadow: active ? '0 0 8px #f5c451' : 'none' }}>{active ? t('SINAL ATIVO') : t('EM ESPERA')}</span>&nbsp;•&nbsp;{s.wpm} WPM
+          <span style={{ color: '#b9ab88' }}>STATUS:</span>&nbsp;<span style={{ color: active ? '#fff1c6' : CREAM, textShadow: active ? '0 0 8px #f5c451' : 'none' }}>{s.tx?.preparing ? t('A PREPARAR LANTERNA') : active ? t('SINAL ATIVO') : t('EM ESPERA')}</span>&nbsp;•&nbsp;{s.wpm} WPM
         </div>
       </Art>
 

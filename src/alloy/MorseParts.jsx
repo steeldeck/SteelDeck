@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Camera, RotateCcw, Trash2, Siren } from 'lucide-react';
 import { TABLE, pretty, schedule, toneOn, audio, toMorse } from './morse';
-import { useMorse, keyPress, keyRelease, onKeyChar, closePanel, transmit, QUICK, stopTransmit, setLamp, flashOnly } from './morseStore';
+import { useMorse, keyPress, keyRelease, onKeyChar, closePanel, transmit, QUICK, stopTransmit, setLamp, flashOnly, releaseLight } from './morseStore';
 import { startReceiver } from './optical';
 import { t } from '@/i18n';
 
@@ -234,7 +234,7 @@ export function CameraRx({ onClose, onText }) {
   const [st, setSt] = useState(null); const [err, setErr] = useState(''); const [sens, setSens] = useState(50);
   useEffect(() => {
     let gone = false;
-    stopTransmit(); setLamp('off'); // a câmara traseira não pode estar a ser usada pela lanterna
+    stopTransmit(); setLamp('off'); releaseLight(); // a câmara traseira não pode estar a ser usada pela lanterna
     startReceiver(vid.current, { wpm, sens, onUpdate: (s) => { if (!gone) setSt(s); } })
       .then((r) => { if (gone) r.stop(); else rx.current = r; })
       .catch(() => { if (!gone) setErr(t('Sem acesso à câmara. Dá permissão à câmara nas definições do browser.')); });

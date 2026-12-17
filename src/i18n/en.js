@@ -2376,4 +2376,5 @@ export default {
   "S.O.S = 3 curtos, 3 longos, 3 curtos. Nunca há pausa longa no meio.": "S.O.S = 3 short, 3 long, 3 short. Never a long pause in the middle.",
   "{l} = {c} ({d} ponto(s) e {h} traço(s)).": "{l} = {c} ({d} dot(s) and {h} dash(es)).",
   "{n} letras. Começa por {l} ({c}).": "{n} letters. Starts with {l} ({c}).",
+  "A PREPARAR LANTERNA": "PREPARING TORCH",
 };

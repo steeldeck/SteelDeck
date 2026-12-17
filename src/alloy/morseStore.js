@@ -30,13 +30,22 @@ export const toggleMenu = (m) => set({ menu: state.menu === m ? null : m });
 // ---------- saída: luz (lanterna ou ecrã), som e vibração ----------
 let toneOff = null;
 let lightWanted = false; // alguém quer luz (lanterna/estrobo/mensagem): abre a lanterna ou o flash de ecrã
-async function wantLight() {
-  if (lightWanted) return; lightWanted = true;
-  const ok = await openTorch();
-  if (!lightWanted) { closeTorch(); return; }
-  set({ screen: !ok });
+let lightReady = null; let closeT = null;
+// devolve uma promessa que resolve quando a lanterna está aberta (ou já se sabe que não há e usa-se o ecrã)
+function wantLight() {
+  clearTimeout(closeT);
+  if (lightWanted && lightReady) return lightReady;
+  lightWanted = true;
+  lightReady = openTorch().then((ok) => { if (lightWanted) set({ screen: !ok }); return ok; });
+  return lightReady;
 }
-function dropLight() { lightWanted = false; closeTorch(); set({ screen: false, lit: false }); }
+// a lanterna fica aberta uns segundos depois de usada (a próxima mensagem começa logo); now = fechar já
+function dropLight(now = false) {
+  lightWanted = false; lightReady = null; set({ screen: false, lit: false });
+  if (torchOpen()) setTorch(false);
+  clearTimeout(closeT);
+  if (now) closeTorch(); else closeT = setTimeout(() => { if (!lightWanted) closeTorch(); }, 20000);
+}
 function light(on) { if (torchOpen()) setTorch(on); set({ lit: on }); }
 function sound(on, force) {
   toneOff?.(); toneOff = null;
@@ -52,14 +61,22 @@ export function transmit(textOrMorse, { loop = false, label = '', isMorse = fals
   audio(); // desbloqueia o som (iOS) dentro do gesto
   stopAllTx(); setLamp('off');
   const useLight = state.out !== 'audio'; const useSound = state.out !== 'light'; const useBuzz = state.out === 'all';
-  if (useLight) wantLight();
-  set({ tx: { morse, idx: -1, label }, sos: loop && label === 'SOS', led: morse });
+  set({ tx: { morse, idx: -1, label, preparing: useLight }, sos: loop && label === 'SOS', led: morse });
   const u = unitMs(state.wpm);
-  stopTx = schedule(morse, state.wpm, (on, idx) => {
-    sound(on && useSound, true); if (useLight) light(on);
-    if (on && useBuzz) navigator.vibrate?.(idx >= 0 && morse[idx] === '-' ? u * 3 : u);
-    if (state.tx) set({ tx: { ...state.tx, idx: on ? idx : state.tx.idx } });
-  }, { loop, onDone: () => { stopTx = null; set({ tx: null, sos: false }); if (state.lamp === 'off') dropLight(); } });
+  let cancelled = false; let wait = null;
+  stopTx = () => { cancelled = true; clearTimeout(wait); };
+  const go = () => {
+    if (cancelled) return;
+    if (state.tx) set({ tx: { ...state.tx, preparing: false } });
+    stopTx = schedule(morse, state.wpm, (on, idx) => {
+      sound(on && useSound, true); if (useLight) light(on);
+      if (on && useBuzz) navigator.vibrate?.(idx >= 0 && morse[idx] === '-' ? u * 3 : u);
+      if (state.tx) set({ tx: { ...state.tx, idx: on ? idx : state.tx.idx } });
+    }, { loop, onDone: () => { stopTx = null; set({ tx: null, sos: false }); if (state.lamp === 'off') dropLight(); } });
+  };
+  // a mensagem só começa com a lanterna pronta + pausa escura (o recetor calibra a luz ambiente)
+  if (useLight) wantLight().then(() => { if (!cancelled) { light(false); wait = setTimeout(go, Math.max(500, u * 7)); } });
+  else go();
   return true;
 }
 function stopAllTx() { stopTx?.(); stopTx = null; sound(false); }
@@ -69,11 +86,15 @@ export const toggleSos = () => (state.sos ? stopTransmit() : transmit('... --- .
 // só a lanterna (tabela Codex-M): sem flash de ecrã, para não encandear a cada letra
 export function flashOnly(morse) {
   if (state.out === 'audio' || torchSupport() === 'none' || state.lamp !== 'off') return;
-  stopAllTx(); wantLight();
+  stopAllTx();
   set({ tx: { morse, idx: -1, label: '', quiet: true }, led: morse });
-  stopTx = schedule(morse, state.wpm, (on, idx) => { light(on); if (state.tx) set({ tx: { ...state.tx, idx: on ? idx : state.tx.idx } }); },
-    { onDone: () => { stopTx = null; set({ tx: null }); dropLight(); } });
+  let cancelled = false; stopTx = () => { cancelled = true; };
+  wantLight().then(() => { if (cancelled) return; stopTx = schedule(morse, state.wpm, (on, idx) => { light(on); if (state.tx) set({ tx: { ...state.tx, idx: on ? idx : state.tx.idx } }); },
+    { onDone: () => { stopTx = null; set({ tx: null }); dropLight(); } }); });
 }
+
+// liberta já a câmara traseira (o recetor ótico precisa dela)
+export const releaseLight = () => dropLight(true);
 
 // ---------- lanterna: DESL. / LIG. / S.O.S / ESTROBO (só luz) ----------
 let lampStop = null;
@@ -82,10 +103,13 @@ export function setLamp(mode) {
   if (mode !== 'off' && state.tx) { stopAllTx(); set({ tx: null, sos: false }); }
   set({ lamp: mode });
   if (mode === 'off') { if (!state.tx) dropLight(); return; }
-  wantLight();
-  if (mode === 'on') { light(true); const id = setInterval(() => light(true), 1500); lampStop = () => clearInterval(id); } // reforça (alguns aparelhos apagam ao abrir a câmara)
-  if (mode === 'sos') lampStop = schedule('... --- ...', state.wpm, (on) => light(on), { loop: true });
-  if (mode === 'strobe') { let v = false; const id = setInterval(() => { v = !v; light(v); }, 90); lampStop = () => { clearInterval(id); light(false); }; }
+  let cancelled = false; lampStop = () => { cancelled = true; };
+  wantLight().then(() => { // só começa com a lanterna pronta (senão perdiam-se os primeiros sinais)
+    if (cancelled || state.lamp !== mode) return;
+    if (mode === 'on') { light(true); const id = setInterval(() => light(true), 1500); lampStop = () => clearInterval(id); } // reforça (alguns aparelhos apagam ao abrir a câmara)
+    if (mode === 'sos') lampStop = schedule('... --- ...', state.wpm, (on) => light(on), { loop: true });
+    if (mode === 'strobe') { let v = false; const id = setInterval(() => { v = !v; light(v); }, 90); lampStop = () => { clearInterval(id); light(false); }; }
+  });
 }
 export const LAMP_MODES = [['off', 'Desl.'], ['on', 'Lig.'], ['sos', 'S.O.S'], ['strobe', 'Estrobo']];
 
@@ -126,6 +150,6 @@ export const QUICK = ['S.O.S', 'AJUDA MÉDICA', 'ABRIGO SEGURO', 'SEM ÁGUA', 'P
 export function stopAll() {
   stopAllTx(); lampStop?.(); lampStop = null; clearTimeout(gapT); clearTimeout(wordT);
   if (state.keyDown) { sound(false); navigator.vibrate?.(0); }
-  dropLight(); closeAudio();
+  dropLight(true); closeAudio();
   set({ tx: null, sos: false, lamp: 'off', keyDown: false, keyBuf: '', panel: null, menu: null });
 }

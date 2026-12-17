@@ -16,10 +16,28 @@ export async function startReceiver(video, { wpm = 12, sens = 50, onUpdate }) {
 
   let raf = 0; let gone = false;
   let base = null; let peak = null; let on = false; let since = performance.now();
-  let unit = 1200 / wpm; let cur = ''; let code = ''; let text = ''; let calib = performance.now() + 1200;
+  let unit = 1200 / wpm; let curD = []; let code = ''; let text = ''; let calib = performance.now() + 1200;
   let sensitivity = sens;
-
-  const commitLetter = () => { if (!cur) return; text += decodeLetter(cur) || '?'; code += `${cur} `; cur = ''; };
+  const ons = []; const gaps = []; // durações recentes de luz e de escuro dentro das letras
+  const push = (arr, v) => { arr.push(v); if (arr.length > 20) arr.shift(); };
+  // a unidade (duração de um ponto) mede-se pelo próprio sinal: média do grupo mais curto de impulsos
+  // e dos espaços curtos entre sinais. Assim lê bem mesmo que o emissor esteja noutra velocidade.
+  const shortMean = (arr) => { if (!arr.length) return 0; const m = Math.min(...arr); const g = arr.filter((v) => v <= m * 2); return g.reduce((x, y) => x + y, 0) / g.length; };
+  const reestimate = () => {
+    const a = shortMean(ons); const g = shortMean(gaps);
+    const spread = ons.length ? Math.max(...ons) / Math.min(...ons) : 0;
+    const cands = [];
+    if (a && (spread >= 2 || !g)) cands.push(a); // há pontos e traços: o grupo curto são pontos
+    if (g) cands.push(g);
+    if (cands.length) unit = Math.max(25, Math.min(600, cands.reduce((x, y) => x + y, 0) / cands.length));
+  };
+  const sym = (d) => (d < unit * 2 ? '.' : '-');
+  const commitLetter = () => {
+    if (!curD.length) return;
+    reestimate();
+    const c = curD.map(sym).join(''); text += decodeLetter(c) || '?'; code += `${c} `; curD = [];
+  };
+  const space = () => { if (text && !text.endsWith(' ')) { text += ' '; code += '/ '; } };
   const frame = () => {
     if (gone) return;
     raf = requestAnimationFrame(frame);
@@ -39,22 +57,20 @@ export async function startReceiver(video, { wpm = 12, sens = 50, onUpdate }) {
     const lit = now >= calib && (on ? luma > thr - margin * 0.25 : luma > thr); // histerese
     const dur = now - since;
     if (lit !== on && dur > 25) {
-      if (on) { // fim de impulso
-        if (dur < unit * 2) { cur += '.'; unit = unit * 0.75 + dur * 0.25; } else { cur += '-'; unit = unit * 0.75 + (dur / 3) * 0.25; }
-        unit = Math.max(30, Math.min(400, unit));
-      } else if (dur > unit * 2.2) { // pausa longa antes deste impulso: fim de letra (e de palavra)
-        commitLetter(); if (dur > unit * 5.5 && text && !text.endsWith(' ')) { text += ' '; code += '/ '; }
+      if (on) { push(ons, dur); curD.push(dur); reestimate(); } // fim de impulso
+      else if (curD.length) { // fim de um escuro
+        if (dur > unit * 2) { commitLetter(); if (dur > unit * 5) space(); } else push(gaps, dur);
       }
       on = lit; since = now;
-    } else if (!on && cur && dur > unit * 3) commitLetter();
-    else if (!on && dur > unit * 7 && text && !text.endsWith(' ')) { text += ' '; code += '/ '; }
-    onUpdate({ luma, base, peak, thr, on, code: code + cur, text, unit, status: now < calib ? 'calib' : on ? 'on' : 'off' });
+    } else if (!on && curD.length && dur > unit * 2.6) commitLetter();
+    else if (!on && !curD.length && dur > unit * 5.5) space();
+    onUpdate({ luma, base, peak, thr, on, code: code + curD.map(sym).join(''), text, unit, status: now < calib ? 'calib' : on ? 'on' : 'off' });
   };
   raf = requestAnimationFrame(frame);
   return {
     setSens: (v) => { sensitivity = v; },
     recalibrate: () => { calib = performance.now() + 1200; base = null; },
-    clear: () => { cur = ''; code = ''; text = ''; },
+    clear: () => { curD = []; code = ''; text = ''; ons.length = 0; gaps.length = 0; },
     stop: () => {
       gone = true; cancelAnimationFrame(raf);
       stream.getTracks().forEach((tr) => tr.stop());
