@@ -125,7 +125,7 @@ function ensureAudio() {
   });
   return audio;
 }
-// analisador (VU, onda CRT): ligado ao <audio> na primeira reprodução (precisa de um gesto do utilizador)
+// analisador (onda CRT): ligado ao <audio> na primeira reprodução (precisa de um gesto do utilizador)
 export function getAnalyser() {
   if (analyser || !audio) return analyser;
   try {

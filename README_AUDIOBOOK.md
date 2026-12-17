@@ -20,6 +20,7 @@ Abre-se em **Alloy-C → Tape-pB** (`#/alloy?m=tape`).
 - Vozes verificadas e mapeadas em `alloy-c-backend/voices.json`. Diagnóstico: `python server.py --check` ou `GET /tts/check`.
 - **Sotaque** (menu ≡ → Sotaque das vozes): *Offline primeiro* (Dora/Alex) ou *PT-PT primeiro* (Raquel/Duarte, online).
   O título do botão (VOZ PT-BR / VOZ PT-PT) e os nomes das vozes acompanham esta escolha.
+  Também se escolhe no painel **Tipo de Narrador** do gravador (é a mesma definição).
 
 ### Motores e ordem (modo AUTO)
 
@@ -101,7 +102,7 @@ Arte em `public/alloy/tapepb/` (recortes das imagens de referência):
 | `tp-knob-*.webp`, `tp-toggle.webp` | botões rotativos e botão dos interruptores (nomes das vozes escritos pela app) |
 
 Todas as animações seguem um só estado (`isPlaying` em `src/tape/tapeStore.js`): bobinas rodam com a velocidade (0.75x–2.0x) e
-param sem salto; lâmpadas (máx. 7) e notas (máx. 12) só nascem a tocar e com a página visível; onda CRT, VU e contador usam um
+param sem salto; lâmpadas (máx. 7) e notas (máx. 12) só nascem a tocar e com a página visível; onda CRT e contador usam um
 `AnalyserNode` (na voz do aparelho simulam movimento). `prefers-reduced-motion` desliga partículas e rotação (`src/tape/TapeFx.jsx`).
 
 ## Plano de testes (feito)
@@ -112,7 +113,7 @@ param sem salto; lâmpadas (máx. 7) e notas (máx. 12) só nascem a tocar e com
 - Cancelar a meio (`Síntese capítulo 1/3`) → "Conversão cancelada" e tarefa apagada no servidor.
 - Sem rede → cai no browser e guarda na Audioteca.
 - M4B: 2 capítulos com marcadores (`ffprobe -show_chapters`).
-- Animações: PLAY → bobinas a rodar + lâmpadas + notas + onda/VU; PAUSE → param; velocidade 1.25x roda mais depressa.
+- Animações: PLAY → bobinas a rodar + lâmpadas + notas + onda; PAUSE → param; velocidade 1.25x roda mais depressa.
 - Kokoro real (execução): Dora e Alex em M4B com 2 capítulos — pausas medidas 1,1 s / 0,7 s / 2,1 s, volume −18,8 e −18,4 LUFS.
 - Sem fugas: `[voz:…]`/`[pausa:…]` nunca chegam ao motor (teste em `paragraphs()`/`blocks_of()` e na limpeza do site).
 - Amostra: pedidos `dora` depois `alex`; Painel mostra "Tape-pB on - Relatório do Bunker" ao sair do ecrã a tocar.

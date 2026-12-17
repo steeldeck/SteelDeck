@@ -1,13 +1,13 @@
 // TAPE-pB — PDF & texto → audiobook. Desenhado sobre a arte original (public/alloy/tapepb/tp-*.webp):
-// a arte dá o visual; por cima ficam as partes vivas (estado, botões, bobinas, VU, onda, contador, LEDs, campos).
+// a arte dá o visual; por cima ficam as partes vivas (estado, botões, bobinas, narrador, onda, contador, LEDs, campos).
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Radio, FileText, Headphones, Download, Trash2, Play, Pause, RotateCcw, RotateCw, X, Loader2 } from 'lucide-react';
 import { Art, at, SANS, CREAM, BRASS, Sheet } from '@/alloy/MorseParts';
 import {
   useTape, getTape, probeServers, convert, cancelJob, preview, toggle, play, pause, prev, next, seek, goChapter, openBook,
-  setSpeed, setVol, setVoice, setQuality, setFormat, setStereo, SPEEDS, VOICES, VOICE_INFO, voiceName, isOnlineVoice, resolveSync, sampleVoices, engineLabel, setLed, say, teardown, openLib,
+  setSpeed, setVol, setVoice, setAccent, setQuality, setFormat, setStereo, SPEEDS, VOICES, VOICE_INFO, voiceName, isOnlineVoice, resolveSync, sampleVoices, engineLabel, setLed, say, teardown, openLib,
 } from './tapeStore';
-import { Reels, Particles, Crt, Vu, Counter, hms } from './TapeFx';
+import { Reels, Particles, Crt, Counter, hms } from './TapeFx';
 import { readSource, cleanText, splitChapters } from './textPrep';
 import { listBooks, deleteBook, getAudio, onBooksChange, usage } from './tapeDb';
 import { t } from '@/i18n';
@@ -58,6 +58,26 @@ function Toggle({ track, on, onClick, label }) {
       <img src={A('tp-toggle.webp')} alt="" aria-hidden className="pointer-events-none" style={{ ...at(1910, 1135, [cx - r, cy - r, cx + r, cy + r]), transition: 'left .15s ease-out' }} />
       <button type="button" onClick={onClick} aria-pressed={on} aria-label={label} style={at(1910, 1135, [x0 - 70, y0 - 10, x1 + 120, y1 + 10])} />
     </>
+  );
+}
+
+// painel "Tipo de Narrador" (desenhado na arte): o mesmo estado que menu ≡ → Sotaque das vozes.
+// A zona de toque é maior do que a linha desenhada, porque no telemóvel a linha só tem ~6 px de altura.
+function Narrador() {
+  const { accent, voice } = useTape();
+  const pick = (a) => { setAccent(a); if (voice === 'tugao') setVoice('female'); }; // o Tugão não pertence a nenhum dos pares
+  return (
+    <div role="radiogroup" aria-label={t('Tipo de narrador')}>
+      {[['offline', 'PT-BR: Dora/Alex', [187, 210], [100, 213]], ['ptpt', 'PT-PT: Raquel/Duarte', [217, 240], [213, 338]]].map(([a, lb, [y0, y1], [h0, h1]]) => {
+        const on = (accent === 'ptpt') === (a === 'ptpt');
+        return (
+          <React.Fragment key={a}>
+            {on && <span aria-hidden className="pointer-events-none" style={{ ...at(1200, 713, [512, y0, 690.5, y1]), background: `${AMBER}2e`, boxShadow: `inset 0 0 0 max(1px, 0.2cqw) ${AMBER}, 0 0 1.2cqw ${AMBER}99` }} />}
+            <button type="button" role="radio" aria-checked={on} aria-label={lb} onClick={() => pick(a)} style={at(1200, 713, [502, h0, 700, h1])} />
+          </React.Fragment>
+        );
+      })}
+    </div>
   );
 }
 
@@ -215,9 +235,9 @@ export default function TapePB({ onBack }) {
       {/* gravador & sintetizador */}
       <Art src="../tapepb/tp-rec.webp" w={1910} h={1135}>
         <Reels srcL={A('tp-reel-l.webp')} srcR={A('tp-reel-r.webp')} left={at(1910, 1135, [240 - 168, 313 - 168, 240 + 168, 313 + 168])} right={at(1910, 1135, [591 - 168, 313 - 168, 591 + 168, 313 + 168])} />
-        <Counter style={{ ...at(1910, 1135, [329, 520, 498, 562]), fontSize: '2.45cqw' }} />
+        <Counter style={{ ...at(1910, 1135, [328, 519, 501, 565]), fontSize: '1.95cqw' }} />
         <Crt style={at(1910, 1135, [174, 720, 662, 990])} />
-        <div className="overflow-hidden rounded-[0.6cqw]" style={at(1910, 1135, [829, 190, 1085, 398])}><Vu style={{ width: '100%', height: '100%' }} /></div>
+        <Narrador />
         {/* a arte diz "VOZ PT-PT"; com o sotaque PT-BR tapa-se o "PT" final com "BR" (coordenadas na arte de 1200×713) */}
         {s.accent !== 'ptpt' && <img src={A('tp-voz-br.webp')} alt="" aria-hidden className="pointer-events-none" style={at(1200, 713, [1069, 102, 1111, 138])} />}
         {[[[1440, 260, 1596, 305], 'flex-end'], [[1590, 218, 1726, 262], 'center'], [[1722, 260, 1880, 305], 'flex-start']].map(([box, jc], i) => { const lb = voiceName(VOICES[i], s.accent); return (

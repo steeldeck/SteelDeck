@@ -2451,6 +2451,7 @@ export default {
   "AMOSTRA: OUVIR {a} E {b}": "SAMPLE: HEAR {a} AND {b}",
   "Pré-escuta": "Preview",
   "Sotaque das vozes": "Voice accent",
+  "Tipo de narrador": "Narrator type",
   "Offline primeiro (Dora/Alex, PT-BR)": "Offline first (Dora/Alex, PT-BR)",
   "PT-PT primeiro (Raquel/Duarte, online)": "PT-PT first (Raquel/Duarte, online)",
 };

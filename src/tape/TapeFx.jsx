@@ -2,7 +2,7 @@
 //  • Bobinas: rodam com a velocidade (0.75x–2.0x); ao pausar param no ângulo em que estão (sem salto ao retomar).
 //  • Mascote com livro: lâmpadas que nascem apagadas, acendem e se apagam a subir (máx. 7).
 //  • Mascote com walkman: notas musicais em trajetória ondulada (máx. 12).
-//  • Ecrã CRT (onda) e VU: AnalyserNode do <audio>; na voz do aparelho (sem stream de áudio) simulam movimento.
+//  • Ecrã CRT (onda): AnalyserNode do <audio>; na voz do aparelho (sem stream de áudio) simula movimento.
 // Desempenho: camadas com pointer-events:none, sem mexer no layout; emissão parada com document.hidden;
 // prefers-reduced-motion desliga partículas e rotação contínua.
 import React, { useEffect, useRef } from 'react';
@@ -86,12 +86,7 @@ export function Particles({ area, kind, max }) {
   return <div ref={box} aria-hidden className="absolute inset-0 pointer-events-none" style={{ overflow: 'visible' }}><style>{CSS}</style></div>;
 }
 
-// ---------- CRT + VU + contador ----------
-function level(an, buf) {
-  if (!an) return null;
-  an.getByteTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-  return Math.sqrt(sum / buf.length);
-}
+// ---------- CRT + contador ----------
 export function Crt({ style }) {
   const cv = useRef(null);
   useEffect(() => {
@@ -119,43 +114,14 @@ export function Crt({ style }) {
   return <canvas ref={cv} aria-hidden className="pointer-events-none" style={style} />;
 }
 
-export function Vu({ style }) {
-  const needle = useRef(null);
-  useEffect(() => {
-    let raf = 0; let v = 0.03; const buf = new Uint8Array(1024);
-    const loop = () => {
-      const s = getTape();
-      let target = 0.03;
-      if (s.isPlaying) { const an = s.src === 'audio' ? getAnalyser() : null; const l = level(an, buf); target = l == null ? 0.45 + Math.random() * 0.35 : Math.min(1, l * 3.2); }
-      v += (target - v) * (target > v ? 0.4 : 0.12);
-      needle.current?.setAttribute('transform', `rotate(${-50 + v * 100} 100 118)`);
-      raf = requestAnimationFrame(loop);
-    };
-    if (!reduced()) raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const nums = [-10, -7, -5, -3, -1, 0, 2, 4, 6];
-  return (
-    <svg viewBox="0 0 200 104" preserveAspectRatio="none" style={style} className="pointer-events-none" aria-hidden>
-      <defs><radialGradient id="tpvu" cx="50%" cy="30%" r="80%"><stop offset="0" stopColor="#f7edd2" /><stop offset="1" stopColor="#dcc89b" /></radialGradient></defs>
-      <rect width="200" height="104" rx="6" fill="url(#tpvu)" />
-      <path d="M 26 56 A 92 92 0 0 1 174 56" fill="none" stroke="#3b2f1c" strokeWidth="1.6" />
-      <path d="M 136 38 A 92 92 0 0 1 174 56" fill="none" stroke="#b3261e" strokeWidth="4" />
-      {nums.map((n, k) => { const a = (-50 + (k / (nums.length - 1)) * 100) * Math.PI / 180; const r = 92;
-        return <g key={n}><line x1={100 + Math.sin(a) * r} y1={118 - Math.cos(a) * r} x2={100 + Math.sin(a) * (r - 8)} y2={118 - Math.cos(a) * (r - 8)} stroke={k > 5 ? '#b3261e' : '#3b2f1c'} strokeWidth="1.4" />
-          <text x={100 + Math.sin(a) * (r + 7)} y={118 - Math.cos(a) * (r + 7) + 3} fontSize="9" textAnchor="middle" fill={k > 5 ? '#b3261e' : '#3b2f1c'} fontFamily="Arial">{n}</text></g>; })}
-      <text x="100" y="76" fontSize="15" fontWeight="bold" textAnchor="middle" fill="#3b2f1c" fontFamily="Arial">VU</text>
-      <line ref={needle} x1="100" y1="118" x2="100" y2="24" stroke="#b3261e" strokeWidth="1.8" transform="rotate(-50 100 118)" />
-      <circle cx="100" cy="104" r="9" fill="#3a3122" />
-    </svg>
-  );
-}
-
 const hms = (s) => { s = Math.max(0, Math.floor(s || 0)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 export function Counter({ style }) {
   const { time } = useTape();
   return (
-    <div className="flex items-center justify-center tabular-nums pointer-events-none" style={{ ...style, fontFamily: "'Courier New',ui-monospace,monospace", fontWeight: 700, color: '#ffae3a', textShadow: '0 0 6px #ff8c1a, 0 0 2px #ffd27a', letterSpacing: '0.05em' }}>{hms(time)}</div>
+    <div className="flex items-center justify-center tabular-nums pointer-events-none" style={{ ...style, fontFamily: "'Courier New',ui-monospace,monospace", fontWeight: 700, lineHeight: 1, paddingTop: '0.36em', color: '#ffae3a', textShadow: '0 0 6px #ff8c1a, 0 0 2px #ffd27a' }}>
+      {/* ":" mais estreitos: os 8 caracteres cabem na janela da arte com algarismos maiores */}
+      {hms(time).split(':').map((n, i) => <React.Fragment key={i}>{i > 0 && <span style={{ margin: '0 -0.14em' }}>:</span>}{n}</React.Fragment>)}
+    </div>
   );
 }
 export { hms };
