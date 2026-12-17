@@ -2,3 +2,5 @@ fastapi==0.115.6
 uvicorn==0.32.1
 playwright==1.49.1
 yt-dlp
+edge-tts
+# opcional (Tape-pB offline): piper-tts — ver local/setup_piper_pt.sh

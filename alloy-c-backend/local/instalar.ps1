@@ -63,7 +63,7 @@ Ok $Python
 # ---------------------------------------------------------------- 4. pacotes python
 Passo 4 "Instalar os pacotes Python (FastAPI, Uvicorn, yt-dlp)"
 & $Python -m pip install --upgrade --quiet pip
-& $Python -m pip install --upgrade --quiet fastapi "uvicorn[standard]" pydantic "yt-dlp[default]"
+& $Python -m pip install --upgrade --quiet fastapi "uvicorn[standard]" pydantic "yt-dlp[default]" edge-tts
 if ($LASTEXITCODE -ne 0) { throw "O pip falhou (vê a mensagem acima)." }
 Ok "pacotes instalados"
 # PDF no PC (opcional): Playwright + Chromium (~150 MB). O PC tem mais memória que o Render gratuito.
@@ -71,6 +71,9 @@ Write-Host "  ... a instalar o motor de PDF (Chromium, ~150 MB, só da primeira 
 & $Python -m pip install --upgrade --quiet playwright
 if ($LASTEXITCODE -eq 0) { & $Python -m playwright install chromium }
 if ($LASTEXITCODE -eq 0) { Ok "PDF disponível no PC" } else { Aviso "PDF no PC não ficou instalado: os PDF continuam a ser feitos no Render" }
+# Tape-pB (texto → audiobook): Piper + voz PT-PT (tugão), 100% offline no PC
+& (Join-Path $PSScriptRoot 'setup_piper_pt.ps1') -Python $Python
+if ($LASTEXITCODE -eq 0) { Ok "Tape-pB: Piper com voz PT-PT pronto" } else { Aviso "Tape-pB: o Piper não ficou instalado (os audiobooks usam o Render ou o browser)" }
 foreach ($c in 'ffmpeg', 'ffprobe', 'deno') {
     if (Get-Command $c -ErrorAction SilentlyContinue) { Ok "$c no PATH" } else { Aviso "$c ainda não está no PATH: reinicia a sessão do Windows antes de arrancar" }
 }

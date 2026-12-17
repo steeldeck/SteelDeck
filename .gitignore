@@ -11,3 +11,9 @@ alloy-c-backend/local/alloy_config.json
 alloy-c-backend/local/cloudflared*
 alloy-c-backend/local/*.log*
 *cookies*.txt
+
+# Tape-pB: vozes Piper (.onnx pesados) e áudios gerados — nunca no Git
+alloy-c-backend/piper/
+*.onnx
+*.onnx.json
+alloy-c-backend/.env

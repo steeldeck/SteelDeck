@@ -1,7 +1,7 @@
 """Alloy-C backend (um só ficheiro).
 - PDF: Chromium headless (Playwright) abre a página e gera um PDF A4 (sem limite de tempo).
 - MP3/MP4: yt-dlp + ffmpeg com cascata de 10 fallbacks e persistência de cookies (Render + GitHub Gist).
-Endpoints: GET /health · GET /cooldown · GET /subs/search + GET /subs/file/{id} (legendas PT) · POST /api/convert/url · POST /convert + GET /status/{id} (JSON) ou /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
+Endpoints: GET /health · Tape-pB (texto → audiobook): GET /tts/health · POST /tts/preview · POST /tts/job (+ /status, /download, /cancel) · · GET /cooldown · GET /subs/search + GET /subs/file/{id} (legendas PT) · POST /api/convert/url · POST /convert + GET /status/{id} (JSON) ou /progress/{id} (SSE) + GET /download/{id} + POST /cancel/{id}
 """
 import asyncio
 import glob
@@ -1113,7 +1113,10 @@ async def status(job_id: str):
     job = JOBS.get(job_id)
     if not job:
         raise HTTPException(404, "Tarefa não encontrada.")
-    return {k: job.get(k) for k in ("status", "pct", "phase", "detail", "error", "name")}
+    out = {k: job.get(k) for k in ("status", "pct", "phase", "detail", "error", "name")}
+    if job.get("manifest") is not None:  # Tape-pB: capítulos do audiobook
+        out["manifest"] = job["manifest"]
+    return out
 
 
 @app.get("/progress/{job_id}")
@@ -1181,6 +1184,303 @@ async def cancel(job_id: str):
     return {"ok": True}
 
 
+# ---------- Tape-pB: texto → audiobook ----------
+# Motores: Piper (offline, CPU; o texto nunca sai do PC) e edge-tts (online: o texto vai para a Microsoft).
+# A extração do PDF e a limpeza do texto são feitas no site (pdf.js); aqui chegam capítulos já limpos.
+# Variáveis: TTS_ENGINE=piper|edge|auto · PIPER_BIN · PIPER_MODEL_PATH · API_TOKEN · TTS_MAX_CHARS ·
+#            JOB_TTL_MINUTES · TTS_MAX_SECONDS (ver .env.example)
+import importlib.util  # noqa: E402
+import wave  # noqa: E402
+
+TTS_ENGINE = os.environ.get("TTS_ENGINE", "auto").strip().lower()
+PIPER_BIN = os.environ.get("PIPER_BIN", "").strip()
+_HERE = os.path.dirname(os.path.abspath(__file__))
+PIPER_MODEL_PATH = os.environ.get("PIPER_MODEL_PATH", "").strip() or os.path.join(_HERE, "piper", "pt_PT-tugão-medium.onnx")
+API_TOKEN = os.environ.get("API_TOKEN", "").strip()
+TTS_MAX_CHARS = int(os.environ.get("TTS_MAX_CHARS", "800000"))
+TTS_JOB_TTL = int(os.environ.get("JOB_TTL_MINUTES", "30")) * 60
+TTS_MAX_SECONDS = int(os.environ.get("TTS_MAX_SECONDS", "10800"))
+TTS_SEG = 2500  # caracteres por bloco (RAM baixa e progresso fino)
+EDGE_VOICES = {"raquel": "pt-PT-RaquelNeural", "duarte": "pt-PT-DuarteNeural"}
+TTS_ACTIVE: dict[str, str] = {}  # ip -> job em curso (uma conversão de cada vez por utilizador)
+
+
+def piper_cmd() -> list[str] | None:
+    if PIPER_BIN:
+        return [PIPER_BIN]
+    if importlib.util.find_spec("piper"):
+        return [sys.executable, "-m", "piper"]
+    w = shutil.which("piper")
+    return [w] if w else None
+
+
+def piper_ok() -> bool:
+    return TTS_ENGINE in ("piper", "auto") and piper_cmd() is not None and os.path.isfile(PIPER_MODEL_PATH)
+
+
+def edge_ok() -> bool:
+    return TTS_ENGINE in ("edge", "auto") and importlib.util.find_spec("edge_tts") is not None
+
+
+def ffmpeg_ok() -> bool:
+    return shutil.which("ffmpeg") is not None
+
+
+def tts_auth(request: Request):
+    if API_TOKEN and request.headers.get("x-api-token", "") != API_TOKEN:
+        raise HTTPException(401, "Token em falta ou errado (API_TOKEN).")
+
+
+def tts_engine_for(voice: str) -> str:
+    """Motor para a voz pedida: tugao → Piper; raquel/duarte → edge-tts. Sem o motor → erro (o site usa o browser)."""
+    v = (voice or "tugao").lower()
+    if v in EDGE_VOICES:
+        if edge_ok():
+            return "edge"
+        raise HTTPException(503, "Voz online (edge-tts) desativada neste servidor.")
+    if piper_ok():
+        return "piper"
+    raise HTTPException(503, "Piper não está instalado neste servidor (falta o programa ou a voz PT-PT).")
+
+
+def split_text(text: str, size: int = TTS_SEG) -> list[str]:
+    """Divide em blocos ≤ size, cortando em fim de frase/parágrafo."""
+    text = re.sub(r"[ \t]+", " ", text).strip()
+    out, cur = [], ""
+    for part in re.split(r"(?<=[.!?…:;])\s+|\n{2,}", text):
+        part = part.strip()
+        if not part:
+            continue
+        while len(part) > size:  # frase enorme sem pontuação
+            cut = part.rfind(" ", 0, size) or size
+            out.append(part[:cut]); part = part[cut:].strip()
+        if len(cur) + len(part) + 1 > size and cur:
+            out.append(cur); cur = part
+        else:
+            cur = f"{cur} {part}".strip()
+    if cur:
+        out.append(cur)
+    return out
+
+
+async def _proc(job, cmd, stdin: bytes | None = None, timeout: float = 900):
+    p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE if stdin is not None else None,
+                                             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, **NO_WINDOW)
+    if job is not None:
+        job["proc"] = p
+    try:
+        _, err = await asyncio.wait_for(p.communicate(stdin), timeout)
+    except asyncio.TimeoutError:
+        p.kill()
+        raise RuntimeError("A síntese demorou demasiado.")
+    if p.returncode != 0:
+        lines = (err or b"").decode(errors="ignore").strip().splitlines()
+        raise RuntimeError(lines[-1] if lines else "Falha na síntese.")
+
+
+async def synth_block(job, engine: str, voice: str, text: str, out_base: str) -> str:
+    """Sintetiza um bloco; devolve o caminho do ficheiro (wav no Piper, mp3 no edge)."""
+    if engine == "piper":
+        out = out_base + ".wav"
+        await _proc(job, piper_cmd() + ["-m", PIPER_MODEL_PATH, "-f", out], stdin=text.encode("utf-8"))
+        return out
+    import edge_tts  # noqa: PLC0415
+    out = out_base + ".mp3"
+    await asyncio.wait_for(edge_tts.Communicate(text, EDGE_VOICES[voice]).save(out), 300)
+    return out
+
+
+def wav_concat(files: list[str], out: str) -> float:
+    """Junta WAVs (mesmo formato) sem ffmpeg; devolve a duração em segundos."""
+    frames, rate = 0, 1
+    with wave.open(out, "wb") as w:
+        for i, f in enumerate(files):
+            with wave.open(f, "rb") as r:
+                if i == 0:
+                    w.setparams(r.getparams())
+                rate = r.getframerate()
+                n = r.getnframes(); w.writeframes(r.readframes(n)); frames += n
+    return frames / rate if files else 0.0
+
+
+async def media_duration(path: str) -> float:
+    if path.endswith(".wav"):
+        with wave.open(path, "rb") as r:
+            return r.getnframes() / r.getframerate()
+    p = await asyncio.create_subprocess_exec("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path,
+                                             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, **NO_WINDOW)
+    return float((await p.communicate())[0].decode().strip() or 0)
+
+
+def _meta_escape(v: str) -> str:
+    return re.sub(r"([=;#\\\n])", r"\\\1", v)
+
+
+class TtsChapter(BaseModel):
+    title: str = ""
+    text: str
+
+
+class TtsJobReq(BaseModel):
+    title: str = "Audiobook"
+    voice: str = "tugao"            # tugao (Piper) | raquel | duarte (edge-tts, online)
+    format: str = "mp3"             # mp3 | m4b | wav
+    bitrate: int = 64               # 64 (MODO BUNKER) | 128 (QUALIDADE)
+    channels: int = 1               # 1 mono | 2 estéreo
+    chapters: list[TtsChapter]
+
+
+class TtsPreviewReq(BaseModel):
+    text: str
+    voice: str = "tugao"
+
+
+async def tts_worker(job_id: str, req: TtsJobReq, engine: str):
+    job = JOBS[job_id]
+    d = job["dir"]
+    try:
+        chapters = [c for c in req.chapters if c.text.strip()]
+        blocks = [split_text(c.text) for c in chapters]
+        total = sum(len(b) for b in blocks) or 1
+        done = 0
+        ch_files, ch_meta = [], []
+        for ci, (c, bl) in enumerate(zip(chapters, blocks)):
+            parts = []
+            for bi, txt in enumerate(bl):
+                if job.get("cancel"):
+                    return
+                setp(job, 2 + done / total * 88, f"Síntese capítulo {ci + 1}/{len(chapters)}", c.title or "")
+                parts.append(await synth_block(job, engine, req.voice, txt, os.path.join(d, f"c{ci:03d}_{bi:04d}")))
+                done += 1
+            ch_out = os.path.join(d, f"cap{ci:03d}" + (".wav" if engine == "piper" else ".mp3"))
+            if engine == "piper":
+                wav_concat(parts, ch_out)
+            elif ffmpeg_ok():
+                lst = os.path.join(d, f"cap{ci:03d}.txt")
+                with open(lst, "w", encoding="utf-8") as fh:
+                    fh.writelines(f"file '{os.path.basename(x)}'\n" for x in parts)
+                await _proc(job, ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", ch_out])
+            else:
+                with open(ch_out, "wb") as fo:
+                    for x in parts:
+                        with open(x, "rb") as fi:
+                            fo.write(fi.read())
+            for x in parts:
+                if x != ch_out:
+                    os.remove(x)
+            ch_files.append(ch_out)
+            ch_meta.append({"title": c.title or f"Capítulo {ci + 1}", "dur": await media_duration(ch_out) if (engine == "piper" or ffmpeg_ok()) else 0})
+        setp(job, 92, "A juntar áudio…")
+        name = safe_name(req.title, "audiobook")
+        fmt = req.format if req.format in ("mp3", "m4b", "wav") else "mp3"
+        if not ffmpeg_ok():
+            fmt = "wav" if engine == "piper" else "mp3"  # sem ffmpeg: o que der sem converter
+        out = os.path.join(d, f"livro.{fmt}")
+        if not ffmpeg_ok():
+            if engine == "piper":
+                wav_concat(ch_files, out)
+            else:
+                with open(out, "wb") as fo:
+                    for x in ch_files:
+                        with open(x, "rb") as fi:
+                            fo.write(fi.read())
+        else:
+            lst = os.path.join(d, "livro.txt")
+            with open(lst, "w", encoding="utf-8") as fh:
+                fh.writelines(f"file '{os.path.basename(x)}'\n" for x in ch_files)
+            ac = "2" if req.channels == 2 else "1"
+            br = f"{128 if req.bitrate >= 128 else 64}k"
+            args = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst]
+            if fmt == "m4b":
+                meta = os.path.join(d, "meta.txt")
+                t0 = 0.0
+                with open(meta, "w", encoding="utf-8") as fh:
+                    fh.write(f";FFMETADATA1\ntitle={_meta_escape(req.title)}\nartist=Tape-pB\ngenre=Audiobook\n")
+                    for m in ch_meta:
+                        t1 = t0 + m["dur"]
+                        fh.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int(t1 * 1000)}\ntitle={_meta_escape(m['title'])}\n")
+                        t0 = t1
+                args += ["-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-map", "0:a", "-c:a", "aac", "-b:a", br, "-ac", ac, "-movflags", "+faststart", "-f", "mp4"]
+            elif fmt == "mp3":
+                args += ["-c:a", "libmp3lame", "-b:a", br, "-ac", ac, "-metadata", f"title={req.title}", "-metadata", "artist=Tape-pB"]
+            else:
+                args += ["-ac", ac]
+            await _proc(job, args + [out], timeout=TTS_MAX_SECONDS)
+        for x in ch_files:
+            os.remove(x)
+        start, chaps = 0.0, []
+        for m in ch_meta:
+            chaps.append({"title": m["title"], "start": round(start, 2)}); start += m["dur"]
+        job.update(file=out, name=f"{name}.{fmt}", status="done", pct=100, phase="Pronto", done_at=time.time(),
+                   manifest={"title": req.title, "format": fmt, "duration": round(start, 2), "chapters": chaps, "engine": engine, "voice": req.voice})
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        job.update(status="error", error=str(e) or "Falha na síntese.", done_at=time.time())
+    finally:
+        if TTS_ACTIVE.get(job.get("ip")) == job_id:
+            TTS_ACTIVE.pop(job.get("ip"), None)
+
+
+@app.get("/tts/health")
+async def tts_health():
+    return {
+        "status": "ok", "host": "pc" if COOKIES_BROWSER else "cloud", "engine": TTS_ENGINE,
+        "piper": piper_ok(), "edge": edge_ok(), "ffmpeg": ffmpeg_ok(), "token": bool(API_TOKEN),
+        "voices": [v for v, ok in (("tugao", piper_ok()), ("raquel", edge_ok()), ("duarte", edge_ok())) if ok],
+        "max_chars": TTS_MAX_CHARS,
+    }
+
+
+@app.post("/tts/preview")
+async def tts_preview(req: TtsPreviewReq, request: Request):
+    """Pré-escuta (~10–15 s): devolve o áudio dos primeiros ~220 caracteres."""
+    tts_auth(request)
+    engine = tts_engine_for(req.voice)
+    text = req.text.strip()[:400]
+    m = re.match(r"^(.{120,260}?[.!?…])\s", text + " ", re.S)
+    text = (m.group(1) if m else text[:240]).strip()
+    if not text:
+        raise HTTPException(400, "Sem texto.")
+    d = os.path.join(TMP, "prev-" + uuid.uuid4().hex)
+    os.makedirs(d, exist_ok=True)
+    try:
+        f = await synth_block(None, engine, req.voice, text, os.path.join(d, "p"))
+        if f.endswith(".wav") and ffmpeg_ok():
+            mp3 = os.path.join(d, "p.mp3")
+            await _proc(None, ["ffmpeg", "-y", "-i", f, "-c:a", "libmp3lame", "-b:a", "64k", "-ac", "1", mp3]); f = mp3
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        shutil.rmtree(d, ignore_errors=True)
+        raise HTTPException(500, str(e) or "Falha na pré-escuta.")
+    return FileResponse(f, media_type="audio/mpeg" if f.endswith(".mp3") else "audio/wav",
+                        background=BackgroundTask(shutil.rmtree, d, True))
+
+
+@app.post("/tts/job")
+async def tts_job(req: TtsJobReq, request: Request):
+    tts_auth(request)
+    engine = tts_engine_for(req.voice)
+    chars = sum(len(c.text) for c in req.chapters)
+    if not chars:
+        raise HTTPException(400, "Sem texto para converter.")
+    if chars > TTS_MAX_CHARS:
+        raise HTTPException(413, f"Texto demasiado grande ({chars} caracteres; máximo {TTS_MAX_CHARS}).")
+    ip = get_client_ip(request)
+    old = TTS_ACTIVE.get(ip)
+    if old and JOBS.get(old, {}).get("status") == "running":
+        raise HTTPException(429, "Já tens um audiobook a converter. Espera ou cancela.")
+    job_id = uuid.uuid4().hex
+    d = os.path.join(TMP, job_id)
+    os.makedirs(d, exist_ok=True)
+    JOBS[job_id] = {"status": "running", "pct": 0, "phase": "A preparar…", "detail": "", "error": "", "name": "",
+                    "dir": d, "created": time.time(), "ip": ip, "format": "tts", "ttl": TTS_JOB_TTL, "max": TTS_MAX_SECONDS}
+    TTS_ACTIVE[ip] = job_id
+    JOBS[job_id]["task"] = asyncio.create_task(tts_worker(job_id, req, engine))
+    return {"job_id": job_id, "engine": engine}
+
+
 @app.on_event("startup")
 async def janitor():
     if not COOKIES_BROWSER:
@@ -1190,9 +1490,9 @@ async def janitor():
         while True:
             now = time.time()
             for jid, j in list(JOBS.items()):
-                if now - j.get("done_at", j["created"]) > TTL and j["status"] != "running":
+                if now - j.get("done_at", j["created"]) > j.get("ttl", TTL) and j["status"] != "running":
                     cleanup(jid)
-                elif now - j["created"] > MAX_SECONDS + TTL:
+                elif now - j["created"] > j.get("max", MAX_SECONDS) + TTL:
                     await cancel(jid)
             for ip in list(REQ_HISTORY.keys()):
                 REQ_HISTORY[ip] = [t for t in REQ_HISTORY[ip] if now - t < 60]

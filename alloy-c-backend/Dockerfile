@@ -22,11 +22,17 @@ RUN pip install --upgrade pip && \
     fastapi \
     "uvicorn[standard]" \
     pydantic \
-    playwright && \
+    playwright \
+    edge-tts && \
     pip install -U "yt-dlp[default]" && \
     playwright install chromium --with-deps
 
 COPY . .
+
+# Tape-pB: Piper offline no Render é opcional (o plano gratuito tem pouca RAM). Com WITH_PIPER=1
+# instala o piper-tts e a voz PT-PT (~63 MB). Sem ele, TTS_ENGINE=auto usa o edge-tts (online).
+ARG WITH_PIPER=0
+RUN if [ "$WITH_PIPER" = "1" ]; then bash local/setup_piper_pt.sh python; fi
 
 # Não correr como root
 RUN useradd -m app && mkdir -p /tmp/alloy && chown -R app /app /ms-playwright /tmp/alloy
