@@ -26,8 +26,18 @@ export function cleanText(raw) {
   s = s.replace(/([^\n.!?:;…»"”)\]])\n(?!\n)(?=\S)/gu, '$1 ');      // quebras dentro do parágrafo
   s = s.replace(/\n{3,}/g, '\n\n');                                // mantém a pausa entre parágrafos
   for (const [re, rep] of ABBR) s = s.replace(re, rep);
+  // leitura em voz alta: pontuação repetida, símbolos e horas (a pontuação normal fica: guia a entoação)
+  s = s.replace(/\[(?:voz|pausa)\s*:[^\]]*\]/gi, ' ')                          // marcações internas: nunca são lidas
+    .replace(/!{2,}/g, '!').replace(/\?{2,}/g, '?').replace(/([?!])[?!]+/g, '$1').replace(/\.{4,}|\.\s\.\s\./g, '…').replace(/\.{3}/g, '…')
+    .replace(/(\d+(?:[.,]\d+)?)\s?%/g, '$1 por cento').replace(/€\s?(\d[\d.,]*)/g, '$1 euros').replace(/(\d[\d.,]*)\s?€/g, '$1 euros')
+    .replace(/\s&\s/g, ' e ').replace(/\b([01]?\d|2[0-3])h([0-5]\d)\b/g, '$1 horas e $2').replace(/\b([01]?\d|2[0-3])h\b/g, '$1 horas')
+    .replace(/[ \t]{2,}/g, ' ');
   return s.trim();
 }
+const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+const roman = (r) => { let n = 0; const a = [...r.toLowerCase()].map((c) => ROMAN[c]); a.forEach((v, i) => { n += v < (a[i + 1] || 0) ? -v : v; }); return n; };
+// "Capítulo IV — O Abrigo" → "Capítulo 4 — O Abrigo" (a voz não lê numeração romana)
+export const titleForSpeech = (tl) => tl.replace(/^((?:cap[ií]tulo|parte|livro|sec[çc][ãa]o|chapter)\s+)([ivxlcdm]+)\b/i, (m, a, r) => `${a}${roman(r)}`).replace(/^([ivxlcdm]+)\.\s+/i, (m, r) => `${roman(r)}. `);
 
 // cabeçalhos/rodapés repetidos: linhas que aparecem no topo/fundo de muitas páginas
 function stripRunning(pages) {
@@ -52,7 +62,7 @@ export function splitChapters(text, title = '') {
     else cur.parts.push(line);
   }
   out.push(cur);
-  let ch = out.map((c) => ({ title: c.title, text: c.parts.join('\n\n').trim() })).filter((c) => c.text);
+  let ch = out.map((c) => ({ title: titleForSpeech(c.title), text: c.parts.join('\n\n').trim() })).filter((c) => c.text);
   if (ch.length < 2) ch = blocks(text, title);
   return ch;
 }
@@ -126,7 +136,7 @@ async function readPdf(file, name, onProgress) {
       marks.sort((a, b) => a.page - b.page);
       if (marks.length >= 2) {
         if (marks[0].page > 0) marks.unshift({ title: t('Início'), page: 0 });
-        chapters = marks.map((m, k) => ({ title: m.title, text: clean.slice(m.page, k + 1 < marks.length ? Math.max(m.page + 1, marks[k + 1].page) : clean.length).join('\n\n').trim() })).filter((c) => c.text);
+        chapters = marks.map((m, k) => ({ title: titleForSpeech(m.title), text: clean.slice(m.page, k + 1 < marks.length ? Math.max(m.page + 1, marks[k + 1].page) : clean.length).join('\n\n').trim() })).filter((c) => c.text);
       }
     }
     if (chapters.length < 2) chapters = splitChapters(clean.join('\n\n'), title);

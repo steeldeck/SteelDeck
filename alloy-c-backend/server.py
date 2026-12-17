@@ -1185,24 +1185,38 @@ async def cancel(job_id: str):
 
 
 # ---------- Tape-pB: texto → audiobook ----------
-# Motores: Piper (offline, CPU; o texto nunca sai do PC) e edge-tts (online: o texto vai para a Microsoft).
-# A extração do PDF e a limpeza do texto são feitas no site (pdf.js); aqui chegam capítulos já limpos.
-# Variáveis: TTS_ENGINE=piper|edge|auto · PIPER_BIN · PIPER_MODEL_PATH · API_TOKEN · TTS_MAX_CHARS ·
-#            JOB_TTL_MINUTES · TTS_MAX_SECONDS (ver .env.example)
+# Motores (adaptadores), todos sem chave de API:
+#   kokoro — Kokoro-82M (kokoro-onnx, Apache-2.0), offline no CPU: voz de SENHORA (pf_dora) e de HOMEM (pm_alex), sotaque PT-BR.
+#   piper  — Piper (pt_PT-tugão-medium), offline no CPU: voz "Tugão", PT-PT (o modelo não indica o género).
+#   edge   — edge-tts, ONLINE (o texto vai para a Microsoft): Raquel (senhora) e Duarte (homem), PT-PT.
+# Vozes verificadas e mapeadas em voices.json (senhora/homem por motor). A extração do PDF e a limpeza do texto
+# são feitas no site (pdf.js); aqui chegam capítulos limpos, divididos em parágrafos ("\n\n").
+# Narração: pausas entre parágrafos e capítulos, título do capítulo lido, micro-fades nas junções e volume
+# normalizado (loudnorm) para não haver saltos entre vozes.
+# Variáveis: TTS_ENGINE · PIPER_BIN · PIPER_MODEL_PATH · KOKORO_MODEL_PATH · KOKORO_VOICES_PATH · API_TOKEN ·
+#            TTS_MAX_CHARS · JOB_TTL_MINUTES · TTS_MAX_SECONDS · TTS_PAUSE_PARAGRAPH · TTS_PAUSE_CHAPTER (ver .env.example)
+import array  # noqa: E402
 import importlib.util  # noqa: E402
 import wave  # noqa: E402
 
-TTS_ENGINE = os.environ.get("TTS_ENGINE", "auto").strip().lower()
+TTS_ENGINE = os.environ.get("TTS_ENGINE", "auto").strip().lower()  # auto | kokoro | piper | edge (só esse motor)
 PIPER_BIN = os.environ.get("PIPER_BIN", "").strip()
 _HERE = os.path.dirname(os.path.abspath(__file__))
 PIPER_MODEL_PATH = os.environ.get("PIPER_MODEL_PATH", "").strip() or os.path.join(_HERE, "piper", "pt_PT-tugão-medium.onnx")
+KOKORO_MODEL_PATH = os.environ.get("KOKORO_MODEL_PATH", "").strip() or os.path.join(_HERE, "kokoro", "kokoro-v1.0.int8.onnx")
+KOKORO_VOICES_PATH = os.environ.get("KOKORO_VOICES_PATH", "").strip() or os.path.join(_HERE, "kokoro", "voices-v1.0.bin")
 API_TOKEN = os.environ.get("API_TOKEN", "").strip()
 TTS_MAX_CHARS = int(os.environ.get("TTS_MAX_CHARS", "800000"))
 TTS_JOB_TTL = int(os.environ.get("JOB_TTL_MINUTES", "30")) * 60
 TTS_MAX_SECONDS = int(os.environ.get("TTS_MAX_SECONDS", "10800"))
-TTS_SEG = 2500  # caracteres por bloco (RAM baixa e progresso fino)
-EDGE_VOICES = {"raquel": "pt-PT-RaquelNeural", "duarte": "pt-PT-DuarteNeural"}
-TTS_ACTIVE: dict[str, str] = {}  # ip -> job em curso (uma conversão de cada vez por utilizador)
+PAUSE_PARAGRAPH = float(os.environ.get("TTS_PAUSE_PARAGRAPH", "0.65"))
+PAUSE_CHAPTER = float(os.environ.get("TTS_PAUSE_CHAPTER", "2.0"))
+TTS_SEG = 1200  # caracteres por bloco (parágrafos inteiros; RAM baixa e progresso fino)
+RATE = 24000    # todo o áudio é juntado a 24 kHz mono 16-bit
+TTS_ACTIVE: dict[str, str] = {}
+
+with open(os.path.join(_HERE, "voices.json"), encoding="utf-8") as _fh:
+    VOICES = json.load(_fh)["voices"]  # id -> {engine, gender, lang, model_voice, private}
 
 
 def piper_cmd() -> list[str] | None:
@@ -1214,16 +1228,32 @@ def piper_cmd() -> list[str] | None:
     return [w] if w else None
 
 
+def _engine_on(name: str) -> bool:
+    return TTS_ENGINE in ("auto", name)
+
+
 def piper_ok() -> bool:
-    return TTS_ENGINE in ("piper", "auto") and piper_cmd() is not None and os.path.isfile(PIPER_MODEL_PATH)
+    return _engine_on("piper") and piper_cmd() is not None and os.path.isfile(PIPER_MODEL_PATH)
+
+
+def kokoro_ok() -> bool:
+    return (_engine_on("kokoro") and importlib.util.find_spec("kokoro_onnx") is not None
+            and os.path.isfile(KOKORO_MODEL_PATH) and os.path.isfile(KOKORO_VOICES_PATH))
 
 
 def edge_ok() -> bool:
-    return TTS_ENGINE in ("edge", "auto") and importlib.util.find_spec("edge_tts") is not None
+    return _engine_on("edge") and importlib.util.find_spec("edge_tts") is not None
 
 
 def ffmpeg_ok() -> bool:
     return shutil.which("ffmpeg") is not None
+
+
+ENGINE_OK = {"kokoro": kokoro_ok, "piper": piper_ok, "edge": edge_ok}
+
+
+def voices_available() -> list[str]:
+    return [v for v, d in VOICES.items() if ENGINE_OK[d["engine"]]()]
 
 
 def tts_auth(request: Request):
@@ -1231,36 +1261,63 @@ def tts_auth(request: Request):
         raise HTTPException(401, "Token em falta ou errado (API_TOKEN).")
 
 
-def tts_engine_for(voice: str) -> str:
-    """Motor para a voz pedida: tugao → Piper; raquel/duarte → edge-tts. Sem o motor → erro (o site usa o browser)."""
-    v = (voice or "tugao").lower()
-    if v in EDGE_VOICES:
-        if edge_ok():
-            return "edge"
-        raise HTTPException(503, "Voz online (edge-tts) desativada neste servidor.")
-    if piper_ok():
-        return "piper"
-    raise HTTPException(503, "Piper não está instalado neste servidor (falta o programa ou a voz PT-PT).")
+def tts_voice(voice: str) -> dict:
+    d = VOICES.get((voice or "").lower())
+    if not d:
+        raise HTTPException(400, f"Voz desconhecida: {voice}")
+    if not ENGINE_OK[d["engine"]]():
+        raise HTTPException(503, f"A voz {voice} ({d['engine']}) não está instalada neste servidor.")
+    return d
 
 
-def split_text(text: str, size: int = TTS_SEG) -> list[str]:
-    """Divide em blocos ≤ size, cortando em fim de frase/parágrafo."""
-    text = re.sub(r"[ \t]+", " ", text).strip()
-    out, cur = [], ""
-    for part in re.split(r"(?<=[.!?…:;])\s+|\n{2,}", text):
-        part = part.strip()
-        if not part:
+# ---------- texto → blocos ----------
+_TAG = re.compile(r"\[(?:voz|pausa)\s*:[^\]]*\]", re.I)  # marcações internas: nunca chegam ao motor (não são lidas)
+
+
+def paragraphs(text: str) -> list[str]:
+    return [re.sub(r"\s+", " ", _TAG.sub("", p)).strip() for p in re.split(r"\n\s*\n", text) if _TAG.sub("", p).strip()]
+
+
+def blocks_of(text: str, size: int = TTS_SEG) -> list[str]:
+    """Agrupa parágrafos inteiros em blocos ≤ size; um parágrafo enorme divide-se em frases completas."""
+    out = []
+    for p in paragraphs(text):
+        if len(p) <= size:
+            out.append(p)
             continue
-        while len(part) > size:  # frase enorme sem pontuação
-            cut = part.rfind(" ", 0, size) or size
-            out.append(part[:cut]); part = part[cut:].strip()
-        if len(cur) + len(part) + 1 > size and cur:
-            out.append(cur); cur = part
-        else:
-            cur = f"{cur} {part}".strip()
-    if cur:
-        out.append(cur)
+        cur = ""
+        for s in re.split(r"(?<=[.!?…])\s+", p):
+            while len(s) > size:  # frase sem pontuação
+                cut = s.rfind(" ", 0, size) or size
+                out.append((cur + " " + s[:cut]).strip()); cur = ""; s = s[cut:].strip()
+            if cur and len(cur) + len(s) + 1 > size:
+                out.append(cur); cur = s
+            else:
+                cur = f"{cur} {s}".strip()
+        if cur:
+            out.append(cur)
     return out
+
+
+# ---------- motores ----------
+_kokoro = {"inst": None}
+_kokoro_lock = threading.Lock()
+
+
+def _kokoro_synth(text: str, model_voice: str, speed: float):
+    with _kokoro_lock:  # um modelo carregado (≈300 MB de RAM) e uma síntese de cada vez
+        if _kokoro["inst"] is None:
+            from kokoro_onnx import Kokoro  # noqa: PLC0415
+            _kokoro["inst"] = Kokoro(KOKORO_MODEL_PATH, KOKORO_VOICES_PATH)
+        samples, sr = _kokoro["inst"].create(text, voice=model_voice, speed=speed, lang="pt-br")
+    return samples, sr
+
+
+def _write_wav_float(path: str, samples, sr: int):
+    import numpy as np  # noqa: PLC0415 (vem com o kokoro-onnx)
+    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(pcm)
 
 
 async def _proc(job, cmd, stdin: bytes | None = None, timeout: float = 900):
@@ -1278,18 +1335,24 @@ async def _proc(job, cmd, stdin: bytes | None = None, timeout: float = 900):
         raise RuntimeError(lines[-1] if lines else "Falha na síntese.")
 
 
-async def synth_block(job, engine: str, voice: str, text: str, out_base: str) -> str:
-    """Sintetiza um bloco; devolve o caminho do ficheiro (wav no Piper, mp3 no edge)."""
-    if engine == "piper":
+async def synth_block(job, voice: dict, text: str, out_base: str, speed: float = 1.0) -> str:
+    """Sintetiza um bloco com a voz pedida; devolve o ficheiro (wav no kokoro/piper, mp3 no edge)."""
+    eng = voice["engine"]
+    if eng == "kokoro":
         out = out_base + ".wav"
-        await _proc(job, piper_cmd() + ["-m", PIPER_MODEL_PATH, "-f", out], stdin=text.encode("utf-8"))
+        samples, sr = await asyncio.to_thread(_kokoro_synth, text, voice["model_voice"], max(0.5, min(2.0, speed)))
+        await asyncio.to_thread(_write_wav_float, out, samples, sr)
+        return out
+    if eng == "piper":
+        out = out_base + ".wav"
+        await _proc(job, piper_cmd() + ["-m", PIPER_MODEL_PATH, "-f", out, "--length-scale", f"{1 / max(0.5, speed):.3f}"], stdin=text.encode("utf-8"))
         return out
     import edge_tts  # noqa: PLC0415
     out = out_base + ".mp3"
-    # o serviço da Microsoft às vezes fecha a ligação sem áudio (1006): tenta até 3 vezes
-    for attempt in range(3):
+    rate = f"{round((speed - 1) * 100):+d}%"
+    for attempt in range(3):  # o serviço às vezes fecha a ligação sem áudio (1006): tenta até 3 vezes
         try:
-            await asyncio.wait_for(edge_tts.Communicate(text, EDGE_VOICES[voice]).save(out), 300)
+            await asyncio.wait_for(edge_tts.Communicate(text, voice["model_voice"], rate=rate).save(out), 300)
             if os.path.getsize(out) > 0:
                 return out
         except Exception:  # noqa: BLE001
@@ -1299,30 +1362,37 @@ async def synth_block(job, engine: str, voice: str, text: str, out_base: str) ->
     raise RuntimeError("A voz online não respondeu. Tenta outra voz ou mais tarde.")
 
 
-def wav_concat(files: list[str], out: str) -> float:
-    """Junta WAVs (mesmo formato) sem ffmpeg; devolve a duração em segundos."""
-    frames, rate = 0, 1
-    with wave.open(out, "wb") as w:
-        for i, f in enumerate(files):
-            with wave.open(f, "rb") as r:
-                if i == 0:
-                    w.setparams(r.getparams())
-                rate = r.getframerate()
-                n = r.getnframes(); w.writeframes(r.readframes(n)); frames += n
-    return frames / rate if files else 0.0
+# ---------- montagem do áudio (pausas, micro-fades) ----------
+async def to_pcm(job, path: str) -> tuple[array.array, int]:
+    """Lê um bloco como PCM 16-bit mono. Com ffmpeg tudo passa a 24 kHz; sem ffmpeg só WAV (taxa original)."""
+    if ffmpeg_ok():
+        raw = path + ".raw"
+        await _proc(job, ["ffmpeg", "-y", "-v", "error", "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "s16le", raw])
+        a = array.array("h"); a.frombytes(open(raw, "rb").read()); os.remove(raw)
+        return a, RATE
+    with wave.open(path, "rb") as r:
+        a = array.array("h"); a.frombytes(r.readframes(r.getnframes()))
+        return a, r.getframerate()
 
 
-async def media_duration(path: str) -> float:
-    if path.endswith(".wav"):
-        with wave.open(path, "rb") as r:
-            return r.getnframes() / r.getframerate()
-    p = await asyncio.create_subprocess_exec("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path,
-                                             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, **NO_WINDOW)
-    return float((await p.communicate())[0].decode().strip() or 0)
+def fade(a: array.array, sr: int, ms: float = 18.0):
+    """Micro-fade de entrada e saída (evita estalos nas junções com silêncio)."""
+    n = min(len(a) // 2, int(sr * ms / 1000))
+    for i in range(n):
+        g = i / n
+        a[i] = int(a[i] * g); a[-1 - i] = int(a[-1 - i] * g)
+    return a
 
 
-def _meta_escape(v: str) -> str:
-    return re.sub(r"([=;#\\\n])", r"\\\1", v)
+def trim(a: array.array, sr: int, thr: int = 300) -> array.array:
+    """Corta silêncio a mais no início/fim do bloco (as pausas passam a ser só as configuradas)."""
+    i, j = 0, len(a)
+    while i < j and abs(a[i]) < thr:
+        i += 1
+    while j > i and abs(a[j - 1]) < thr:
+        j -= 1
+    pad = int(sr * 0.06)
+    return a[max(0, i - pad):min(len(a), j + pad)]
 
 
 class TtsChapter(BaseModel):
@@ -1332,96 +1402,90 @@ class TtsChapter(BaseModel):
 
 class TtsJobReq(BaseModel):
     title: str = "Audiobook"
-    voice: str = "tugao"            # tugao (Piper) | raquel | duarte (edge-tts, online)
-    format: str = "mp3"             # mp3 | m4b | wav
-    bitrate: int = 64               # 64 (MODO BUNKER) | 128 (QUALIDADE)
-    channels: int = 1               # 1 mono | 2 estéreo
+    voice: str = "dora"           # ver voices.json: dora/alex (kokoro), tugao (piper), raquel/duarte (edge)
+    format: str = "mp3"           # mp3 | m4b | wav
+    bitrate: int = 64             # 64 (MODO BUNKER) | 128 (QUALIDADE)
+    channels: int = 1             # 1 mono | 2 estéreo
+    speed: float = 1.0            # ritmo de narração (0.8–1.2; audiobooks soam bem a 0.92–1.0)
+    read_titles: bool = True      # lê o título de cada capítulo
+    pause_paragraph: float = PAUSE_PARAGRAPH
+    pause_chapter: float = PAUSE_CHAPTER
     chapters: list[TtsChapter]
 
 
 class TtsPreviewReq(BaseModel):
     text: str
-    voice: str = "tugao"
+    voice: str = "dora"
+    speed: float = 1.0
 
 
-async def tts_worker(job_id: str, req: TtsJobReq, engine: str):
+async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
     job = JOBS[job_id]
     d = job["dir"]
     try:
         chapters = [c for c in req.chapters if c.text.strip()]
-        blocks = [split_text(c.text) for c in chapters]
-        total = sum(len(b) for b in blocks) or 1
-        done = 0
-        ch_files, ch_meta = [], []
-        for ci, (c, bl) in enumerate(zip(chapters, blocks)):
-            parts = []
-            for bi, txt in enumerate(bl):
-                if job.get("cancel"):
-                    return
-                setp(job, 2 + done / total * 88, f"Síntese capítulo {ci + 1}/{len(chapters)}", c.title or "")
-                parts.append(await synth_block(job, engine, req.voice, txt, os.path.join(d, f"c{ci:03d}_{bi:04d}")))
-                done += 1
-            ch_out = os.path.join(d, f"cap{ci:03d}" + (".wav" if engine == "piper" else ".mp3"))
-            if engine == "piper":
-                wav_concat(parts, ch_out)
-            elif ffmpeg_ok():
-                lst = os.path.join(d, f"cap{ci:03d}.txt")
-                with open(lst, "w", encoding="utf-8") as fh:
-                    fh.writelines(f"file '{os.path.basename(x)}'\n" for x in parts)
-                await _proc(job, ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", ch_out])
+        plans = []
+        for c in chapters:
+            bl = blocks_of(c.text)
+            if req.read_titles and c.title.strip():
+                bl = [("T", re.sub(r"\s+", " ", c.title).strip().rstrip(".") + ".")] + [("P", b) for b in bl]
             else:
-                with open(ch_out, "wb") as fo:
-                    for x in parts:
-                        with open(x, "rb") as fi:
-                            fo.write(fi.read())
-            for x in parts:
-                if x != ch_out:
-                    os.remove(x)
-            ch_files.append(ch_out)
-            ch_meta.append({"title": c.title or f"Capítulo {ci + 1}", "dur": await media_duration(ch_out) if (engine == "piper" or ffmpeg_ok()) else 0})
-        setp(job, 92, "A juntar áudio…")
+                bl = [("P", b) for b in bl]
+            plans.append(bl)
+        total = sum(len(p) for p in plans) or 1
+        done = 0
+        pp = max(0.0, min(3.0, req.pause_paragraph)); pc = max(0.0, min(6.0, req.pause_chapter))
+        raw_path = os.path.join(d, "livro.raw")
+        sr_all = None; frames = 0; ch_meta = []
+        with open(raw_path, "wb") as fo:
+            for ci, (c, plan) in enumerate(zip(chapters, plans)):
+                start = frames
+                for bi, (kind, txt) in enumerate(plan):
+                    if job.get("cancel"):
+                        return
+                    setp(job, 2 + done / total * 86, f"Síntese capítulo {ci + 1}/{len(chapters)}", c.title or "")
+                    f = await synth_block(job, voice, txt, os.path.join(d, f"b{ci:03d}_{bi:04d}"), req.speed)
+                    a, sr = await to_pcm(job, f); os.remove(f)
+                    sr_all = sr_all or sr
+                    a = fade(trim(a, sr), sr)
+                    gap = (1.1 if kind == "T" else pp) if bi < len(plan) - 1 else (pc if ci < len(chapters) - 1 else 0.0)
+                    a.extend([0] * int(sr * gap))
+                    fo.write(a.tobytes()); frames += len(a); done += 1
+                ch_meta.append({"title": c.title or f"Capítulo {ci + 1}", "start": round(start / (sr_all or RATE), 2)})
+        sr_all = sr_all or RATE
+        duration = frames / sr_all
+        setp(job, 90, "A juntar áudio…")
         name = safe_name(req.title, "audiobook")
         fmt = req.format if req.format in ("mp3", "m4b", "wav") else "mp3"
         if not ffmpeg_ok():
-            fmt = "wav" if engine == "piper" else "mp3"  # sem ffmpeg: o que der sem converter
+            fmt = "wav"
         out = os.path.join(d, f"livro.{fmt}")
         if not ffmpeg_ok():
-            if engine == "piper":
-                wav_concat(ch_files, out)
-            else:
-                with open(out, "wb") as fo:
-                    for x in ch_files:
-                        with open(x, "rb") as fi:
-                            fo.write(fi.read())
+            with wave.open(out, "wb") as w, open(raw_path, "rb") as fi:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr_all); w.writeframes(fi.read())
         else:
-            lst = os.path.join(d, "livro.txt")
-            with open(lst, "w", encoding="utf-8") as fh:
-                fh.writelines(f"file '{os.path.basename(x)}'\n" for x in ch_files)
             ac = "2" if req.channels == 2 else "1"
             br = f"{128 if req.bitrate >= 128 else 64}k"
-            args = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst]
+            args = ["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(sr_all), "-ac", "1", "-i", raw_path]
+            norm = ["-af", "loudnorm=I=-18:TP=-1.5:LRA=11"]  # volume uniforme (voz falada)
             if fmt == "m4b":
                 meta = os.path.join(d, "meta.txt")
-                t0 = 0.0
                 with open(meta, "w", encoding="utf-8") as fh:
                     fh.write(f";FFMETADATA1\ntitle={_meta_escape(req.title)}\nartist=Tape-pB\ngenre=Audiobook\n")
-                    for m in ch_meta:
-                        t1 = t0 + m["dur"]
-                        fh.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int(t1 * 1000)}\ntitle={_meta_escape(m['title'])}\n")
-                        t0 = t1
-                args += ["-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-map", "0:a", "-c:a", "aac", "-b:a", br, "-ac", ac, "-movflags", "+faststart", "-f", "mp4"]
+                    for k, m in enumerate(ch_meta):
+                        end = ch_meta[k + 1]["start"] if k + 1 < len(ch_meta) else duration
+                        fh.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(m['start'] * 1000)}\nEND={int(end * 1000)}\ntitle={_meta_escape(m['title'])}\n")
+                args += ["-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-map", "0:a", *norm, "-ar", "44100", "-c:a", "aac", "-b:a", br, "-ac", ac, "-movflags", "+faststart", "-f", "mp4"]
             elif fmt == "mp3":
-                args += ["-c:a", "libmp3lame", "-b:a", br, "-ac", ac, "-metadata", f"title={req.title}", "-metadata", "artist=Tape-pB"]
+                args += [*norm, "-ar", "44100", "-c:a", "libmp3lame", "-b:a", br, "-ac", ac, "-metadata", f"title={req.title}", "-metadata", "artist=Tape-pB"]
             else:
-                args += ["-ac", ac]
+                args += [*norm, "-ac", ac]
+            setp(job, 93, "A normalizar o volume…")
             await _proc(job, args + [out], timeout=TTS_MAX_SECONDS)
-        for x in ch_files:
-            os.remove(x)
-        start, chaps = 0.0, []
-        for m in ch_meta:
-            chaps.append({"title": m["title"], "start": round(start, 2)}); start += m["dur"]
+        os.remove(raw_path)
         job.update(file=out, name=f"{name}.{fmt}", status="done", pct=100, phase="Pronto", done_at=time.time(),
-                   manifest={"title": req.title, "format": fmt, "duration": round(start, 2), "chapters": chaps, "engine": engine, "voice": req.voice})
+                   manifest={"title": req.title, "format": fmt, "duration": round(duration, 2), "chapters": ch_meta,
+                             "engine": voice["engine"], "voice": req.voice})
     except asyncio.CancelledError:
         raise
     except Exception as e:  # noqa: BLE001
@@ -1431,33 +1495,62 @@ async def tts_worker(job_id: str, req: TtsJobReq, engine: str):
             TTS_ACTIVE.pop(job.get("ip"), None)
 
 
+def _meta_escape(v: str) -> str:
+    return re.sub(r"([=;#\\\n])", r"\\\1", v)
+
+
+def tts_check() -> dict:
+    """Diagnóstico: o que está instalado e que vozes de senhora/homem estão mesmo disponíveis."""
+    inst = {
+        "ffmpeg": ffmpeg_ok(), "kokoro": kokoro_ok(), "piper": piper_ok(), "edge": edge_ok(),
+        "kokoro_model": os.path.isfile(KOKORO_MODEL_PATH), "piper_model": os.path.isfile(PIPER_MODEL_PATH),
+    }
+    avail = voices_available()
+    by = {g: [v for v in avail if VOICES[v]["gender"] == g] for g in ("female", "male")}
+    missing = []
+    if not inst["kokoro"]:
+        missing.append("Kokoro (senhora/homem offline): local/setup_vozes.ps1 ou local/setup_vozes.sh")
+    if not inst["piper"]:
+        missing.append("Piper (Tugão offline): local/setup_vozes.ps1 ou local/setup_vozes.sh")
+    if not inst["ffmpeg"]:
+        missing.append("ffmpeg (MP3/M4B, pausas e volume): winget install Gyan.FFmpeg / apt install ffmpeg")
+    return {"installed": inst, "voices": {v: VOICES[v] for v in avail}, "female": by["female"], "male": by["male"],
+            "warnings": [f"Sem voz de {'senhora' if g == 'female' else 'homem'} neste servidor." for g in by if not by[g]], "install": missing}
+
+
 @app.get("/tts/health")
 async def tts_health():
+    avail = voices_available()
     return {
         "status": "ok", "host": "pc" if COOKIES_BROWSER else "cloud", "engine": TTS_ENGINE,
-        "piper": piper_ok(), "edge": edge_ok(), "ffmpeg": ffmpeg_ok(), "token": bool(API_TOKEN),
-        "voices": [v for v, ok in (("tugao", piper_ok()), ("raquel", edge_ok()), ("duarte", edge_ok())) if ok],
+        "kokoro": kokoro_ok(), "piper": piper_ok(), "edge": edge_ok(), "ffmpeg": ffmpeg_ok(), "token": bool(API_TOKEN),
+        "voices": avail, "voice_info": {v: {k: VOICES[v][k] for k in ("engine", "gender", "lang", "private")} for v in avail},
         "max_chars": TTS_MAX_CHARS,
     }
+
+
+@app.get("/tts/check")
+async def tts_check_route():
+    return tts_check()
 
 
 @app.post("/tts/preview")
 async def tts_preview(req: TtsPreviewReq, request: Request):
     """Pré-escuta (~10–15 s): devolve o áudio dos primeiros ~220 caracteres."""
     tts_auth(request)
-    engine = tts_engine_for(req.voice)
-    text = req.text.strip()[:400]
-    m = re.match(r"^(.{120,260}?[.!?…])\s", text + " ", re.S)
-    text = (m.group(1) if m else text[:240]).strip()
+    voice = tts_voice(req.voice)
+    text = _TAG.sub("", req.text).strip()[:420]
+    m = re.match(r"^(.{120,280}?[.!?…])\s", text + " ", re.S)
+    text = re.sub(r"\s+", " ", (m.group(1) if m else text[:260])).strip()
     if not text:
         raise HTTPException(400, "Sem texto.")
     d = os.path.join(TMP, "prev-" + uuid.uuid4().hex)
     os.makedirs(d, exist_ok=True)
     try:
-        f = await synth_block(None, engine, req.voice, text, os.path.join(d, "p"))
+        f = await synth_block(None, voice, text, os.path.join(d, "p"), req.speed)
         if f.endswith(".wav") and ffmpeg_ok():
             mp3 = os.path.join(d, "p.mp3")
-            await _proc(None, ["ffmpeg", "-y", "-i", f, "-c:a", "libmp3lame", "-b:a", "64k", "-ac", "1", mp3]); f = mp3
+            await _proc(None, ["ffmpeg", "-y", "-v", "error", "-i", f, "-af", "loudnorm=I=-18:TP=-1.5:LRA=11", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k", "-ac", "1", mp3]); f = mp3
     except HTTPException:
         raise
     except Exception as e:  # noqa: BLE001
@@ -1470,7 +1563,7 @@ async def tts_preview(req: TtsPreviewReq, request: Request):
 @app.post("/tts/job")
 async def tts_job(req: TtsJobReq, request: Request):
     tts_auth(request)
-    engine = tts_engine_for(req.voice)
+    voice = tts_voice(req.voice)
     chars = sum(len(c.text) for c in req.chapters)
     if not chars:
         raise HTTPException(400, "Sem texto para converter.")
@@ -1486,8 +1579,13 @@ async def tts_job(req: TtsJobReq, request: Request):
     JOBS[job_id] = {"status": "running", "pct": 0, "phase": "A preparar…", "detail": "", "error": "", "name": "",
                     "dir": d, "created": time.time(), "ip": ip, "format": "tts", "ttl": TTS_JOB_TTL, "max": TTS_MAX_SECONDS}
     TTS_ACTIVE[ip] = job_id
-    JOBS[job_id]["task"] = asyncio.create_task(tts_worker(job_id, req, engine))
-    return {"job_id": job_id, "engine": engine}
+    JOBS[job_id]["task"] = asyncio.create_task(tts_worker(job_id, req, voice))
+    return {"job_id": job_id, "engine": voice["engine"]}
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--check":
+    print(json.dumps(tts_check(), ensure_ascii=False, indent=2))
+    sys.exit(0)
 
 
 @app.on_event("startup")

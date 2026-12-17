@@ -1,7 +1,7 @@
 // ALLOY-C — 4 ferramentas: extrair áudio, estúdio PDF, limpar histórico e monitor em segundo plano (estado em src/alloy/alloyStore.js)
 import { ArrowLeftRight, Music, FileStack, Trash2, BellRing, Server, GraduationCap, Camera, BookOpen, Siren, Flashlight, SlidersHorizontal, Headphones, KeyRound } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { useTape, openLib, setMode, setToken, probeServers } from '@/tape/tapeStore';
+import { useTape, openLib, setMode, setToken, probeServers, setAccent } from '@/tape/tapeStore';
 import { useMorse, openPanel, toggleMenu, transmit, QUICK, setLamp, LAMP_MODES, setOut, OUT_LABEL } from '@/alloy/morseStore';
 import { useBackend, setBackendUrl, checkBackend, backendUrl } from '@/alloy/backend';
 import { useAlloy, requestAlloy, clearHistory, toast, setMonitor, isBusy, fmtMB } from '@/alloy/alloyStore';
@@ -27,6 +27,11 @@ export default {
       submenu: { layout: 'list', isOpen: (a) => a.ms.menu === 'tape-mode', toggle: () => toggleMenu('tape-mode'),
         options: (a) => [['auto', 'Automático (PC → Render → aparelho)'], ['pc', 'Só PC local (Piper offline)'], ['render', 'Só Render'], ['browser', 'Só o aparelho (offline)']].map(([id, label]) => ({ id, label, selected: a.tp.mode === id })),
         onPick: (o) => { setMode(o.id); probeServers(); } } },
+    { id: 't-accent', label: 'Sotaque das vozes', icon: SlidersHorizontal, keepOpen: true, visibleWhen: (a) => a.tape,
+      badge: (a) => (a.tp.accent === 'ptpt' ? 'PT-PT' : 'PT-BR'),
+      submenu: { layout: 'list', isOpen: (a) => a.ms.menu === 'tape-accent', toggle: () => toggleMenu('tape-accent'),
+        options: (a) => [['offline', 'Offline primeiro (Dora/Alex, PT-BR)'], ['ptpt', 'PT-PT primeiro (Raquel/Duarte, online)']].map(([id, label]) => ({ id, label, selected: a.tp.accent === id })),
+        onPick: (o) => setAccent(o.id) } },
     { id: 't-token', label: 'Token do servidor de voz', icon: KeyRound, visibleWhen: (a) => a.tape,
       run: () => { const v = prompt('Token do servidor (API_TOKEN). Vazio = sem token.', ''); if (v !== null) setToken(v); } },
     // ---- Spark-M (Código Morse): só aparecem dentro do módulo ----

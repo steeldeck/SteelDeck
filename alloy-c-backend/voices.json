@@ -1,0 +1,10 @@
+{
+  "_doc": "Tape-pB — vozes por motor (verificadas nos modelos instalados; nada inventado). gender: female | male | unknown. private: o texto não sai do servidor.",
+  "voices": {
+    "dora":   { "engine": "kokoro", "gender": "female",  "lang": "pt-BR", "model_voice": "pf_dora",            "private": true,  "label": "Dora" },
+    "alex":   { "engine": "kokoro", "gender": "male",    "lang": "pt-BR", "model_voice": "pm_alex",            "private": true,  "label": "Alex" },
+    "tugao":  { "engine": "piper",  "gender": "unknown", "lang": "pt-PT", "model_voice": "pt_PT-tugão-medium", "private": true,  "label": "Tugão" },
+    "raquel": { "engine": "edge",   "gender": "female",  "lang": "pt-PT", "model_voice": "pt-PT-RaquelNeural", "private": false, "label": "Raquel" },
+    "duarte": { "engine": "edge",   "gender": "male",    "lang": "pt-PT", "model_voice": "pt-PT-DuarteNeural", "private": false, "label": "Duarte" }
+  }
+}

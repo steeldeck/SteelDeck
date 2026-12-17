@@ -8,6 +8,8 @@ import { CONTROLS_KEY as KEY, CONTROLS_CHANGED, DEFAULT_KEYS, DEFAULT_PAD, DEFAU
 
 // botões de jogo (ligados ao núcleo) e botões de sistema (ligados à app)
 export const PAD_BTNS = ['A', 'B', 'X', 'Y', 'L', 'R', 'L2', 'R2', 'START', 'SELECT'];
+// AB: botão opcional (escondido por omissão; liga-se no editor) que carrega em A e B ao mesmo tempo
+const COMBO = { AB: ['A', 'B'] };
 const SYS_BTNS = ['exit', 'pause', 'sound', 'save', 'load', 'kbd', 'cfg', 'fs'];
 const LABEL = { exit: 'SAIR', pause: 'PAUSA', sound: 'SOM', save: 'GRAVAR', load: 'CARREGAR', kbd: '⌨', cfg: '⚙', fs: '⛶', stick: '◉' };
 // teclas e botões do comando por omissão: bindings.js (partilhados com o ecrã AJUSTAR CONTROLOS)
@@ -15,11 +17,11 @@ const LABEL = { exit: 'SAIR', pause: 'PAUSA', sound: 'SOM', save: 'GRAVAR', load
 // disposições: retângulo do ecrã e posição (centro, em % da área de jogo) de cada controlo
 const PRESETS = {
   classic: { screen: [3, 3, 94, 69], pos: { stick: [14, 86], exit: [50, 79], pause: [50, 86], sound: [50, 93], save: [38, 79], load: [62, 79], kbd: [38, 86], cfg: [62, 86], fs: [76, 95],
-    A: [91, 85], B: [85, 91], X: [85, 79], Y: [79, 85], L: [29, 80], R: [71, 80], L2: [29, 88], R2: [71, 88], START: [63, 93], SELECT: [37, 93] }, opacity: 1 },
+    A: [91, 85], B: [85, 91], AB: [92, 94], X: [85, 79], Y: [79, 85], L: [29, 80], R: [71, 80], L2: [29, 88], R2: [71, 88], START: [63, 93], SELECT: [37, 93] }, opacity: 1 },
   portrait: { screen: [0, 3, 100, 40], pos: { stick: [24, 74], exit: [30, 50], pause: [50, 50], sound: [70, 50], save: [30, 56], load: [50, 56], kbd: [70, 56], cfg: [42, 94], fs: [58, 94],
-    A: [86, 70], B: [70, 78], X: [70, 62], Y: [54, 70], L: [12, 60], R: [88, 58], L2: [12, 88], R2: [88, 88], START: [60, 87], SELECT: [40, 87] }, opacity: 1 },
+    A: [86, 70], B: [70, 78], AB: [86, 82], X: [70, 62], Y: [54, 70], L: [12, 60], R: [88, 58], L2: [12, 88], R2: [88, 88], START: [60, 87], SELECT: [40, 87] }, opacity: 1 },
   arcade: { screen: [0, 0, 100, 100], pos: { stick: [12, 72], exit: [6, 8], pause: [16, 8], sound: [26, 8], save: [74, 8], load: [84, 8], kbd: [94, 8], cfg: [6, 18], fs: [94, 18],
-    A: [92, 70], B: [84, 82], X: [84, 58], Y: [76, 70], L: [8, 34], R: [92, 34], L2: [8, 46], R2: [92, 46], START: [56, 92], SELECT: [44, 92] }, opacity: 0.45 },
+    A: [92, 70], B: [84, 82], AB: [92, 82], X: [84, 58], Y: [76, 70], L: [8, 34], R: [92, 34], L2: [8, 46], R2: [92, 46], START: [56, 92], SELECT: [44, 92] }, opacity: 0.45 },
 };
 const LAYOUTS = [['auto', 'Auto'], ['classic', 'Clássico'], ['portrait', 'Vertical'], ['arcade', 'Arcade']];
 const codeLabel = (c) => (c ? keyLabel(c) : '—');
@@ -46,6 +48,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
       const def = id === 'stick' || (system.sysButtons || ['exit', 'pause', 'sound']).includes(id) || (id === 'kbd' && system.keyboard);
       return (def || (cfg.shown[system.id] || []).includes(id)) && !(cfg.hidden[system.id] || []).includes(id);
     }
+    if (COMBO[id]) return COMBO[id].every((f) => system.buttons.includes(f)) && (cfg.shown[system.id] || []).includes(id) && !(cfg.hidden[system.id] || []).includes(id);
     const def = system.buttons.includes(id);
     return (def || (cfg.shown[system.id] || []).includes(id)) && !(cfg.hidden[system.id] || []).includes(id);
   };
@@ -55,10 +58,10 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
   const els = {};
   function build() {
     layer.innerHTML = '';
-    ['stick', ...PAD_BTNS, ...SYS_BTNS].forEach((id) => {
+    ['stick', ...PAD_BTNS, 'AB', ...SYS_BTNS].forEach((id) => {
       const e = document.createElement('div'); e.dataset.id = id;
       if (id === 'stick') { e.className = 'emc emc-stick'; e.innerHTML = '<div class="emc-ring"><div class="emc-thumb"></div></div>'; }
-      else if (['A', 'B', 'X', 'Y'].includes(id)) { e.className = `emc emc-round emc-${id}`; e.innerHTML = `<button type="button" tabindex="-1">${id}</button>`; }
+      else if (['A', 'B', 'X', 'Y', 'AB'].includes(id)) { e.className = `emc emc-round emc-${id}`; e.innerHTML = `<button type="button" tabindex="-1">${id}</button>`; }
       else { e.className = `emc emc-pill${SYS_BTNS.includes(id) ? ' emc-sys' : ''}`; const cap = capOf(id); e.innerHTML = `<button type="button" tabindex="-1">${tr(LABEL[id] || id)}${cap ? ` <i>${cap}</i>` : ''}</button>`; }
       layer.appendChild(e); els[id] = e;
     });
@@ -111,29 +114,11 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
     if (system.analog) onAxis(dx, dy);
     fire('up', dy < -0.4); fire('down', dy > 0.4); fire('left', dx < -0.4); fire('right', dx > 0.4);
   };
-  // botões de ação (A/B/X/Y): o mesmo dedo pode carregar em dois ao mesmo tempo (tocar no meio de A e B, ou deslizar
-  // de B para A sem largar — ex.: correr e saltar no Mario); cada dedo tem o seu conjunto de botões premidos
-  const FACE = ['A', 'B', 'X', 'Y'];
-  const faceHits = (x, y) => {
-    const cs = FACE.filter((f) => els[f] && !els[f].hidden && visible(f)).map((f) => {
-      const r = els[f].querySelector('button').getBoundingClientRect(); const rad = r.width / 2;
-      return { f, cx: r.left + rad, cy: r.top + rad, rad, d: Math.hypot(x - (r.left + rad), y - (r.top + rad)) };
-    });
-    const hit = new Set(cs.filter((c) => c.d <= c.rad * 1.2).map((c) => c.f));
-    // no espaço entre dois botões (perto da linha que os une) carrega nos dois
-    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
-      const a = cs[i]; const b = cs[j]; const D = Math.hypot(a.cx - b.cx, a.cy - b.cy);
-      if (a.d + b.d <= D * 1.2 && Math.max(a.d, b.d) < D) { hit.add(a.f); hit.add(b.f); }
-    }
-    return [...hit];
-  };
-  const faceSet = (pid, x, y, first) => {
-    const now = new Set(faceHits(x, y)); if (first && !now.size) now.add(first);
-    const before = held.get(pid) || new Set();
-    before.forEach((f) => { if (!now.has(f) && ![...held].some(([k, v]) => k !== pid && v instanceof Set && v.has(f))) fire(f, false); });
-    now.forEach((f) => { if (!before.has(f)) fire(f, true); });
-    held.set(pid, now);
-  };
+  // botões de ação (A/B/X/Y): cada dedo carrega só no botão onde tocou e não muda até o levantar
+  // (sem combinações com um só dedo — A+B exige dois toques, um em cada botão). Antes, uma zona "entre botões"
+  // demasiado larga fazia um toque longo no A acionar também o B.
+  // A/B premidos = algum dedo no próprio botão ou num botão combinado (AB) que o inclua
+  const refresh = (f) => fire(f, [...held.values()].some((h) => h === f || (COMBO[h] || []).includes(f)));
   function bind() {
     Object.entries(els).forEach(([id, e]) => {
       e.addEventListener('contextmenu', (ev) => ev.preventDefault()); // toque longo: sem menu de copiar/selecionar
@@ -141,21 +126,22 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
         ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* ok */ }
         if (editing) { startDrag(id, e, ev); return; }
         if (id === 'stick') { sid = ev.pointerId; moveStick(ev); return; }
-        if (FACE.includes(id)) faceSet(ev.pointerId, ev.clientX, ev.clientY, id);
-        else { held.set(ev.pointerId, id); fire(id, true); }
+        held.set(ev.pointerId, id);
+        if (COMBO[id]) { els[id].classList.add('emc-down'); COMBO[id].forEach(refresh); } else if (COMBO.AB.includes(id)) refresh(id); else fire(id, true);
         if (navigator.vibrate) try { navigator.vibrate(8); } catch { /* sem vibração */ }
       });
       e.addEventListener('pointermove', (ev) => {
         if (editing) return;
         if (id === 'stick' && ev.pointerId === sid) moveStick(ev);
-        else if (FACE.includes(id) && held.get(ev.pointerId) instanceof Set) faceSet(ev.pointerId, ev.clientX, ev.clientY);
       });
       const end = (ev) => {
         if (editing) return;
         if (id === 'stick' && ev.pointerId === sid) { sid = null; setStick(0, 0); return; }
         const h = held.get(ev.pointerId); if (!h) return;
         held.delete(ev.pointerId);
-        if (h instanceof Set) { h.forEach((f) => { if (![...held.values()].some((v) => v instanceof Set && v.has(f))) fire(f, false); }); return; }
+        if ([...held.values()].includes(h)) return; // outro dedo ainda carrega no mesmo botão
+        if (COMBO[h]) { els[h]?.classList.remove('emc-down'); COMBO[h].forEach(refresh); return; }
+        if (COMBO.AB.includes(h)) { refresh(h); return; }
         if (PAD_BTNS.includes(h)) fire(h, false); else { pressed.delete(h); els[h]?.classList.remove('emc-down'); }
       };
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => e.addEventListener(t, end));
@@ -183,7 +169,7 @@ export function createControls(root, { system, onPad, onAxis, onSys, onKey }) {
 
   // ---------- painel do editor ----------
   const panel = document.createElement('div'); panel.className = 'emc-panel'; panel.hidden = true; root.appendChild(panel);
-  const allIds = ['stick', ...PAD_BTNS, ...SYS_BTNS];
+  const allIds = ['stick', 'A', 'B', ...(['A', 'B'].every((f) => system.buttons.includes(f)) ? ['AB'] : []), ...PAD_BTNS.filter((f) => f !== 'A' && f !== 'B'), ...SYS_BTNS];
   const nameOf = (id) => (id === 'stick' ? tr('Analógico') : tr(LABEL[id] || id));
   function renderEditor() {
     const b = selected ? (cfg.btn[selected] || {}) : null; const k = keys(); const pm = padMap();

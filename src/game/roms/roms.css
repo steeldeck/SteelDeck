@@ -24,6 +24,7 @@
 .emc button { font-family: inherit; font-weight: 700; cursor: pointer; color: rgb(var(--ec)); -webkit-tap-highlight-color: transparent; }
 .emc-round button { width: 58px; height: 58px; border-radius: 50%; font-size: 20px; background: rgb(var(--ec) / 0.14); border: 2px solid rgb(var(--ec) / 0.6); box-shadow: 0 0 12px rgb(var(--ec) / 0.25); }
 .emc-A button { background: rgb(var(--ec) / 0.28); }
+.emc-AB button { font-size: 18px; letter-spacing: .02em; }
 .emc small { font-size: 9px; font-weight: 700; letter-spacing: .1em; color: rgb(var(--ec) / 0.75); white-space: nowrap; text-shadow: 0 0 6px rgb(0 0 0); }
 .emc-pill button { min-width: 64px; padding: 6px 10px; border-radius: 999px; font-size: 10px; letter-spacing: .12em; white-space: nowrap; background: rgb(var(--ec) / 0.08); border: 1.5px solid rgb(var(--ec) / 0.45); }
 .emc-pill i { font-style: normal; opacity: .7; }

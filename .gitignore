@@ -17,3 +17,4 @@ alloy-c-backend/piper/
 *.onnx
 *.onnx.json
 alloy-c-backend/.env
+alloy-c-backend/kokoro/

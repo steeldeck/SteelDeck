@@ -141,7 +141,7 @@ export default function PipBoyHero({ data }) {
   // 2 linhas (como as horas e a data): em cima o estado ("radio on" / "musica pause"),
   // em baixo "[estação] - [música]" (rádio) ou "[faixa]" (música), numa linha cortada com "…"
   const onOff = playingNow?.paused ? 'pause' : 'on';
-  const playingState = !playingNow ? '' : `${playingNow.kind === 'radio' ? t('radio') : t('musica')} ${onOff}`;
+  const playingState = !playingNow ? '' : `${playingNow.kind === 'radio' ? t('radio') : playingNow.kind === 'tape' ? 'Tape-pB' : t('musica')} ${onOff}`;
   const playingDetail = !playingNow ? '' : playingNow.kind === 'radio'
     ? [playingNow.station, playingNow.paused ? '' : playingNow.track].filter(Boolean).join(' - ')
     : playingNow.track || '';
