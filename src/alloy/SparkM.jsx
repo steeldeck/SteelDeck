@@ -104,7 +104,10 @@ export default function SparkM({ onBack, onAcademy }) {
       {/* painel de hardware */}
       <Art src="sm-hw.webp" w={1372} h={780}>
         <img src={ASSET('sm-lamp-on.webp')} alt="" aria-hidden draggable={false} className="pointer-events-none" style={{ ...at(1372, 780, [40, 40, 560, 560]), opacity: s.lit ? 1 : 0, transition: 'opacity .04s', filter: s.lit ? 'brightness(1.12)' : 'none' }} />
-        {s.lit && <span className="pointer-events-none rounded-full" style={{ ...at(1372, 780, [120, 110, 480, 470]), boxShadow: '0 0 60px 20px #ffe9a866' }} />}
+        {s.lit && <>
+          <span className="pointer-events-none" style={{ ...at(1372, 780, [250, 200, 820, 740]), background: 'radial-gradient(ellipse 60% 45% at 12% 12%, rgba(255,236,170,.55), rgba(255,220,140,.18) 55%, transparent 75%)', mixBlendMode: 'screen', filter: 'blur(4px)' }} />
+          <span className="pointer-events-none rounded-full" style={{ ...at(1372, 780, [150, 140, 450, 440]), boxShadow: '0 0 50px 18px rgba(255,233,168,.35)' }} />
+        </>}
         <div className="pointer-events-none overflow-hidden rounded-[3px]" style={at(1372, 780, [592, 82, 790, 186])}><VuFace active={s.tone || s.lit} /></div>
         <div className="flex items-center justify-center overflow-hidden px-[1.5cqw]" style={at(1372, 780, [878, 108, 1238, 164])}>
           <Led morse={win.m} idx={win.i} size="1.55cqw" nowrap />
@@ -119,9 +122,11 @@ export default function SparkM({ onBack, onAcademy }) {
         ))}
         <button type="button" aria-label={t('Manipulador manual (toque)')} onPointerDown={keyDown} onPointerUp={keyRelease} onPointerCancel={keyRelease} onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); keyPress(); } }} onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') keyRelease(); }}
-          style={{ ...at(1372, 780, [720, 180, 1305, 690]), touchAction: 'none', WebkitTouchCallout: 'none' }}>
-          <img src={ASSET('sm-key.webp')} alt="" draggable={false} className="w-full h-full pointer-events-none"
-            style={{ opacity: s.keyDown ? 1 : 0, transform: s.keyDown ? 'translateY(0.5cqw) scale(0.985)' : 'none', filter: 'brightness(1.18) drop-shadow(0 0 12px #f5c451aa)', transition: 'transform .04s' }} />
+          className="outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60 rounded-full"
+          style={{ ...at(1372, 780, [720, 180, 1305, 690]), touchAction: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }}>
+          {/* recorte com transparência (só o manipulador, sem o fundo do painel) */}
+          <img src={ASSET('key.webp')} alt="" draggable={false} className="absolute pointer-events-none"
+            style={{ left: `${(-1 / 585) * 100}%`, top: `${(-6 / 510) * 100}%`, width: `${(592 / 585) * 100}%`, height: `${(505 / 510) * 100}%`, maxWidth: 'none', opacity: s.keyDown ? 1 : 0, transform: s.keyDown ? 'translateY(0.5cqw) scale(0.985)' : 'none', filter: 'brightness(1.18) drop-shadow(0 0 12px #f5c451aa)', transition: 'transform .04s' }} />
         </button>
       </Art>
 
