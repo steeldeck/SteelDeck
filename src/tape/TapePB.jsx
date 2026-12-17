@@ -5,7 +5,7 @@ import { ArrowLeft, Radio, FileText, Headphones, Download, Trash2, Play, Pause, 
 import { Art, at, SANS, CREAM, BRASS, Sheet } from '@/alloy/MorseParts';
 import {
   useTape, getTape, probeServers, convert, cancelJob, preview, toggle, play, pause, prev, next, seek, goChapter, openBook,
-  setSpeed, setVol, setVoice, setQuality, setFormat, setStereo, SPEEDS, VOICES, VOICE_INFO, isOnlineVoice, resolveSync, sampleVoices, engineLabel, setLed, say, teardown, openLib,
+  setSpeed, setVol, setVoice, setQuality, setFormat, setStereo, SPEEDS, VOICES, VOICE_INFO, voiceName, isOnlineVoice, resolveSync, sampleVoices, engineLabel, setLed, say, teardown, openLib,
 } from './tapeStore';
 import { Reels, Particles, Crt, Vu, Counter, hms } from './TapeFx';
 import { readSource, cleanText, splitChapters } from './textPrep';
@@ -164,13 +164,13 @@ export default function TapePB({ onBack }) {
   const res = resolveSync(s); const eng = res.kind; const vi = VOICE_INFO[res.voiceId];
   const online = eng !== 'browser' && isOnlineVoice(res.voiceId);
   const speedI = Math.max(0, SPEEDS.indexOf(s.speed));
-  const voiceI = Math.max(0, VOICES.findIndex(([v]) => v === s.voice));
+  const voiceI = Math.max(0, VOICES.indexOf(s.voice));
   const statusText = s.job ? `${t('A SINTETIZAR')} ${Math.round(s.job.pct)}%` : s.leds.extract === 'on' ? t('A EXTRAIR') : s.isPlaying ? t('A REPRODUZIR') : t('EM ESPERA');
   const motor = { dora: 'Kokoro', alex: 'Kokoro', tugao: 'Piper TTS', raquel: 'edge-tts', duarte: 'edge-tts' }[res.voiceId];
   const modeLine = eng === 'browser' ? t('Processamento local 100% offline • voz do aparelho')
     : online ? `${engineLabel(eng)} • ${vi.label} ${vi.lang} • ${t('online: o texto vai para a internet')}`
       : `${engineLabel(eng)} • 100% offline • ${motor} (${vi.label} ${vi.lang})`;
-  const voiceText = `${VOICES[voiceI][1]}${vi ? ` · ${vi.label} ${vi.lang}` : ` · ${t('aparelho')}`}`;
+  const voiceText = vi ? `${vi.label} ${vi.lang}` : `${voiceName(s.voice, s.accent)} · ${t('aparelho')}`;
 
   const loadFile = async (f) => {
     if (!f) return; setLed('extract', 'on'); setLed('ready', 'off');
@@ -218,14 +218,16 @@ export default function TapePB({ onBack }) {
         <Counter style={{ ...at(1910, 1135, [329, 520, 498, 562]), fontSize: '2.45cqw' }} />
         <Crt style={at(1910, 1135, [174, 720, 662, 990])} />
         <div className="overflow-hidden rounded-[0.6cqw]" style={at(1910, 1135, [829, 190, 1085, 398])}><Vu style={{ width: '100%', height: '100%' }} /></div>
-        {[[VOICES[0][1], [1440, 260, 1596, 305], 'flex-end'], [VOICES[1][1], [1590, 218, 1726, 262], 'center'], [VOICES[2][1], [1722, 260, 1880, 305], 'flex-start']].map(([lb, box, jc], i) => (
-          <button key={lb} type="button" onClick={() => setVoice(VOICES[i][0])} className="flex items-center" aria-label={`${t('Voz')}: ${lb}`}
+        {/* a arte diz "VOZ PT-PT"; com o sotaque PT-BR tapa-se o "PT" final com "BR" (coordenadas na arte de 1200×713) */}
+        {s.accent !== 'ptpt' && <img src={A('tp-voz-br.webp')} alt="" aria-hidden className="pointer-events-none" style={at(1200, 713, [1069, 102, 1111, 138])} />}
+        {[[[1440, 260, 1596, 305], 'flex-end'], [[1590, 218, 1726, 262], 'center'], [[1722, 260, 1880, 305], 'flex-start']].map(([box, jc], i) => { const lb = voiceName(VOICES[i], s.accent); return (
+          <button key={VOICES[i]} type="button" onClick={() => setVoice(VOICES[i])} className="flex items-center" aria-label={`${t('Voz')}: ${lb}`}
             style={{ ...at(1910, 1135, box), justifyContent: jc, fontFamily: SANS, fontWeight: i === voiceI ? 700 : 500, fontSize: '2.15cqw', color: i === voiceI ? '#ffe6a8' : '#d9cba4', textShadow: i === voiceI ? '0 0 6px #ffb34799' : 'none' }}>{lb}</button>
-        ))}
+        ); })}
         <Knob style={at(1910, 1135, [1312 - 100, 373 - 100, 1312 + 100, 373 + 100])} img="tp-knob-speed.webp" angle={[-135, -90, -45, 45, 90, 135][speedI] - 5} label={t('Velocidade')} valueText={`${s.speed}x`}
           onDrag={(d) => setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, speedI + d))])} onTap={() => setSpeed(SPEEDS[(speedI + 1) % SPEEDS.length])} />
         <Knob style={at(1910, 1135, [1658 - 78, 387 - 78, 1658 + 78, 387 + 78])} img="tp-knob-voice.webp" angle={[-40, 0, 40][voiceI]} label={t('Voz')} valueText={voiceText}
-          onDrag={(d) => setVoice(VOICES[Math.max(0, Math.min(2, voiceI + d))][0])} onTap={() => setVoice(VOICES[(voiceI + 1) % 3][0])} />
+          onDrag={(d) => setVoice(VOICES[Math.max(0, Math.min(2, voiceI + d))])} onTap={() => setVoice(VOICES[(voiceI + 1) % 3])} />
         <Knob style={at(1910, 1135, [1682 - 62, 664 - 62, 1682 + 62, 664 + 62])} img="tp-knob-vol.webp" angle={-135 + (s.vol / 100) * 270} label={t('Volume')} valueText={`${s.vol}`}
           onDrag={(d) => setVol(s.vol + d * 5)} onTap={() => setVol(s.vol >= 100 ? 0 : s.vol + 25)} />
         {[['prev', [833, 630, 982, 710], prev], ['play', [998, 630, 1163, 710], play], ['pause', [1180, 630, 1347, 710], pause], ['next', [1363, 630, 1511, 710], next]].map(([k, box, fn]) => (
@@ -266,7 +268,7 @@ export default function TapePB({ onBack }) {
         <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 120))} placeholder={t('Título do audiobook')} className="flex-1 min-w-0 bg-transparent outline-none select-text text-[13px]" style={{ color: CREAM, fontFamily: "'Courier New',ui-monospace,monospace" }} />
       </label>
       <button type="button" onClick={sampleVoices} className="w-full flex items-center justify-center gap-2 h-11 mb-3 rounded-lg" style={{ border: '1.5px solid #8a6d3a', background: 'linear-gradient(180deg,#2a2216,#1a140c)', fontFamily: SANS, fontWeight: 700, color: CREAM, fontSize: 13 }}>
-        <Headphones size={16} style={{ color: BRASS }} /> {t('AMOSTRA: OUVIR SENHORA E HOMEM')}
+        <Headphones size={16} style={{ color: BRASS }} /> {t('AMOSTRA: OUVIR {a} E {b}', { a: voiceName('female', s.accent).toUpperCase(), b: voiceName('male', s.accent).toUpperCase() })}
       </button>
 
       {s.msg && <p role="status" className="mb-3 px-3 py-2 rounded-md text-[12px]" style={{ border: `1px solid ${s.msg.err ? '#b3261e' : '#6b5530'}`, background: '#0d0a06e6', color: s.msg.err ? '#ffb4a0' : CREAM }}>{s.msg.text}</p>}

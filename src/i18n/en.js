@@ -2448,7 +2448,7 @@ export default {
   "Voz": "Voice",
   "aparelho": "device",
   "online: o texto vai para a internet": "online: text goes to the internet",
-  "AMOSTRA: OUVIR SENHORA E HOMEM": "SAMPLE: HEAR WOMAN AND MAN",
+  "AMOSTRA: OUVIR {a} E {b}": "SAMPLE: HEAR {a} AND {b}",
   "Pré-escuta": "Preview",
   "Sotaque das vozes": "Voice accent",
   "Offline primeiro (Dora/Alex, PT-BR)": "Offline first (Dora/Alex, PT-BR)",

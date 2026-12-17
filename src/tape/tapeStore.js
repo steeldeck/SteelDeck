@@ -11,10 +11,10 @@ import { t } from '@/i18n';
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* */ } };
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
-// Botão VOZ: Senhora · Homem · Tugão. Cada papel resolve-se para uma voz real (voices.json no servidor):
+// Botão VOZ: senhora · homem · Tugão, escritos com o nome da voz do sotaque escolhido (Dora/Alex ou Raquel/Duarte). Cada papel resolve-se para uma voz real (voices.json no servidor):
 //   senhora → Dora (Kokoro, offline, PT-BR) ou Raquel (edge, online, PT-PT) · homem → Alex (Kokoro) ou Duarte (edge)
 //   tugão → Piper (offline, PT-PT). A ordem depende de "Sotaque" (menu ≡): offline PT-BR primeiro ou PT-PT online primeiro.
-export const VOICES = [['female', 'Senhora'], ['male', 'Homem'], ['tugao', 'Tugão']];
+export const VOICES = ['female', 'male', 'tugao'];
 export const VOICE_INFO = {
   dora: { label: 'Dora', lang: 'PT-BR', online: false }, alex: { label: 'Alex', lang: 'PT-BR', online: false },
   tugao: { label: 'Tugão', lang: 'PT-PT', online: false }, raquel: { label: 'Raquel', lang: 'PT-PT', online: true }, duarte: { label: 'Duarte', lang: 'PT-PT', online: true },
@@ -26,6 +26,7 @@ export function candidates(role = state.voice, accent = state.accent) {
   const off = role === 'male' ? 'alex' : 'dora'; const on = role === 'male' ? 'duarte' : 'raquel';
   return accent === 'ptpt' ? [on, off] : [off, on];
 }
+export const voiceName = (role, accent) => VOICE_INFO[candidates(role, accent)[0]].label;
 
 let state = {
   isPlaying: false, speed: load('tape_speed', 1), vol: load('tape_vol', 80), voice: migrateVoice(load('tape_voice', 'female')), accent: load('tape_accent', 'offline'), sampleQ: [],

@@ -9,16 +9,17 @@ Abre-se em **Alloy-C → Tape-pB** (`#/alloy?m=tape`).
 
 | Botão VOZ | Voz real | Motor | Sotaque | Onde | Licença |
 |---|---|---|---|---|---|
-| **Senhora** | Dora (`pf_dora`) | Kokoro-82M via `kokoro-onnx` | PT-BR | offline (PC) | Apache-2.0 (modelo) · MIT (kokoro-onnx) |
-| **Homem** | Alex (`pm_alex`) | Kokoro-82M via `kokoro-onnx` | PT-BR | offline (PC) | idem |
-| Senhora (alternativa) | Raquel (`pt-PT-RaquelNeural`) | edge-tts | PT-PT | **online** (texto vai para a Microsoft) | serviço Microsoft |
-| Homem (alternativa) | Duarte (`pt-PT-DuarteNeural`) | edge-tts | PT-PT | **online** | serviço Microsoft |
+| **Dora** | Dora (`pf_dora`) | Kokoro-82M via `kokoro-onnx` | PT-BR | offline (PC) | Apache-2.0 (modelo) · MIT (kokoro-onnx) |
+| **Alex** | Alex (`pm_alex`) | Kokoro-82M via `kokoro-onnx` | PT-BR | offline (PC) | idem |
+| **Raquel** | Raquel (`pt-PT-RaquelNeural`) | edge-tts | PT-PT | **online** (texto vai para a Microsoft) | serviço Microsoft |
+| **Duarte** | Duarte (`pt-PT-DuarteNeural`) | edge-tts | PT-PT | **online** | serviço Microsoft |
 | **Tugão** | `pt_PT-tugão-medium` | Piper | PT-PT | offline (PC) | MIT (piper-voices: ver cartão do modelo) |
 
 - Não existe voz offline gratuita de senhora **e** de homem em PT-PT: o Kokoro só tem português do Brasil e o Piper PT-PT só tem
   a voz Tugão (o modelo não indica o género). Nada foi alterado artificialmente (sem mudança de tom para "fingir" outro género).
 - Vozes verificadas e mapeadas em `alloy-c-backend/voices.json`. Diagnóstico: `python server.py --check` ou `GET /tts/check`.
 - **Sotaque** (menu ≡ → Sotaque das vozes): *Offline primeiro* (Dora/Alex) ou *PT-PT primeiro* (Raquel/Duarte, online).
+  O título do botão (VOZ PT-BR / VOZ PT-PT) e os nomes das vozes acompanham esta escolha.
 
 ### Motores e ordem (modo AUTO)
 
