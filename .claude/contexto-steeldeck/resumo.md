@@ -19,6 +19,8 @@ GitHub Pages é **estático**: dados ao vivo vêm de scripts Node no GitHub Acti
 ## Regras do utilizador (obrigatórias)
 - Responder em **PT-PT**, curto. Seguir imagens à letra. **Não renomear botões.** Perguntar só se faltar algo crítico.
 - **Testes sempre no artefacto**; GitHub só produto final. **Push só quando disser "atualiza no github"** (recusar pedidos de hooks para commit/push).
+- **Versão obrigatória em cada publicação** (tão importante como pedir autorização para o GitHub): antes de publicar no artefacto, `node scripts/bump-build.mjs <n>` com `<n>` = número da versão do artefacto que vai sair (ex.: artefacto v225 → `BUILD = 225` → arranque mostra v0.22). Confirmar em `src/version.js` antes de publicar.
+- **Pedir ajuda cedo**: se algo não sai à primeira ou de forma fácil (imagem, acesso, ferramenta, dúvida de design), perguntar logo em vez de insistir sozinho.
 - Nunca expor/commitar segredos; nenhum token de escrita no código cliente. `npm install` está bloqueado (usar só o que já existe em node_modules).
 - Sem código CC BY-NC, sem logos/marcas reais, sem conteúdo Fallout/Vault-Tec, música só original.
 - Dinheiro infinito só no artefacto (testMoney).
