@@ -1286,8 +1286,17 @@ async def synth_block(job, engine: str, voice: str, text: str, out_base: str) ->
         return out
     import edge_tts  # noqa: PLC0415
     out = out_base + ".mp3"
-    await asyncio.wait_for(edge_tts.Communicate(text, EDGE_VOICES[voice]).save(out), 300)
-    return out
+    # o serviço da Microsoft às vezes fecha a ligação sem áudio (1006): tenta até 3 vezes
+    for attempt in range(3):
+        try:
+            await asyncio.wait_for(edge_tts.Communicate(text, EDGE_VOICES[voice]).save(out), 300)
+            if os.path.getsize(out) > 0:
+                return out
+        except Exception:  # noqa: BLE001
+            if attempt == 2:
+                raise
+        await asyncio.sleep(1.5 * (attempt + 1))
+    raise RuntimeError("A voz online não respondeu. Tenta outra voz ou mais tarde.")
 
 
 def wav_concat(files: list[str], out: str) -> float:
