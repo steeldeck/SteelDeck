@@ -5,6 +5,8 @@ import { DEFAULT_STATIONS } from './defaultStations';
 import stationsPT from '../data/stationsPT.json';
 import { currentCountry, radioCountry, radioCountryOverride, setRadioCountry, loadCountryList, cachedCountryStations, loadCountryStations } from './countryStations';
 import { createNowPlaying } from './nowPlaying';
+import { createErmo } from './ermoRadio';
+import { ERMO_STATIONS } from './ermoStations';
 import { locale, t as tr } from '../i18n';
 
 export { DEFAULT_STATIONS };
@@ -14,7 +16,7 @@ const RANGE = 0.3; // MHz
 const LOCK = 0.1; // MHz
 const BANDS = {
   FM: { min: 88, max: 108, unit: 'MHz', step: 0.1, digits: 1, turn: 2, wheel: 0.05, range: RANGE, lock: LOCK },
-  AM: { min: 480, max: 1600, unit: 'kHz', step: 10, digits: 0, turn: 100, wheel: 5, range: 5, lock: 2 },
+  AM: { min: 480, max: 1700, unit: 'kHz', step: 10, digits: 0, turn: 100, wheel: 5, range: 5, lock: 2 },
 };
 const DEFAULT_PRESETS = [92.4, 97.4, 93.2, 104.3, 95.7, 89.5].map((freq) => ({ band: 'FM', freq }));
 // Memórias guardadas antes eram só números (FM); agora guardam a banda e a frequência
@@ -206,7 +208,7 @@ export function mountRadio(root, opts = {}) {
     band: startBand,
     freq: {
       FM: clamp(Number(startBand === 'FM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'FM' ? last.freq : load('rf_last_fm', 97.4))) || 97.4, 88, 108),
-      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? last.freq : 1000)) || 1000, 480, 1600),
+      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? last.freq : 1000)) || 1000, 480, 1700),
     },
     vel: 0, // unidades da banda por segundo (inércia)
     target: null, // deslizar até uma memória
@@ -223,13 +225,15 @@ export function mountRadio(root, opts = {}) {
   if (!Array.isArray(load(MEM_KEY, null))) save(MEM_KEY, state.presets); // grava já a conversão das antigas
 
   let listOpen = false; // painel LISTA aberto
-  const stations = () => [...baseStations, ...state.custom.filter((c) => (c.cc || 'PT') === cc)];
+  // Canto do ermo (1610–1700 AM): o mesmo em todos os países
+  const ERMO = withCc(ERMO_STATIONS, cc);
+  const stations = () => [...baseStations, ...ERMO, ...state.custom.filter((c) => (c.cc || 'PT') === cc)];
   const stationAt = (b, f) => stations().find((x) => x.band === b && Math.abs(x.freq - f) <= BANDS[b].lock + 1e-6);
   const band = () => BANDS[state.band];
   const volume = () => (state.on ? clamp((state.volAngle + 135) / 270, 0, 1) : 0);
 
   // ---------- Áudio ----------
-  let ctx = null; let noiseGain = null; let analyser = null; let scopeData = null;
+  let ctx = null; let noiseGain = null; let oldGain = null; let ermo = null; let analyser = null; let scopeData = null;
   const audio = new Audio();
   audio.preload = 'none';
   let hls = null; let loadedUrl = null; let connectTimer = null; let destroyed = false;
@@ -283,6 +287,14 @@ export function mountRadio(root, opts = {}) {
     scopeData = new Uint8Array(analyser.fftSize);
     src.connect(bp).connect(noiseGain).connect(analyser).connect(ctx.destination);
     src.start();
+    // chiado e estalidos de disco velho por cima das emissoras retro (o stream em si não passa por aqui)
+    const cb = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const cd = cb.getChannelData(0);
+    for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * 0.05 + (Math.random() < 0.0008 ? (Math.random() * 2 - 1) : 0);
+    const cs = ctx.createBufferSource(); cs.buffer = cb; cs.loop = true;
+    const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 2600; cf.Q.value = 0.4;
+    oldGain = ctx.createGain(); oldGain.gain.value = 0;
+    cs.connect(cf).connect(oldGain).connect(analyser); cs.start();
+    ermo = createErmo(ctx, analyser, { onTrack: (title) => { npTrack = title; el.nptext.textContent = `Rádio Ermo — ${title}`; el.np.hidden = false; if (announced) announce(true); } });
   }
 
   // Vigia a ligação: se o stream falhar ou ficar preso a carregar, volta a ligar sozinho
@@ -324,6 +336,7 @@ export function mountRadio(root, opts = {}) {
     attempt++; failNow = null;
     clearTimeout(retryTimer); retryTimer = null;
     np.stop();
+    if (ermo) ermo.stop();
     if (hls) { hls.destroy(); hls = null; }
     if (loadedUrl) { audio.pause(); audio.removeAttribute('src'); audio.load(); loadedUrl = null; }
   }
@@ -332,6 +345,12 @@ export function mountRadio(root, opts = {}) {
   let failNow = null;
   function startStream(st) {
     stopStream();
+    if (st.gen) { // Rádio Ermo: gerada no aparelho, funciona sem internet
+      ensureAudio();
+      if (!ermo) { setStatus('bad'); return; }
+      ermo.start(); setStatus('live');
+      return;
+    }
     if (!online()) { setStatus('nonet'); return; } // sem internet não vale a pena tentar
     setStatus('conn');
     const urls = [st.url, ...(st.alt || [])];
@@ -368,7 +387,7 @@ export function mountRadio(root, opts = {}) {
     connectTimer = setTimeout(() => tryUrl(0), 280);
   }
   audio.addEventListener('playing', () => { if (loadedUrl && state.station && state.on) setStatus('live'); });
-  audio.addEventListener('waiting', () => { if (state.station && state.on && state.status === 'live') setStatus('conn'); });
+  audio.addEventListener('waiting', () => { if (loadedUrl && state.station && !state.station.gen && state.on && state.status === 'live') setStatus('conn'); });
   audio.addEventListener('error', () => { if (loadedUrl && state.station && failNow) failNow(); });
 
   function showArt(st) {
@@ -421,6 +440,9 @@ export function mountRadio(root, opts = {}) {
     state.gain += (target - state.gain) * 0.15;
     const v = volume();
     audio.volume = clamp(v * state.gain, 0, 1);
+    const gen = !!(state.station && state.station.gen);
+    if (ermo && gen) ermo.setVolume(v * state.gain);
+    if (oldGain) oldGain.gain.setTargetAtTime(state.station && state.station.vintage ? v * state.gain * 0.5 : 0, ctx.currentTime, 0.05);
     if (noiseGain) noiseGain.gain.setTargetAtTime(v * (1 - state.gain) * 0.35, ctx.currentTime, 0.05);
     el.ledlock.classList.toggle('on', !!near && dist <= b.lock + 1e-6 && playing);
     const sig = `${Math.round(state.gain * 100)}%`;
@@ -476,9 +498,9 @@ export function mountRadio(root, opts = {}) {
     row(!fmOn);
     dctx.textAlign = 'left'; dctx.fillText('AM', 12, amY);
     dctx.textAlign = 'center';
-    for (const k of [480, 600, 700, 800, 1000, 1300, 1600]) dctx.fillText(String(k / 10), xOf(k, 'AM'), amY);
-    dctx.fillRect(xOf(480, 'AM'), amLine, xOf(1600, 'AM') - xOf(480, 'AM'), 2);
-    for (let k = 600; k <= 1600; k += 100) { const x = xOf(k, 'AM'); dctx.fillRect(x - 0.5, amLine - 6, 1, 6); }
+    for (const k of [480, 600, 700, 800, 1000, 1300, 1700]) dctx.fillText(String(k / 10), xOf(k, 'AM'), amY);
+    dctx.fillRect(xOf(480, 'AM'), amLine, xOf(1700, 'AM') - xOf(480, 'AM'), 2);
+    for (let k = 600; k <= 1700; k += 100) { const x = xOf(k, 'AM'); dctx.fillRect(x - 0.5, amLine - 6, 1, 6); }
     dctx.globalAlpha = 1;
 
     // Faixa de sintonia, marcas das emissoras e cursor preto
@@ -984,6 +1006,7 @@ export function mountRadio(root, opts = {}) {
     clearInterval(clockTimer); clearTimeout(shareTimer); clearTimeout(noteTimer); themeWatch.disconnect();
     offs.forEach((f) => f());
     stopStream();
+    if (ermo) ermo.destroy();
     if (ctx) ctx.close().catch(() => {});
     root.innerHTML = '';
   };
