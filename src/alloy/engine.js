@@ -2,7 +2,7 @@
 // - MP3: o browser descodifica o áudio do vídeo/áudio (WebAudio) e o lamejs codifica em MP3 (carregado só quando é preciso).
 // - PDF: pdf-lib (carregado só quando é preciso) junta fotos e PDFs; a compressão redesenha as páginas com o pdfjs em JPEG.
 // - Links: só ficheiros diretos que o site autoriza a ler (CORS). Serviços de streaming (YouTube, etc.) não são suportados.
-import { startJob, progress, finishJob, failJob, saveFile, fmtMB, getAlloy } from './alloyStore';
+import { startJob, progress, finishJob, failJob, saveFile, fmtMB, getAlloy, toast } from './alloyStore';
 import { t } from '@/i18n';
 import { backendUrl, convertRemote } from './backend';
 
@@ -208,3 +208,56 @@ export function pdfStudio(files, compress) {
   });
 }
 
+
+// ---------- IMAGEM PARA PDF (ecrã "Imagem para PDF") ----------
+// mode: 'merge' (grupo em 1 PDF) | 'single' (1 PDF por imagem) | 'compressed' (1 PDF, imagens reduzidas)
+// page: 'a4' | 'letter' | 'fit' (página do tamanho da imagem) · orient: 'portrait' | 'landscape' | 'auto'
+const PAGES = { a4: [595.28, 841.89], letter: [612, 792] };
+async function imagesPdfBytes(lib, imgs, { page, orient, compressed }, signal, from, to) {
+  const out = await lib.PDFDocument.create();
+  for (let i = 0; i < imgs.length; i++) {
+    aborted(signal); const f = imgs[i];
+    progress(t('A converter…'), from + (i / imgs.length) * (to - from), `${i + 1}/${imgs.length} • ${f.name}`);
+    const j = compressed ? await imageToJpeg(f, 1400, 0.6) : await imageToJpeg(f, 2400, 0.9);
+    const img = await out.embedJpg(j.bytes);
+    let W; let H;
+    if (page === 'fit') { W = j.w * 0.75; H = j.h * 0.75; } else {
+      [W, H] = PAGES[page] || PAGES.a4;
+      const land = orient === 'landscape' || (orient === 'auto' && j.w > j.h);
+      if (land) [W, H] = [H, W];
+    }
+    const m = page === 'fit' ? 0 : 18; const sc = Math.min((W - m * 2) / j.w, (H - m * 2) / j.h);
+    out.addPage([W, H]).drawImage(img, { x: (W - j.w * sc) / 2, y: (H - j.h * sc) / 2, width: j.w * sc, height: j.h * sc });
+    await tick();
+  }
+  out.setTitle?.(imgs.length === 1 ? baseName(imgs[0].name) : t('Grupo de imagens')); out.setProducer?.('SteelDeck Alloy-C');
+  return out.save();
+}
+export async function imagesToPdf(files, { mode = 'merge', page = 'a4', orient = 'portrait' } = {}) {
+  const imgs = [...(files || [])];
+  if (!imgs.length) { toast(t('Escolhe pelo menos uma imagem.'), true); return; }
+  const bad = imgs.find((f) => !/image\/(jpeg|png|webp)/.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name));
+  if (bad) { failJob(t('Formato não suportado: {f}. Usa JPG, PNG ou WEBP.', { f: bad.name })); return; }
+  let signal;
+  try { signal = startJob(imgs.length === 1 ? imgs[0].name : t('{n} imagens', { n: imgs.length }), imgs.map((f) => `${f.name}|${f.size}`).join(',')); } catch (e) { failJob(e.message); return; }
+  try {
+    const lib = await loadScript(PDFLIB, 'PDFLib');
+    const stamp = new Date().toISOString().slice(0, 10);
+    const groups = mode === 'single' ? imgs.map((f) => [f]) : [imgs];
+    let last = '';
+    for (let g = 0; g < groups.length; g++) {
+      const grp = groups[g]; const a = 3 + (g / groups.length) * 94; const b = 3 + ((g + 1) / groups.length) * 94;
+      const bytes = await imagesPdfBytes(lib, grp, { page, orient, compressed: mode === 'compressed' }, signal, a, b);
+      aborted(signal);
+      const name = grp.length === 1 ? `${baseName(grp[0].name)}${mode === 'compressed' ? '_comprimido' : ''}.pdf`
+        : `grupo_imagens_${stamp}${mode === 'compressed' ? '_comprimido' : ''}.pdf`;
+      progress(t('A guardar…'), b, name);
+      await saveFile({ name, kind: 'pdf', blob: new Blob([bytes], { type: 'application/pdf' }), meta: '', origin: 'img', count: grp.length });
+      last = name;
+    }
+    finishJob(groups.length > 1 ? t('{n} PDF criados', { n: groups.length }) : last);
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal.aborted) return;
+    failJob(e?.message || t('Erro inesperado.'));
+  }
+}

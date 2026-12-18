@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { importFile, requestOpen } from '@/lib/kb';
 import { BookOpen, ArrowLeft, Upload } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-const covPdf = './alloy/covers/pdf.webp'; const covMp3 = './alloy/covers/mp3.webp'; const covMp4 = './alloy/covers/mp4.webp'; const covMorse = './alloy/covers/morse.webp'; const covTape = './alloy/covers/tape.webp';
+const covPdf = './alloy/covers/pdf.webp'; const covMp3 = './alloy/covers/mp3.webp'; const covMp4 = './alloy/covers/mp4.webp'; const covMorse = './alloy/covers/morse.webp'; const covTape = './alloy/covers/tape.webp'; const covImg = './alloy/covers/imgpdf.webp';
 
 const GOLD = '#D4AF37'; const GOLD2 = '#C89B3C';
 const card = { background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.18)' };
@@ -126,7 +126,8 @@ function StudioModal({ files, onClose }) {
 // Spark-M e Steel Academic só carregam ao abrir (chunk próprio)
 const SparkM = React.lazy(() => import('@/alloy/SparkM'));
 const SteelAcademic = React.lazy(() => import('@/alloy/SteelAcademic'));
-const TapePB = React.lazy(() => import('@/tape/TapePB')); // Tape-pB (PDF & texto → audiobook): chunk próprio
+const TapePB = React.lazy(() => import('@/tape/TapePB'));
+const ImgPdf = React.lazy(() => import('@/alloy/ImgPdf')); // Imagem para PDF // Tape-pB (PDF & texto → audiobook): chunk próprio
 let morseMod = null; const morse = () => (morseMod ||= import('@/alloy/morseStore').catch((e) => { morseMod = null; throw e; }));
 const Loading = () => <p className="p-6 text-center text-[11px] uppercase tracking-widest animate-pulse" style={{ color: 'rgb(var(--c))' }}>{t('A carregar…')}</p>;
 
@@ -204,6 +205,7 @@ function Converter({ initFormat = 'mp3', initFile = null, onBack }) {
 // ---------- HUB: diretório de conversores (mesma linguagem visual da estante do Manual) ----------
 const MODULES = [
   { id: 'pdf', cover: covPdf, tag: 'Conversor web', title: 'To Web for PDF', sub: 'ALLOY-C MODULE • FORMATO PDF • OFFLINE', desc: 'Converte páginas e artigos da web em documentos PDF portáteis. Salva páginas e manuais para leitura offline no bunker.', ver: 'v1.2', act: 'Converter' },
+  { id: 'img', cover: covImg, tag: 'Conversor de imagem', title: 'Imagem para PDF', sub: 'PNG • JPG • WEBP → PDF • OFFLINE', desc: 'Converte uma imagem ou um grupo de imagens em PDF: junta tudo num documento, cria um PDF por imagem ou comprime.', ver: 'v1.0', act: 'Converter' },
   { id: 'mp3', cover: covMp3, tag: 'Conversor de áudio', title: 'URL to MP3', sub: 'EXTRAÇÃO DE ÁUDIO • MP3 HQ • 320 KBPS', desc: 'Extrai áudio de links de vídeo e transmissões da web diretamente para arquivos MP3 de alta fidelidade.', ver: 'v1.1', act: 'Converter' },
   { id: 'mp4', cover: covMp4, tag: 'Conversor de vídeo', title: 'URL to MP4', sub: 'EXTRAÇÃO DE VÍDEO • MP4 HD • 1080P', desc: 'Baixa e converte links de vídeo da web em arquivos MP4 compactados para visualização offline.', ver: 'v1.1', act: 'Converter' },
   { id: 'morse', cover: covMorse, tag: 'Código Morse & sinais', title: 'Text in Morse', sub: 'SPARK-M ENGINE • SINAL S.O.S • TELEGRAFIA', desc: 'Codifica texto corrido em Código Morse. Integração com manipulador manual, emissor de luz e áudio de emergência.', ver: 'v2.0', act: 'Transmitir' },
@@ -282,7 +284,7 @@ export default function AlloyTab() {
   const go = useNavigate();
   const loc = useLocation();
   const m = new URLSearchParams(loc.search).get('m');
-  const mod = ['pdf', 'mp3', 'mp4', 'morse', 'academy', 'tape'].includes(m) ? m : null;
+  const mod = ['pdf', 'mp3', 'mp4', 'morse', 'academy', 'tape', 'img'].includes(m) ? m : null;
   const inMorse = mod === 'morse' || mod === 'academy';
   // ao sair do Spark-M/Academia: lanterna, câmara, som e emissões desligam-se
   useEffect(() => (inMorse ? () => { morse().then((x) => x.stopAll()).catch(() => {}); } : undefined), [inMorse]);
@@ -303,6 +305,8 @@ export default function AlloyTab() {
         </React.Suspense>
       ) : mod === 'tape' ? (
         <React.Suspense fallback={<Loading />}><TapePB onBack={back} /></React.Suspense>
+      ) : mod === 'img' ? (
+        <React.Suspense fallback={<Loading />}><ImgPdf onBack={back} /></React.Suspense>
       ) : <Converter key={mod} initFormat={mod} initFile={picked} onBack={back} />}
       <input ref={videoRef} type="file" accept="video/*,.mkv,.mov,.mp4,.webm" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) extractAudio(x); }} />
       <input ref={studioRef} type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) setStudio(fs); }} />

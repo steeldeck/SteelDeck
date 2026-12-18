@@ -28,10 +28,10 @@ export async function loadFiles() {
   } catch { set({ loaded: true }); }
 }
 export const getBlob = async (id) => (await tx('readonly', (s) => s.get(id)))?.blob;
-export async function saveFile({ name, kind, blob, meta }) {
+export async function saveFile({ name, kind, blob, meta, origin = '', count = 0 }) {
   const est = await navigator.storage?.estimate?.().catch(() => null);
   if (est && est.quota && est.quota - est.usage < blob.size * 1.2) throw new Error(t('Sem espaço suficiente no dispositivo.'));
-  const rec = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, kind, blob, size: blob.size, date: Date.now(), meta: meta || '' };
+  const rec = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, kind, blob, size: blob.size, date: Date.now(), meta: meta || '', origin, count };
   try { await tx('readwrite', (s) => s.put(rec)); } catch (e) { throw new Error(e?.name === 'QuotaExceededError' ? t('Sem espaço suficiente no dispositivo.') : t('Não foi possível guardar o ficheiro.')); }
   await loadFiles();
   return rec;
