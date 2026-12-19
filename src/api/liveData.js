@@ -286,9 +286,23 @@ async function fetchWeatherPT(loc) {
     max_temp: d0 ? Math.round(Number(d0.tMax)) : null,
   };
   const fmtA = (x) => new Date(x).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  // Painel principal: só o essencial (ex.: "Ondas 5 a 7 m (máx. 11 m)"), sem a lista de impactos do IPMA
+  const shortText = (txt) => {
+    const t0 = String(txt || '').split(/Impactos?\s*:/i)[0].replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+    const wv = t0.match(/(\d+(?:[.,]\d+)?)\s*a\s*(\d+(?:[.,]\d+)?)\s*metros/i);
+    if (wv) {
+      const mx = t0.match(/at[ée]\s*(\d+(?:[.,]\d+)?)\s*metros/i);
+      return tr('Ondas {a} a {b} m', { a: wv[1], b: wv[2] }) + (mx ? ` (${tr('máx. {n} m', { n: mx[1] })})` : '');
+    }
+    const first = t0.split(/\.\s/)[0];
+    return first.length > 70 ? `${first.slice(0, 68).trim()}…` : first;
+  };
+  const dayMon = (x) => new Date(x).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' });
   const here_alerts = active.filter((w) => w.idAreaAviso === loc.area).map((w) => ({
     city: loc.name, alert_type: ALERT_TYPE(w.awarenessTypeName), severity: LEVEL_PT[w.awarenessLevelID] || w.awarenessLevelID,
     description: `${w.text || ''} (${tr('{a} a {b}', { a: fmtA(w.startTime), b: fmtA(w.endTime) })})`.trim(),
+    short: shortText(w.text),
+    dates: dayMon(w.startTime) === dayMon(w.endTime) ? dayMon(w.startTime) : `${dayMon(w.startTime)}–${dayMon(w.endTime)}`,
   }));
 
   return {

@@ -161,6 +161,8 @@ export default {
   "Abrir manual": "Open manual",
   "Adiciona músicas para começar": "Add music to get started",
   "Agitação Marítima": "Rough seas",
+  "Ondas {a} a {b} m": "Waves {a} to {b} m",
+  "máx. {n} m": "max. {n} m",
   "Aguaceiros de chuva": "Rain showers",
   "Aguaceiros de neve": "Snow showers",
   "Aguaceiros · 11°/16°": "Showers · 11°/16°",

@@ -215,7 +215,7 @@ export default function PipBoyHero({ data }) {
             {wxError && !weather ? (
               <p style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Sem dados meteorológicos neste momento.')}</p>
             ) : alerts.length ? alerts.slice(0, 2).map((a, i) => (
-              <p key={i} style={{ color: '#ffcc00' }}>⚠️ <b className="uppercase">{t('Alerta')}{' '}{a.severity}</b> ({a.alert_type}): {a.description}</p>
+              <p key={i} style={{ color: '#ffcc00' }}>⚠️ <b className="uppercase">{t('Alerta')}{' '}{a.severity}</b> | {a.alert_type}{a.short ? ` | ${a.short}` : ''}{a.dates ? ` | ${a.dates}` : ''}</p>
             )) : (
               <p style={{ color: 'rgb(var(--c) / 0.85)' }}>{weather ? NO_ALERT[mode] : t('A carregar...')}</p>
             )}
