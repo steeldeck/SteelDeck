@@ -8,6 +8,7 @@ import { createNowPlaying } from './nowPlaying';
 import { createIronWave } from './ironwave/engine';
 import { IRONWAVE_DEBUG } from './ironwave/playlist';
 import { IRONWAVE_ALERT_EVENT } from './ironwave/alerts';
+import { offlineStatus, saveOffline } from './ironwave/offline';
 import { RETRO_STATIONS } from './retroStations';
 import { locale, t as tr } from '../i18n';
 
@@ -18,7 +19,7 @@ const RANGE = 0.3; // MHz
 const LOCK = 0.1; // MHz
 const BANDS = {
   FM: { min: 88, max: 108, unit: 'MHz', step: 0.1, digits: 1, turn: 2, wheel: 0.05, range: RANGE, lock: LOCK },
-  AM: { min: 480, max: 1700, unit: 'kHz', step: 10, digits: 0, turn: 100, wheel: 5, range: 5, lock: 2 },
+  AM: { min: 480, max: 1950, unit: 'kHz', step: 10, digits: 0, turn: 100, wheel: 5, range: 5, lock: 2 },
 };
 const DEFAULT_PRESETS = [92.4, 97.4, 93.2, 104.3, 95.7, 89.5].map((freq) => ({ band: 'FM', freq }));
 // Memórias guardadas antes eram só números (FM); agora guardam a banda e a frequência
@@ -63,6 +64,11 @@ const TEMPLATE = `
           <div class="rf-genre" data-rf="genre">${tr('Toca no botão de volume para ligar')}</div>
           <a class="rf-site" data-rf="site" target="_blank" rel="noopener noreferrer" hidden>${tr('OUVIR NO SITE OFICIAL &#8599;')}</a>
         </div>
+      </div>
+      <div class="rf-iwctl" data-rf="iwctl" hidden>
+        <button type="button" data-rf="iwam" aria-pressed="true">EFEITO AM</button>
+        <button type="button" data-rf="iwst" aria-pressed="false">ESTÁTICA</button>
+        <button type="button" class="rf-iwsave" data-rf="iwsave">GUARDAR SEM REDE</button>
       </div>
       <div class="rf-iwsay" data-rf="iwsay" hidden></div>
       <div class="rf-iwdbg" data-rf="iwdbg" hidden>
@@ -212,12 +218,12 @@ export function mountRadio(root, opts = {}) {
   const last = load(local ? 'rf_last' : `rf_last_${cc}`, null);
   const reqBand = opts.band === 'AM' || opts.band === 'FM' ? opts.band : null;
   const reqFreq = Number(opts.initialFreq);
-  const startBand = reqBand || (Number.isFinite(reqFreq) && reqFreq >= 480 ? 'AM' : (Number.isFinite(reqFreq) ? 'FM' : (!last || last.band === 'AM' ? 'AM' : 'FM'))); // 1.ª vez: IronWave (1620 AM)
+  const startBand = reqBand || (Number.isFinite(reqFreq) && reqFreq >= 480 ? 'AM' : (Number.isFinite(reqFreq) ? 'FM' : (!last || last.band === 'AM' ? 'AM' : 'FM'))); // 1.ª vez: IronWave (1923 AM)
   const state = {
     band: startBand,
     freq: {
       FM: clamp(Number(startBand === 'FM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'FM' ? last.freq : load('rf_last_fm', 97.4))) || 97.4, 88, 108),
-      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? last.freq : 1620)) || 1620, 480, 1700),
+      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? (last.freq === 1620 ? 1923 : last.freq) : 1923)) || 1923, 480, 1950), // 1620 = antiga IronWave
     },
     vel: 0, // unidades da banda por segundo (inércia)
     target: null, // deslizar até uma memória
@@ -234,7 +240,7 @@ export function mountRadio(root, opts = {}) {
   if (!Array.isArray(load(MEM_KEY, null))) save(MEM_KEY, state.presets); // grava já a conversão das antigas
 
   let listOpen = false; // painel LISTA aberto
-  // Canto retro (1620–1700 AM, com a IronWave): o mesmo em todos os países
+  // Canto retro (1630–1700 AM e a IronWave em 1923): o mesmo em todos os países
   const RETRO = withCc(RETRO_STATIONS, cc);
   const stations = () => [...baseStations, ...RETRO, ...state.custom.filter((c) => (c.cc || 'PT') === cc)];
   const stationAt = (b, f) => stations().find((x) => x.band === b && Math.abs(x.freq - f) <= BANDS[b].lock + 1e-6);
@@ -297,7 +303,7 @@ export function mountRadio(root, opts = {}) {
     src.connect(bp).connect(noiseGain).connect(analyser).connect(ctx.destination);
     src.start();
     iron = createIronWave(ctx, analyser, {
-      onTrack: (tk) => { npTrack = `${tk.artist} - ${tk.title}`; el.nptext.textContent = `${tk.title} — ${tk.artist}`; el.np.hidden = false; if (announced) announce(true); },
+      onTrack: (tk) => { npTrack = `${tk.artist} - ${tk.title}`; el.nptext.textContent = `${tk.title} — ${tk.artist}${tk.year ? ` (${tk.year})` : ''}`; el.np.hidden = false; if (announced) announce(true); },
       onSay: (text) => { el.iwsay.hidden = !text; el.iwsay.textContent = text ? `🎙 ${text}` : ''; },
     });
   }
@@ -405,6 +411,12 @@ export function mountRadio(root, opts = {}) {
     showArt(null);
     el.site.hidden = true;
   }
+  function showFx() {
+    let f = { am: true, static: false };
+    try { f = iron ? iron.fx : { ...f, ...JSON.parse(localStorage.getItem('iw_fx') || '{}') }; } catch (e) { /* padrão */ }
+    el.iwam.setAttribute('aria-pressed', String(f.am)); el.iwam.textContent = `EFEITO AM: ${f.am ? 'ON' : 'OFF'}`;
+    el.iwst.setAttribute('aria-pressed', String(f.static)); el.iwst.textContent = `ESTÁTICA: ${f.static ? 'ON' : 'OFF'}`;
+  }
   // IronWave: título próprio no cabeçalho e painel de testes
   function ironUi(st) {
     const iw = !!(st && st.gen === 'ironwave');
@@ -414,6 +426,9 @@ export function mountRadio(root, opts = {}) {
       el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
     }
     el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG);
+    el.iwctl.hidden = !iw;
+    showFx();
+    if (iw) setTimeout(() => refreshSaved(), 0); // depois de a montagem acabar
     if (!iw) { el.iwsay.hidden = true; el.iwsay.textContent = ''; }
   }
   function setStation(st) {
@@ -514,9 +529,9 @@ export function mountRadio(root, opts = {}) {
     row(!fmOn);
     dctx.textAlign = 'left'; dctx.fillText('AM', 12, amY);
     dctx.textAlign = 'center';
-    for (const k of [480, 600, 700, 800, 1000, 1300, 1700]) dctx.fillText(String(k / 10), xOf(k, 'AM'), amY);
-    dctx.fillRect(xOf(480, 'AM'), amLine, xOf(1700, 'AM') - xOf(480, 'AM'), 2);
-    for (let k = 600; k <= 1700; k += 100) { const x = xOf(k, 'AM'); dctx.fillRect(x - 0.5, amLine - 6, 1, 6); }
+    for (const k of [480, 600, 800, 1000, 1300, 1600, 1950]) dctx.fillText(String(k / 10), xOf(k, 'AM'), amY);
+    dctx.fillRect(xOf(480, 'AM'), amLine, xOf(1950, 'AM') - xOf(480, 'AM'), 2);
+    for (let k = 600; k <= 1900; k += 100) { const x = xOf(k, 'AM'); dctx.fillRect(x - 0.5, amLine - 6, 1, 6); }
     dctx.globalAlpha = 1;
 
     // Faixa de sintonia, marcas das emissoras e cursor preto
@@ -819,6 +834,28 @@ export function mountRadio(root, opts = {}) {
 
   // IronWave: testes e comunicados vindos de outras partes da app (ex.: aba Meteo)
   const ironOn = () => iron && iron.running;
+  // botões EFEITO AM / ESTÁTICA: guardados no aparelho, valem mesmo com o rádio desligado
+  const fxNow = () => { if (iron) return iron.fx; try { return { am: true, static: false, ...JSON.parse(localStorage.getItem('iw_fx') || '{}') }; } catch (e) { return { am: true, static: false }; } };
+  function setFx(next) {
+    if (iron) iron.setFx(next);
+    else { try { localStorage.setItem('iw_fx', JSON.stringify({ ...fxNow(), ...next })); } catch (e) { /* sem armazenamento */ } }
+    showFx();
+  }
+  on(el.iwam, 'click', () => setFx({ am: !fxNow().am }));
+  on(el.iwst, 'click', () => setFx({ static: !fxNow().static }));
+  // GUARDAR SEM REDE: descarrega todas as músicas da IronWave para o aparelho
+  let saving = false;
+  const showSaved = (n, t) => { el.iwsave.textContent = n >= t ? `GUARDADO SEM REDE ✓ ${n}/${t}` : `GUARDAR SEM REDE (${n}/${t})`; el.iwsave.setAttribute('aria-pressed', String(n >= t)); };
+  const refreshSaved = () => { if (!saving) offlineStatus().then((s) => { if (!destroyed && !saving) showSaved(s.saved, s.total); }); };
+  on(el.iwsave, 'click', async () => {
+    if (saving) return;
+    if (!online()) { el.iwsave.textContent = 'SEM INTERNET — TENTA MAIS TARDE'; setTimeout(refreshSaved, 2500); return; }
+    saving = true;
+    const ok = await saveOffline((n, t) => { if (!destroyed) el.iwsave.textContent = `A GUARDAR… ${n}/${t}`; }).catch(() => false);
+    saving = false;
+    if (destroyed) return;
+    if (!ok) { el.iwsave.textContent = 'FALHOU — TOCA PARA CONTINUAR'; setTimeout(refreshSaved, 3000); } else refreshSaved();
+  });
   on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
   on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.'); });
   on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', ''); });

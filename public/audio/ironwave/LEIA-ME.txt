@@ -1,7 +1,10 @@
-IronWave (1620 AM) — onde pôr os ficheiros de áudio
+IronWave (1923 AM) — onde pôr os ficheiros de áudio
 
 musica/  → MP3 livres (domínio público, CC0 ou CC BY). Depois de copiar, escreve o caminho em
-           src/radio/ironwave/playlist.js, na faixa certa:  src: 'audio/ironwave/musica/nome.mp3'
+           src/radio/ironwave/playlist.json, na faixa certa:  src: 'audio/ironwave/musica/nome.mp3'
            Faixas com src '' tocam música original gerada no aparelho.
-voz/     → locutor gravado (opcional): hora-00.mp3 … hora-23.mp3, alerta-amarelo.mp3, alerta-vermelho.mp3,
-           vinheta-1.mp3 …  Ativa em IRONWAVE_VOICE_FILES, no mesmo ficheiro playlist.js.
+           Também se pode usar um URL direto (ex.: https://archive.org/download/<item>/<ficheiro>.mp3).
+voz/     → falas gravadas do locutor (voz Duarte, pt-PT): hora-00…23, vinheta-1…5, frase-1…6 (alertas de teste).
+           A lista "frase exata → ficheiro" está em src/radio/ironwave/voz.json. Para usar a TUA voz:
+           grava a mesma frase, copia o MP3 para esta pasta e troca o caminho no voz.json.
+           Frases que não estão gravadas: voz Duarte do servidor (com internet) ou a voz do aparelho (pt-PT/pt-BR).

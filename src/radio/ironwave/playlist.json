@@ -1,0 +1,638 @@
+{
+  "_LEIA-ME": [
+    "Playlist da IronWave (1923 AM). Uma só emissão contínua: as faixas tocam em ORDEM ALEATÓRIA (nova ordem a cada volta), com crossfade.",
+    "Campos: title, artist, year (ano aproximado, se se souber), category (jazz | swing | doowop | country | ambient), src, source (origem), duration (s), gain (opcional, volume da faixa; 1 = normal).",
+    "src = ficheiro em public/audio/ironwave/musica/ (escrito sem 'public/') OU URL direto de MP3/OGG com CORS (ex.: archive.org).",
+    "src vazio ('') = música ORIGINAL gerada no aparelho, do estilo de 'category'. Sem rede e sem cópia guardada, a faixa também passa a ser gerada.",
+    "Os ficheiros locais ficam guardados no aparelho ao tocar (e todos de uma vez no botão GUARDAR SEM REDE): depois tocam sem internet.",
+    "Músicas atuais: cortadas pelas pausas de 3 compilações do YouTube (Country Kelana, Tom's Jazz Lounge, Lofimantic), cedidas pelo dono da app, que confirmou a autorização de uso.",
+    "reserva_archive_org: gravações de domínio público (1902–1925) que tocavam antes; para voltar a usá-las, copia-as para 'tracks'."
+  ],
+  "tracks": [
+    {
+      "title": "Anos 50 nº 1",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-01.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 227
+    },
+    {
+      "title": "Anos 50 nº 2",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-02.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 789
+    },
+    {
+      "title": "Anos 50 nº 3",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-03.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 151
+    },
+    {
+      "title": "Anos 50 nº 4",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-04.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 183
+    },
+    {
+      "title": "Anos 50 nº 5",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-05.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 583
+    },
+    {
+      "title": "Anos 50 nº 6",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-06.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 231
+    },
+    {
+      "title": "Anos 50 nº 7",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-07.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 650
+    },
+    {
+      "title": "Anos 50 nº 8",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-08.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 465
+    },
+    {
+      "title": "Anos 50 nº 9",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-09.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 412
+    },
+    {
+      "title": "Anos 50 nº 10",
+      "artist": "Lofimantic",
+      "year": null,
+      "category": "swing",
+      "src": "audio/ironwave/musica/anos50-10.mp3",
+      "source": "https://youtu.be/wgX-htZSShk",
+      "duration": 228
+    },
+    {
+      "title": "Country Clássico nº 1",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-01.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 483
+    },
+    {
+      "title": "Country Clássico nº 2",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-02.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 188
+    },
+    {
+      "title": "Country Clássico nº 3",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-03.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 161
+    },
+    {
+      "title": "Country Clássico nº 4",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-04.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 221
+    },
+    {
+      "title": "Country Clássico nº 5",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-05.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 249
+    },
+    {
+      "title": "Country Clássico nº 6",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-06.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 217
+    },
+    {
+      "title": "Country Clássico nº 7",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-07.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 242
+    },
+    {
+      "title": "Country Clássico nº 8",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-08.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 233
+    },
+    {
+      "title": "Country Clássico nº 9",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-09.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 461
+    },
+    {
+      "title": "Country Clássico nº 10",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-10.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 432
+    },
+    {
+      "title": "Country Clássico nº 11",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-11.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 192
+    },
+    {
+      "title": "Country Clássico nº 12",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-12.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 170
+    },
+    {
+      "title": "Country Clássico nº 13",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-13.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 267
+    },
+    {
+      "title": "Country Clássico nº 14",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-14.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 257
+    },
+    {
+      "title": "Country Clássico nº 15",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-15.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 194
+    },
+    {
+      "title": "Country Clássico nº 16",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-16.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 247
+    },
+    {
+      "title": "Country Clássico nº 17",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-17.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 444
+    },
+    {
+      "title": "Country Clássico nº 18",
+      "artist": "Country Kelana",
+      "year": null,
+      "category": "country",
+      "src": "audio/ironwave/musica/country-18.mp3",
+      "source": "https://youtu.be/2X-s7jz2-ZA",
+      "duration": 207
+    },
+    {
+      "title": "Jazz Noir nº 1",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-01.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 174
+    },
+    {
+      "title": "Jazz Noir nº 2",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-02.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 168
+    },
+    {
+      "title": "Jazz Noir nº 3",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-03.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 178
+    },
+    {
+      "title": "Jazz Noir nº 4",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-04.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 177
+    },
+    {
+      "title": "Jazz Noir nº 5",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-05.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 157
+    },
+    {
+      "title": "Jazz Noir nº 6",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-06.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 197
+    },
+    {
+      "title": "Jazz Noir nº 7",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-07.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 183
+    },
+    {
+      "title": "Jazz Noir nº 8",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-08.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 191
+    },
+    {
+      "title": "Jazz Noir nº 9",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-09.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 178
+    },
+    {
+      "title": "Jazz Noir nº 10",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-10.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 162
+    },
+    {
+      "title": "Jazz Noir nº 11",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-11.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 183
+    },
+    {
+      "title": "Jazz Noir nº 12",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-12.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 167
+    },
+    {
+      "title": "Jazz Noir nº 13",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-13.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 189
+    },
+    {
+      "title": "Jazz Noir nº 14",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-14.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 162
+    },
+    {
+      "title": "Jazz Noir nº 15",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-15.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 183
+    },
+    {
+      "title": "Jazz Noir nº 16",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-16.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 378
+    },
+    {
+      "title": "Jazz Noir nº 17",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-17.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 177
+    },
+    {
+      "title": "Jazz Noir nº 18",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-18.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 181
+    },
+    {
+      "title": "Jazz Noir nº 19",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-19.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 178
+    },
+    {
+      "title": "Jazz Noir nº 20",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-20.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 540
+    },
+    {
+      "title": "Jazz Noir nº 21",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-21.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 188
+    },
+    {
+      "title": "Jazz Noir nº 22",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-22.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 187
+    },
+    {
+      "title": "Jazz Noir nº 23",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-23.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 192
+    },
+    {
+      "title": "Jazz Noir nº 24",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-24.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 194
+    },
+    {
+      "title": "Jazz Noir nº 25",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-25.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 178
+    },
+    {
+      "title": "Jazz Noir nº 26",
+      "artist": "Tom's Jazz Lounge",
+      "year": null,
+      "category": "jazz",
+      "src": "audio/ironwave/musica/jazz-26.mp3",
+      "source": "https://youtu.be/7gtIh5dF9Xk",
+      "duration": 340
+    },
+    {
+      "title": "Vento sobre a Estrada Morta",
+      "artist": "IronWave (gerado)",
+      "year": null,
+      "category": "ambient",
+      "src": "",
+      "source": "",
+      "composer": "original SteelDeck"
+    },
+    {
+      "title": "Interferência na Banda Morta",
+      "artist": "IronWave (gerado)",
+      "year": null,
+      "category": "ambient",
+      "src": "",
+      "source": "",
+      "composer": "original SteelDeck"
+    },
+    {
+      "title": "Céu Cor de Ferrugem",
+      "artist": "IronWave (gerado)",
+      "year": null,
+      "category": "ambient",
+      "src": "",
+      "source": "",
+      "composer": "original SteelDeck"
+    }
+  ],
+  "reserva_archive_org": [
+    {
+      "title": "Carolina in the Morning",
+      "artist": "Paul Whiteman and His Orchestra",
+      "year": 1922,
+      "category": "swing",
+      "src": "https://archive.org/download/78_carolina-in-the-morning_paul-whiteman-and-his-orchestra-donaldson_gbia0363480a/Carolina%20in%20the%20Morning%20-%20Paul%20Whiteman%20and%20His%20Orchestra.mp3",
+      "source": "https://archive.org/details/78_carolina-in-the-morning_paul-whiteman-and-his-orchestra-donaldson_gbia0363480a",
+      "composer": "W. Donaldson (†1947) / G. Kahn (†1941)",
+      "gain": 2.2
+    },
+    {
+      "title": "Turkey in the Straw",
+      "artist": "George Reneau",
+      "year": 1924,
+      "category": "country",
+      "src": "https://archive.org/download/78_turkey-in-the-straw_george-reneau-the-blind-musician-of-the-smoky-mountains_gbia0026602a/Turkey%20in%20the%20Straw%20-%20George%20Reneau%20The%20Blind%20Musician%20of%20the%20Smoky%20Mountains.mp3",
+      "source": "https://archive.org/details/78_turkey-in-the-straw_george-reneau-the-blind-musician-of-the-smoky-mountains_gbia0026602a",
+      "composer": "tradicional",
+      "gain": 2.2
+    },
+    {
+      "title": "Sweet Adeline",
+      "artist": "Quarteto vocal (não creditado)",
+      "year": 1905,
+      "category": "doowop",
+      "src": "https://archive.org/download/78_sweet-adeline_gbia0298103a/SWEET%20ADELINE.mp3",
+      "source": "https://archive.org/details/78_sweet-adeline_gbia0298103a",
+      "composer": "H. Armstrong (†1951) / R. Gerard (†1948)",
+      "gain": 2.2
+    },
+    {
+      "title": "Jazzin' Babies Blues",
+      "artist": "Ethel Waters & Joe Smith's Jazz Masters",
+      "year": 1922,
+      "category": "jazz",
+      "src": "https://archive.org/download/78_jazzin-babies-blues_ethel-waters-and-joe-smiths-jazz-masters-richard-jones_gbia0363130a/JAZZIN%27%20BABIES%20BLUES%20-%20ETHEL%20WATERS%20And%20Joe%20Smith%27s%20Jazz%20Masters.mp3",
+      "source": "https://archive.org/details/78_jazzin-babies-blues_ethel-waters-and-joe-smiths-jazz-masters-richard-jones_gbia0363130a",
+      "composer": "R. M. Jones (†1945)",
+      "gain": 2.2
+    },
+    {
+      "title": "Casey Jones",
+      "artist": "Vernon Dalhart",
+      "year": 1925,
+      "category": "country",
+      "src": "https://archive.org/download/78_casey-jones_vernon-dalhart_gbia0264777a/CASEY%20JONES%20-%20VERNON%20DALHART.mp3",
+      "source": "https://archive.org/details/78_casey-jones_vernon-dalhart_gbia0264777a",
+      "composer": "E. Newton / T. L. Seibert (domínio público)",
+      "gain": 2.2
+    },
+    {
+      "title": "Let Me Call You Sweetheart",
+      "artist": "Harry Raderman's Dance Orchestra",
+      "year": 1924,
+      "category": "swing",
+      "src": "https://archive.org/download/78_let-me-call-you-sweetheart_harry-radermans-dance-orchestra-beth-slater-whitson-l_gbia0082994a/Let%20Me%20Call%20You%20Sweetheart%20-%20Harry%20Raderman%27s%20Dance%20Orchestra.mp3",
+      "source": "https://archive.org/details/78_let-me-call-you-sweetheart_harry-radermans-dance-orchestra-beth-slater-whitson-l_gbia0082994a",
+      "composer": "L. Friedman (†1927) / B. S. Whitson (†1930)",
+      "gain": 2.2
+    },
+    {
+      "title": "Down by the Old Mill Stream",
+      "artist": "Ballard and Nair",
+      "year": 1923,
+      "category": "doowop",
+      "src": "https://archive.org/download/78_down-by-the-old-mill-stream_ballard-and-nair-taylor_gbia0363982b/DOWN%20BY%20THE%20OLD%20MILL%20STREAM%20-%20BALLARD%20AND%20NAIR.mp3",
+      "source": "https://archive.org/details/78_down-by-the-old-mill-stream_ballard-and-nair-taylor_gbia0363982b",
+      "composer": "Tell Taylor (†1937)",
+      "gain": 2.2
+    },
+    {
+      "title": "Creole Belles",
+      "artist": "Sousa's Band",
+      "year": 1902,
+      "category": "jazz",
+      "src": "https://archive.org/download/78_creole-belles_sousas-band_gbia0437697a/Creole%20Belles%20-%20Sousa%27s%20Band.mp3",
+      "source": "https://archive.org/details/78_creole-belles_sousas-band_gbia0437697a",
+      "composer": "J. B. Lampe (†1929)",
+      "gain": 2.2
+    },
+    {
+      "title": "Dixie Division",
+      "artist": "Fiddlin' John Carson and His Virginia Reelers",
+      "year": 1924,
+      "category": "country",
+      "src": "https://archive.org/download/78_dixie-division_fiddlin-john-carson-and-his-virginia-reelers_gbia0470734a/DIXIE%20DIVISION%20-%20FIDDLIN%27%20JOHN%20CARSON%20AND%20HIS%20VIRGINIA%20REELERS.mp3",
+      "source": "https://archive.org/details/78_dixie-division_fiddlin-john-carson-and-his-virginia-reelers_gbia0470734a",
+      "composer": "tradicional / J. Carson (†1949)",
+      "gain": 2.2
+    },
+    {
+      "title": "Down by the Old Mill Stream",
+      "artist": "Quarteto vocal (não creditado)",
+      "year": 1911,
+      "category": "doowop",
+      "src": "https://archive.org/download/78_down-by-the-old-mill-stream_taylor_gbia0482061a/DOWN%20BY%20THE%20OLD%20MILL%20STREAM%20-%20Taylor.mp3",
+      "source": "https://archive.org/details/78_down-by-the-old-mill-stream_taylor_gbia0482061a",
+      "composer": "Tell Taylor (†1937)",
+      "gain": 2.2
+    },
+    {
+      "title": "Arkansas Traveler",
+      "artist": "The Blue Ridge Duo (Gene Austin & George Reneau)",
+      "year": 1924,
+      "category": "country",
+      "src": "https://archive.org/download/78_arkansas-traveler-breakdown_the-blue-ridge-duo-gene-austin-and-george-reneau_gbia0189597a/ARKANSAS%20TRAVELER%20%28BREAKDOWN%29%20-%20THE%20BLUE%20RIDGE%20DUO%20GENE%20AUSTIN%20AND%20GEORGE%20RENEAU.mp3",
+      "source": "https://archive.org/details/78_arkansas-traveler-breakdown_the-blue-ridge-duo-gene-austin-and-george-reneau_gbia0189597a",
+      "composer": "tradicional",
+      "gain": 2.2
+    }
+  ]
+}
