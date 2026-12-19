@@ -1,7 +1,7 @@
-// Canto do ermo, no fim da banda AM (1610–1700 kHz): a Rádio Ermo (original, gerada no aparelho, sem rede)
+// Canto retro, no fim da banda AM (1620–1700 kHz): a IronWave (original, gerada no aparelho, sem rede)
 // e emissoras online legais de música dos anos 20 a 60.
-export const ERMO_STATIONS = [
-  { band: 'AM', freq: 1610, name: 'Rádio Ermo', genre: 'Swing e blues originais · locutor do deserto · sem rede', gen: true, url: 'gen:ermo' },
+export const RETRO_STATIONS = [
+  { band: 'AM', freq: 1620, name: 'IronWave', genre: 'Swing, jazz, doo-wop, country e ambiente · 1930–1950 · sem rede', gen: 'ironwave', url: 'gen:ironwave' },
   { band: 'AM', freq: 1630, name: 'Rádio 1940', genre: 'Big bands e canções dos anos 40', url: 'https://cast2.asurahosting.com/proxy/1940sradio/stream', page: 'https://pumpkinfm.com/' },
   { band: 'AM', freq: 1640, name: 'Positively 1930s', genre: 'Swing e jazz dos anos 30', url: 'https://streaming.positivity.radio/pr/1930/icecast.audio' },
   { band: 'AM', freq: 1650, name: 'Greatest Hits 1930s', genre: 'Êxitos e orquestras dos anos 30', url: 'https://drive.uber.radio/uber/boomerang1930s/icecast.audio' },

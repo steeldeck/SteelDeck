@@ -1,0 +1,7 @@
+IronWave (1620 AM) — onde pôr os ficheiros de áudio
+
+musica/  → MP3 livres (domínio público, CC0 ou CC BY). Depois de copiar, escreve o caminho em
+           src/radio/ironwave/playlist.js, na faixa certa:  src: 'audio/ironwave/musica/nome.mp3'
+           Faixas com src '' tocam música original gerada no aparelho.
+voz/     → locutor gravado (opcional): hora-00.mp3 … hora-23.mp3, alerta-amarelo.mp3, alerta-vermelho.mp3,
+           vinheta-1.mp3 …  Ativa em IRONWAVE_VOICE_FILES, no mesmo ficheiro playlist.js.

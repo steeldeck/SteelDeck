@@ -5,8 +5,10 @@ import { DEFAULT_STATIONS } from './defaultStations';
 import stationsPT from '../data/stationsPT.json';
 import { currentCountry, radioCountry, radioCountryOverride, setRadioCountry, loadCountryList, cachedCountryStations, loadCountryStations } from './countryStations';
 import { createNowPlaying } from './nowPlaying';
-import { createErmo } from './ermoRadio';
-import { ERMO_STATIONS } from './ermoStations';
+import { createIronWave } from './ironwave/engine';
+import { IRONWAVE_DEBUG } from './ironwave/playlist';
+import { IRONWAVE_ALERT_EVENT } from './ironwave/alerts';
+import { RETRO_STATIONS } from './retroStations';
 import { locale, t as tr } from '../i18n';
 
 export { DEFAULT_STATIONS };
@@ -47,7 +49,7 @@ const TEMPLATE = `
   <button type="button" class="rf-start" data-rf="start"><b data-rf="startlabel">${tr('&#9654; TOCA PARA LIGAR O RÁDIO')}</b><span data-rf="startinfo">${tr('O browser só deixa tocar som depois de um toque.')}</span></button>
   <div class="rf-grid">
     <section class="rf-left rf-panelbox">
-      <div class="rf-title">PRESET</div>
+      <div class="rf-title" data-rf="title">PRESET</div>
       <div class="rf-sel">
         <button type="button" data-rf="prev" aria-label="${tr('Emissora anterior')}">&lsaquo;</button>
         <div class="rf-name" data-rf="name">${tr('DESLIGADO')}</div>
@@ -61,6 +63,13 @@ const TEMPLATE = `
           <div class="rf-genre" data-rf="genre">${tr('Toca no botão de volume para ligar')}</div>
           <a class="rf-site" data-rf="site" target="_blank" rel="noopener noreferrer" hidden>${tr('OUVIR NO SITE OFICIAL &#8599;')}</a>
         </div>
+      </div>
+      <div class="rf-iwsay" data-rf="iwsay" hidden></div>
+      <div class="rf-iwdbg" data-rf="iwdbg" hidden>
+        <span>TESTES IRONWAVE</span>
+        <button type="button" data-rf="iwhour">${tr('Testar Sinal Horário')}</button>
+        <button type="button" data-rf="iwyellow">${tr('Testar Alerta Amarelo (Braga)')}</button>
+        <button type="button" data-rf="iwred">${tr('Testar Alerta Vermelho (Braga)')}</button>
       </div>
     </section>
     <section class="rf-right">
@@ -203,12 +212,12 @@ export function mountRadio(root, opts = {}) {
   const last = load(local ? 'rf_last' : `rf_last_${cc}`, null);
   const reqBand = opts.band === 'AM' || opts.band === 'FM' ? opts.band : null;
   const reqFreq = Number(opts.initialFreq);
-  const startBand = reqBand || (Number.isFinite(reqFreq) && reqFreq >= 480 ? 'AM' : (Number.isFinite(reqFreq) ? 'FM' : (last && last.band === 'AM' ? 'AM' : 'FM')));
+  const startBand = reqBand || (Number.isFinite(reqFreq) && reqFreq >= 480 ? 'AM' : (Number.isFinite(reqFreq) ? 'FM' : (!last || last.band === 'AM' ? 'AM' : 'FM'))); // 1.ª vez: IronWave (1620 AM)
   const state = {
     band: startBand,
     freq: {
       FM: clamp(Number(startBand === 'FM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'FM' ? last.freq : load('rf_last_fm', 97.4))) || 97.4, 88, 108),
-      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? last.freq : 1000)) || 1000, 480, 1700),
+      AM: clamp(Number(startBand === 'AM' && Number.isFinite(reqFreq) ? reqFreq : (last && last.band === 'AM' ? last.freq : 1620)) || 1620, 480, 1700),
     },
     vel: 0, // unidades da banda por segundo (inércia)
     target: null, // deslizar até uma memória
@@ -225,15 +234,15 @@ export function mountRadio(root, opts = {}) {
   if (!Array.isArray(load(MEM_KEY, null))) save(MEM_KEY, state.presets); // grava já a conversão das antigas
 
   let listOpen = false; // painel LISTA aberto
-  // Canto do ermo (1610–1700 AM): o mesmo em todos os países
-  const ERMO = withCc(ERMO_STATIONS, cc);
-  const stations = () => [...baseStations, ...ERMO, ...state.custom.filter((c) => (c.cc || 'PT') === cc)];
+  // Canto retro (1620–1700 AM, com a IronWave): o mesmo em todos os países
+  const RETRO = withCc(RETRO_STATIONS, cc);
+  const stations = () => [...baseStations, ...RETRO, ...state.custom.filter((c) => (c.cc || 'PT') === cc)];
   const stationAt = (b, f) => stations().find((x) => x.band === b && Math.abs(x.freq - f) <= BANDS[b].lock + 1e-6);
   const band = () => BANDS[state.band];
   const volume = () => (state.on ? clamp((state.volAngle + 135) / 270, 0, 1) : 0);
 
   // ---------- Áudio ----------
-  let ctx = null; let noiseGain = null; let ermo = null; let analyser = null; let scopeData = null;
+  let ctx = null; let noiseGain = null; let iron = null; let analyser = null; let scopeData = null;
   const audio = new Audio();
   audio.preload = 'none';
   let hls = null; let loadedUrl = null; let connectTimer = null; let destroyed = false;
@@ -287,7 +296,10 @@ export function mountRadio(root, opts = {}) {
     scopeData = new Uint8Array(analyser.fftSize);
     src.connect(bp).connect(noiseGain).connect(analyser).connect(ctx.destination);
     src.start();
-    ermo = createErmo(ctx, analyser, { onTrack: (title) => { npTrack = title; el.nptext.textContent = `Rádio Ermo — ${title}`; el.np.hidden = false; if (announced) announce(true); } });
+    iron = createIronWave(ctx, analyser, {
+      onTrack: (tk) => { npTrack = `${tk.artist} - ${tk.title}`; el.nptext.textContent = `${tk.title} — ${tk.artist}`; el.np.hidden = false; if (announced) announce(true); },
+      onSay: (text) => { el.iwsay.hidden = !text; el.iwsay.textContent = text ? `🎙 ${text}` : ''; },
+    });
   }
 
   // Vigia a ligação: se o stream falhar ou ficar preso a carregar, volta a ligar sozinho
@@ -329,7 +341,7 @@ export function mountRadio(root, opts = {}) {
     attempt++; failNow = null;
     clearTimeout(retryTimer); retryTimer = null;
     np.stop();
-    if (ermo) ermo.stop();
+    if (iron) iron.stop();
     if (hls) { hls.destroy(); hls = null; }
     if (loadedUrl) { audio.pause(); audio.removeAttribute('src'); audio.load(); loadedUrl = null; }
   }
@@ -338,10 +350,10 @@ export function mountRadio(root, opts = {}) {
   let failNow = null;
   function startStream(st) {
     stopStream();
-    if (st.gen) { // Rádio Ermo: gerada no aparelho, funciona sem internet
+    if (st.gen) { // IronWave: gerada no aparelho, funciona sem internet
       ensureAudio();
-      if (!ermo) { setStatus('bad'); return; }
-      ermo.start(); setStatus('live');
+      if (!iron) { setStatus('bad'); return; }
+      iron.start(); setStatus('live');
       return;
     }
     if (!online()) { setStatus('nonet'); return; } // sem internet não vale a pena tentar
@@ -393,9 +405,21 @@ export function mountRadio(root, opts = {}) {
     showArt(null);
     el.site.hidden = true;
   }
+  // IronWave: título próprio no cabeçalho e painel de testes
+  function ironUi(st) {
+    const iw = !!(st && st.gen === 'ironwave');
+    if (el.title.dataset.iw !== String(iw)) {
+      el.title.dataset.iw = String(iw);
+      el.title.classList.toggle('rf-title-iw', iw);
+      el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
+    }
+    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG);
+    if (!iw) { el.iwsay.hidden = true; el.iwsay.textContent = ''; }
+  }
   function setStation(st) {
     if (state.station === st) return;
     state.station = st;
+    ironUi(st);
     setTimeout(() => reportState(), 0);
     if (st) {
       el.name.textContent = st.name;
@@ -434,7 +458,7 @@ export function mountRadio(root, opts = {}) {
     const v = volume();
     audio.volume = clamp(v * state.gain, 0, 1);
     const gen = !!(state.station && state.station.gen);
-    if (ermo && gen) ermo.setVolume(v * state.gain);
+    if (iron && gen) iron.setVolume(v * state.gain);
     if (noiseGain) noiseGain.gain.setTargetAtTime(v * (1 - state.gain) * 0.35, ctx.currentTime, 0.05);
     el.ledlock.classList.toggle('on', !!near && dist <= b.lock + 1e-6 && playing);
     const sig = `${Math.round(state.gain * 100)}%`;
@@ -793,6 +817,12 @@ export function mountRadio(root, opts = {}) {
   on(el.prev, 'click', () => step(-1));
   on(el.next, 'click', () => step(1));
 
+  // IronWave: testes e comunicados vindos de outras partes da app (ex.: aba Meteo)
+  const ironOn = () => iron && iron.running;
+  on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
+  on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.'); });
+  on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', ''); });
+  on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message); });
   on(el.start, 'click', () => { el.start.hidden = true; if (!state.on) setVolAngle(state.lastVolAngle); });
   function updateStartLabel() {
     const st = stationAt(state.band, state.freq[state.band]);
@@ -998,7 +1028,7 @@ export function mountRadio(root, opts = {}) {
     clearInterval(clockTimer); clearTimeout(shareTimer); clearTimeout(noteTimer); themeWatch.disconnect();
     offs.forEach((f) => f());
     stopStream();
-    if (ermo) ermo.destroy();
+    if (iron) iron.destroy();
     if (ctx) ctx.close().catch(() => {});
     root.innerHTML = '';
   };

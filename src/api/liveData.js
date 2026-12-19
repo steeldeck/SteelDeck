@@ -302,6 +302,7 @@ async function fetchWeatherPT(loc) {
     city: loc.name, alert_type: ALERT_TYPE(w.awarenessTypeName), severity: LEVEL_PT[w.awarenessLevelID] || w.awarenessLevelID,
     description: `${w.text || ''} (${tr('{a} a {b}', { a: fmtA(w.startTime), b: fmtA(w.endTime) })})`.trim(),
     short: shortText(w.text),
+    level: w.awarenessLevelID,
     dates: dayMon(w.startTime) === dayMon(w.endTime) ? dayMon(w.startTime) : `${dayMon(w.startTime)}–${dayMon(w.endTime)}`,
   }));
 
