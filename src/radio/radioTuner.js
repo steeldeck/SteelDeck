@@ -233,7 +233,7 @@ export function mountRadio(root, opts = {}) {
   const volume = () => (state.on ? clamp((state.volAngle + 135) / 270, 0, 1) : 0);
 
   // ---------- Áudio ----------
-  let ctx = null; let noiseGain = null; let oldGain = null; let ermo = null; let analyser = null; let scopeData = null;
+  let ctx = null; let noiseGain = null; let ermo = null; let analyser = null; let scopeData = null;
   const audio = new Audio();
   audio.preload = 'none';
   let hls = null; let loadedUrl = null; let connectTimer = null; let destroyed = false;
@@ -287,13 +287,6 @@ export function mountRadio(root, opts = {}) {
     scopeData = new Uint8Array(analyser.fftSize);
     src.connect(bp).connect(noiseGain).connect(analyser).connect(ctx.destination);
     src.start();
-    // chiado e estalidos de disco velho por cima das emissoras retro (o stream em si não passa por aqui)
-    const cb = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const cd = cb.getChannelData(0);
-    for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * 0.05 + (Math.random() < 0.0008 ? (Math.random() * 2 - 1) : 0);
-    const cs = ctx.createBufferSource(); cs.buffer = cb; cs.loop = true;
-    const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 2600; cf.Q.value = 0.4;
-    oldGain = ctx.createGain(); oldGain.gain.value = 0;
-    cs.connect(cf).connect(oldGain).connect(analyser); cs.start();
     ermo = createErmo(ctx, analyser, { onTrack: (title) => { npTrack = title; el.nptext.textContent = `Rádio Ermo — ${title}`; el.np.hidden = false; if (announced) announce(true); } });
   }
 
@@ -442,7 +435,6 @@ export function mountRadio(root, opts = {}) {
     audio.volume = clamp(v * state.gain, 0, 1);
     const gen = !!(state.station && state.station.gen);
     if (ermo && gen) ermo.setVolume(v * state.gain);
-    if (oldGain) oldGain.gain.setTargetAtTime(state.station && state.station.vintage ? v * state.gain * 0.5 : 0, ctx.currentTime, 0.05);
     if (noiseGain) noiseGain.gain.setTargetAtTime(v * (1 - state.gain) * 0.35, ctx.currentTime, 0.05);
     el.ledlock.classList.toggle('on', !!near && dist <= b.lock + 1e-6 && playing);
     const sig = `${Math.round(state.gain * 100)}%`;

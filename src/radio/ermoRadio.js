@@ -44,7 +44,7 @@ export function songTitle() { return `${pick(W1)} ${pick(W2)}`; }
  * @param {{ onTrack?: (title: string) => void }} [opts]
  */
 export function createErmo(ctx, dest, opts = {}) {
-  // Rádio AM: corta graves e agudos, satura um pouco, junta chiado e estalidos de disco velho
+  // Rádio AM: corta graves e agudos, satura um pouco (sem chiado)
   const out = ctx.createGain(); out.gain.value = 0;
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 260;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = 0.9;
@@ -58,14 +58,6 @@ export function createErmo(ctx, dest, opts = {}) {
   const dl = ctx.createDelay(1); dl.delayTime.value = 0.11;
   const fb = ctx.createGain(); fb.gain.value = 0.22;
   bus.connect(dl).connect(fb).connect(dl); fb.connect(hp);
-
-  const crackle = (() => {
-    const len = ctx.sampleRate * 3; const buf = ctx.createBuffer(1, len, ctx.sampleRate); const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.018 + (Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.7 : 0);
-    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
-    const g = ctx.createGain(); g.gain.value = 0.6; s.connect(g).connect(lp); s.start();
-    return s;
-  })();
 
   let noiseBuf = null;
   const noise = () => {
@@ -233,7 +225,7 @@ export function createErmo(ctx, dest, opts = {}) {
       out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     },
     setVolume(v) { out.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx.currentTime, 0.05); },
-    destroy() { this.stop(); try { crackle.stop(); } catch (e) { /* nada */ } out.disconnect(); },
+    destroy() { this.stop(); out.disconnect(); },
   };
   // primeira entrada: identificação da estação e logo a seguir a primeira canção
   function talkFirst() { song = null; startSong(); }
