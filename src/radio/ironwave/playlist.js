@@ -17,5 +17,5 @@ export const IRONWAVE_VIGNETTES = [
 
 // Falas gravadas do locutor: ver voz.json (frase exata → ficheiro MP3).
 
-// Painel de teste (3 botões por baixo da estação). Põe false para o esconder.
+// Painel de teste (3 botões por baixo da estação): só aparece no artefacto do claude.ai. Põe false para o esconder também lá.
 export const IRONWAVE_DEBUG = true;

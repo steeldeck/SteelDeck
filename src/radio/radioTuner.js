@@ -238,6 +238,16 @@ export function mountRadio(root, opts = {}) {
     presets: Array.from({ length: 6 }, (_, i) => initialMemories[i] || null),
   };
   if (!Array.isArray(load(MEM_KEY, null))) save(MEM_KEY, state.presets); // grava já a conversão das antigas
+  // IronWave gravada por predefinição na memória 6 (uma vez só). Só se essa memória estiver vazia ou ainda
+  // com a predefinição antiga (89.5 TSF): nunca apaga o que o utilizador lá gravou. Pode ser substituída como as outras.
+  if (!load('rf_iw_mem6', false)) {
+    const m6 = state.presets[5];
+    if (!m6 || (m6.band === 'FM' && Math.abs(m6.freq - 89.5) < 0.05)) {
+      state.presets[5] = { band: 'AM', freq: 1923, name: 'IronWave', cc };
+      save(MEM_KEY, state.presets);
+    }
+    save('rf_iw_mem6', true);
+  }
 
   let listOpen = false; // painel LISTA aberto
   // Canto retro (1630–1700 AM e a IronWave em 1923): o mesmo em todos os países
@@ -425,7 +435,7 @@ export function mountRadio(root, opts = {}) {
       el.title.classList.toggle('rf-title-iw', iw);
       el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
     }
-    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG);
+    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && opts.debug); // testes: só no artefacto (opts.debug)
     el.iwctl.hidden = !iw;
     showFx();
     if (iw) setTimeout(() => refreshSaved(), 0); // depois de a montagem acabar

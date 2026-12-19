@@ -20,6 +20,7 @@ function Tuner({ initialFreq, band }) {
     const destroy = mountRadio(ref.current, {
       initialFreq,
       band,
+      debug: IS_ARTIFACT, // painel de testes da IronWave só no artefacto
       // Atualiza o endereço sem criar entradas novas no histórico (dentro do claude.ai o endereço não muda)
       onTune: IS_ARTIFACT ? undefined : (f, b) => {
         if (!location.hash.startsWith('#/radio')) return;
