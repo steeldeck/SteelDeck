@@ -13,8 +13,8 @@ import { searchSubs, applyOnlineSub, guessFor } from './subsOnline';
 import { nudgeSub, cycleSubRate } from './mediaUi';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
-// Modo cinema: sala (2000x1257) com o vídeo dentro do ecrã branco (x 475–1488, y 283–757)
-const ROOM = { w: 2000, h: 1257, x: 475, y: 283, sw: 1013, sh: 474 };
+// Modo cinema: sala (1274x800) a ocupar o ecrã todo; vídeo dentro da moldura (x 175–1059, y 168–569, cantos r 16)
+const ROOM = { w: 1274, h: 800, x: 175, y: 168, sw: 884, sh: 401, r: 16 };
 const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -196,8 +196,8 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
     const f = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
   }, [cinema]);
-  const stage = (() => { const r = ROOM.w / ROOM.h; const w = Math.min(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 }; })();
-  const screenBox = { left: stage.x + (ROOM.x / ROOM.w) * stage.w, top: stage.y + (ROOM.y / ROOM.h) * stage.h, width: (ROOM.sw / ROOM.w) * stage.w, height: (ROOM.sh / ROOM.h) * stage.h };
+  const stage = (() => { const r = ROOM.w / ROOM.h; const w = Math.max(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 }; })();
+  const screenBox = { left: stage.x + (ROOM.x / ROOM.w) * stage.w, top: stage.y + (ROOM.y / ROOM.h) * stage.h, width: (ROOM.sw / ROOM.w) * stage.w, height: (ROOM.sh / ROOM.h) * stage.h, borderRadius: (ROOM.r / ROOM.w) * stage.w };
   const lightsOff = cinema && st.playing;
 
   // HUD: esconde 3 s depois do último toque (a tocar e sem menus abertos)
@@ -322,13 +322,13 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
 
   return (
     <div ref={rootRef}
-      className={full ? 'fixed inset-0 z-[70] bg-black select-none' : 'relative w-full bg-black select-none overflow-hidden'}
+      className={full ? 'fixed inset-0 z-[70] bg-black select-none overflow-hidden' : 'relative w-full bg-black select-none overflow-hidden'}
       style={full ? { paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', cursor: showHud ? 'auto' : 'none' } : { aspectRatio: '16 / 9', borderBottom: '1px solid #2A2E2A' }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { g.current = null; }}>
       {cinema && (
         <div className="absolute pointer-events-none" style={{ left: stage.x, top: stage.y, width: stage.w, height: stage.h }} aria-hidden="true">
-          <img src="./cinema/sala-luz.webp?v=2" alt="" className="absolute inset-0 w-full h-full" draggable={false} />
-          <img src="./cinema/sala-escura.webp?v=2" alt="" className="absolute inset-0 w-full h-full" draggable={false} style={{ opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
+          <img src="./cinema/sala-luz.webp?v=3" alt="" className="absolute inset-0 w-full h-full" draggable={false} />
+          <img src="./cinema/sala-escura.webp?v=3" alt="" className="absolute inset-0 w-full h-full" draggable={false} style={{ opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
           {/* luz do projetor a espalhar-se pela sala às escuras */}
           <div className="absolute" style={{ left: `${(ROOM.x / ROOM.w) * 100 - 6}%`, top: `${(ROOM.y / ROOM.h) * 100 - 4}%`, width: `${(ROOM.sw / ROOM.w) * 100 + 12}%`, height: `${(ROOM.sh / ROOM.h) * 100 + 30}%`, background: 'radial-gradient(ellipse at 50% 35%, rgb(255 245 220 / .18), transparent 65%)', opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
         </div>
