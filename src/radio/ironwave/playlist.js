@@ -7,12 +7,12 @@ import data from './playlist.json';
 export const IRONWAVE_PLAYLIST = data.tracks;
 
 // Vinhetas do locutor: ao ligar e a cada 3 faixas (estática curta + anúncio, com a música mais baixa).
-export const IRONWAVE_VIGNETTES = [
-  'Estás a ouvir a IronWave, 1923 AM.',
-  'IronWave — 1923 AM, sinal estável.',
+export const IRONWAVE_VIGNETTES = [ // gravadas pelo locutor (voz.json)
+  'Estás a ouvir a IronWave.',
+  'IronWave. Sinal estável.',
   'IronWave. Música de outros tempos, para os tempos que correm.',
-  'Não mexam no botão. Isto é a IronWave, 1923 AM.',
-  'IronWave, 1923 AM: a antena aguenta, e nós também.',
+  'Não mexam no botão. Isto é a IronWave.',
+  'IronWave. A antena aguenta, e nós também.',
 ];
 
 // Falas gravadas do locutor: ver voz.json (frase exata → ficheiro MP3).

@@ -1,44 +1,286 @@
 {
  "_LEIA-ME": [
-  "Falas gravadas do locutor (frase exata → ficheiro). Quando o locutor diz uma frase que esteja aqui, toca o ficheiro (funciona sem internet).",
-  "Frases que não estão aqui: voz Duarte do servidor (com internet) ou, em último caso, a voz do aparelho (pt-PT ou pt-BR).",
-  "Para usares a tua voz: grava a frase, copia o MP3 para public/audio/ironwave/voz/ e troca aqui o caminho da frase (ou junta uma linha nova). Cada alerta é dito frase a frase (separadas por . ! ?)."
+  "Falas do locutor. Voz gravada pelo dono da app (Mr. Steel); horas que faltam: voz Duarte.",
+  "frases: frase exata → ficheiro. horas: HH → ficheiro do sinal horário.",
+  "alerta: peças para montar qualquer aviso: abertura por nível + distrito + tipo + (pormenor do IPMA, voz Duarte) + conselho + fecho.",
+  "Para trocar uma gravação: copia o MP3 novo para public/audio/ironwave/voz/ e muda o caminho aqui."
  ],
+ "apresentacao": {
+  "texto": "Boa noite. Mr. Steel ao microfone.",
+  "ficheiro": "audio/ironwave/voz/apresentacao.mp3"
+ },
  "frases": {
-  "São 00:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-00.mp3",
-  "São 01:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-01.mp3",
-  "São 02:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-02.mp3",
-  "São 03:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-03.mp3",
-  "São 04:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-04.mp3",
-  "São 05:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-05.mp3",
-  "São 06:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-06.mp3",
-  "São 07:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-07.mp3",
-  "São 08:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-08.mp3",
-  "São 09:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-09.mp3",
-  "São 10:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-10.mp3",
-  "São 11:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-11.mp3",
-  "São 12:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-12.mp3",
-  "São 13:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-13.mp3",
-  "São 14:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-14.mp3",
-  "São 15:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-15.mp3",
-  "São 16:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-16.mp3",
-  "São 17:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-17.mp3",
-  "São 18:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-18.mp3",
-  "São 19:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-19.mp3",
-  "São 20:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-20.mp3",
-  "São 21:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-21.mp3",
-  "São 22:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-22.mp3",
-  "São 23:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/hora-23.mp3",
-  "Estás a ouvir a IronWave, 1923 AM.": "audio/ironwave/voz/vinheta-1.mp3",
-  "IronWave — 1923 AM, sinal estável.": "audio/ironwave/voz/vinheta-2.mp3",
-  "IronWave. Música de outros tempos, para os tempos que correm.": "audio/ironwave/voz/vinheta-3.mp3",
-  "Não mexam no botão. Isto é a IronWave, 1923 AM.": "audio/ironwave/voz/vinheta-4.mp3",
-  "IronWave, 1923 AM: a antena aguenta, e nós também.": "audio/ironwave/voz/vinheta-5.mp3",
-  "Interrompemos a emissão para avisar que foi acionado alerta amarelo para Braga.": "audio/ironwave/voz/frase-1.mp3",
-  "Fortes chuvas das 18h até às 20h.": "audio/ironwave/voz/frase-2.mp3",
-  "Mantenha-se em segurança.": "audio/ironwave/voz/frase-3.mp3",
-  "Atenção! Interrompemos a emissão da IronWave para um comunicado urgente.": "audio/ironwave/voz/frase-4.mp3",
-  "Foi acionado alerta vermelho para Braga.": "audio/ironwave/voz/frase-5.mp3",
-  "Procure abrigo imediatamente.": "audio/ironwave/voz/frase-6.mp3"
+  "Estás a ouvir a IronWave.": "audio/ironwave/voz/v-ouvir.mp3",
+  "IronWave. Sinal estável.": "audio/ironwave/voz/v-sinal.mp3",
+  "IronWave. Música de outros tempos, para os tempos que correm.": "audio/ironwave/voz/v-musica.mp3",
+  "Não mexam no botão. Isto é a IronWave.": "audio/ironwave/voz/v-botao.mp3",
+  "IronWave. A antena aguenta, e nós também.": "audio/ironwave/voz/v-antena.mp3",
+  "Mantenha-se em segurança.": "audio/ironwave/voz/f-amarelo.mp3",
+  "Evite deslocações desnecessárias e mantenha-se em segurança.": "audio/ironwave/voz/f-laranja.mp3",
+  "Procure abrigo imediatamente.": "audio/ironwave/voz/f-vermelho.mp3",
+  "Acompanhe as atualizações e mantenha-se em segurança.": "audio/ironwave/voz/f-acompanhe.mp3",
+  "Reduza a velocidade e evite zonas ribeirinhas ou florestais.": "audio/ironwave/voz/f-reduza.mp3",
+  "Siga de imediato as instruções da proteção civil.": "audio/ironwave/voz/f-protecao-civil.mp3",
+  "Afaste-se da linha de costa e evite passeios marítimos.": "audio/ironwave/voz/f-costa.mp3",
+  "Evite circular nas estradas afetadas e aguarde indicações.": "audio/ironwave/voz/f-estradas.mp3",
+  "A situação regressou à normalidade.": "audio/ironwave/voz/f-normalidade.mp3",
+  "A IronWave prossegue a emissão.": "audio/ironwave/voz/f-prossegue.mp3",
+  "Emitimos vigilância preventiva.": "audio/ironwave/voz/f-vigilancia.mp3",
+  "Voltaremos assim que houver novidades.": "audio/ironwave/voz/f-novidades.mp3",
+  "Mantenha-se atento e em segurança.": "audio/ironwave/voz/f-atento.mp3"
+ },
+ "horas": {
+  "00": "audio/ironwave/voz/hora-00-mr.mp3",
+  "01": "audio/ironwave/voz/hora-01-mr.mp3",
+  "02": "audio/ironwave/voz/hora-02-mr.mp3",
+  "03": "audio/ironwave/voz/hora-03-mr.mp3",
+  "04": "audio/ironwave/voz/hora-04-mr.mp3",
+  "05": "audio/ironwave/voz/hora-05-mr.mp3",
+  "06": "audio/ironwave/voz/hora-06-mr.mp3",
+  "07": "audio/ironwave/voz/hora-07-mr.mp3",
+  "08": "audio/ironwave/voz/hora-08-mr.mp3",
+  "09": "audio/ironwave/voz/hora-09-mr.mp3",
+  "10": "audio/ironwave/voz/hora-10-mr.mp3",
+  "11": "audio/ironwave/voz/hora-11.mp3",
+  "12": "audio/ironwave/voz/hora-12.mp3",
+  "13": "audio/ironwave/voz/hora-13-mr.mp3",
+  "14": "audio/ironwave/voz/hora-14-mr.mp3",
+  "15": "audio/ironwave/voz/hora-15-mr.mp3",
+  "16": "audio/ironwave/voz/hora-16-mr.mp3",
+  "17": "audio/ironwave/voz/hora-17-mr.mp3",
+  "18": "audio/ironwave/voz/hora-18-mr.mp3",
+  "19": "audio/ironwave/voz/hora-19-mr.mp3",
+  "20": "audio/ironwave/voz/hora-20-mr.mp3",
+  "21": "audio/ironwave/voz/hora-21-mr.mp3",
+  "22": "audio/ironwave/voz/hora-22-mr.mp3",
+  "23": "audio/ironwave/voz/hora-23-mr.mp3"
+ },
+ "alerta": {
+  "abre": {
+   "amarelo": [
+    "audio/ironwave/voz/abre-amarelo.mp3"
+   ],
+   "laranja": [
+    "audio/ironwave/voz/abre-laranja.mp3"
+   ],
+   "vermelho": [
+    "audio/ironwave/voz/abre-vermelho-1.mp3",
+    "audio/ironwave/voz/abre-vermelho-2.mp3"
+   ]
+  },
+  "distritos": {
+   "aveiro": {
+    "texto": "Aveiro",
+    "ficheiro": "audio/ironwave/voz/d-aveiro.mp3"
+   },
+   "beja": {
+    "texto": "Beja",
+    "ficheiro": "audio/ironwave/voz/d-beja.mp3"
+   },
+   "braga": {
+    "texto": "Braga",
+    "ficheiro": "audio/ironwave/voz/d-braga.mp3"
+   },
+   "braganca": {
+    "texto": "Bragança",
+    "ficheiro": "audio/ironwave/voz/d-braganca.mp3"
+   },
+   "castelo-branco": {
+    "texto": "Castelo Branco",
+    "ficheiro": "audio/ironwave/voz/d-castelo-branco.mp3"
+   },
+   "coimbra": {
+    "texto": "Coimbra",
+    "ficheiro": "audio/ironwave/voz/d-coimbra.mp3"
+   },
+   "evora": {
+    "texto": "Évora",
+    "ficheiro": "audio/ironwave/voz/d-evora.mp3"
+   },
+   "faro": {
+    "texto": "Faro",
+    "ficheiro": "audio/ironwave/voz/d-faro.mp3"
+   },
+   "guarda": {
+    "texto": "Guarda",
+    "ficheiro": "audio/ironwave/voz/d-guarda.mp3"
+   },
+   "leiria": {
+    "texto": "Leiria",
+    "ficheiro": "audio/ironwave/voz/d-leiria.mp3"
+   },
+   "lisboa": {
+    "texto": "Lisboa",
+    "ficheiro": "audio/ironwave/voz/d-lisboa.mp3"
+   },
+   "portalegre": {
+    "texto": "Portalegre",
+    "ficheiro": "audio/ironwave/voz/d-portalegre.mp3"
+   },
+   "porto": {
+    "texto": "Porto",
+    "ficheiro": "audio/ironwave/voz/d-porto.mp3"
+   },
+   "santarem": {
+    "texto": "Santarém",
+    "ficheiro": "audio/ironwave/voz/d-santarem.mp3"
+   },
+   "setubal": {
+    "texto": "Setúbal",
+    "ficheiro": "audio/ironwave/voz/d-setubal.mp3"
+   },
+   "viana": {
+    "texto": "Viana do Castelo",
+    "ficheiro": "audio/ironwave/voz/d-viana.mp3"
+   },
+   "vila-real": {
+    "texto": "Vila Real",
+    "ficheiro": "audio/ironwave/voz/d-vila-real.mp3"
+   },
+   "viseu": {
+    "texto": "Viseu",
+    "ficheiro": "audio/ironwave/voz/d-viseu.mp3"
+   },
+   "madeira": {
+    "texto": "a Madeira",
+    "ficheiro": "audio/ironwave/voz/d-madeira.mp3"
+   },
+   "porto-santo": {
+    "texto": "Porto Santo",
+    "ficheiro": "audio/ironwave/voz/d-porto-santo.mp3"
+   },
+   "acores-oc": {
+    "texto": "o grupo ocidental dos Açores",
+    "ficheiro": "audio/ironwave/voz/d-acores-oc.mp3"
+   },
+   "acores-ce": {
+    "texto": "o grupo central dos Açores",
+    "ficheiro": "audio/ironwave/voz/d-acores-ce.mp3"
+   },
+   "acores-or": {
+    "texto": "o grupo oriental dos Açores",
+    "ficheiro": "audio/ironwave/voz/d-acores-or.mp3"
+   }
+  },
+  "tipos": {
+   "chuva": {
+    "texto": "Chuva forte",
+    "ficheiro": "audio/ironwave/voz/t-chuva.mp3"
+   },
+   "vento": {
+    "texto": "Vento forte",
+    "ficheiro": "audio/ironwave/voz/t-vento.mp3"
+   },
+   "mar": {
+    "texto": "Agitação marítima forte",
+    "ficheiro": "audio/ironwave/voz/t-mar.mp3"
+   },
+   "neve": {
+    "texto": "Queda de neve",
+    "ficheiro": "audio/ironwave/voz/t-neve.mp3"
+   },
+   "trovoada": {
+    "texto": "Trovoada",
+    "ficheiro": "audio/ironwave/voz/t-trovoada.mp3"
+   },
+   "nevoeiro": {
+    "texto": "Nevoeiro denso",
+    "ficheiro": "audio/ironwave/voz/t-nevoeiro.mp3"
+   },
+   "calor": {
+    "texto": "Tempo quente",
+    "ficheiro": "audio/ironwave/voz/t-calor.mp3"
+   },
+   "frio": {
+    "texto": "Tempo frio",
+    "ficheiro": "audio/ironwave/voz/t-frio.mp3"
+   },
+   "mar-extrema": {
+    "texto": "Agitação marítima extrema",
+    "ficheiro": "audio/ironwave/voz/t-mar-extrema.mp3"
+   },
+   "rajadas": {
+    "texto": "Rajadas de vento muito fortes",
+    "ficheiro": "audio/ironwave/voz/t-rajadas.mp3"
+   },
+   "chuva-persistente": {
+    "texto": "Chuva persistente",
+    "ficheiro": "audio/ironwave/voz/t-chuva-persistente.mp3"
+   },
+   "nevoeiro-gelado": {
+    "texto": "Nevoeiro gelado",
+    "ficheiro": "audio/ironwave/voz/t-nevoeiro-gelado.mp3"
+   },
+   "onda-calor": {
+    "texto": "Onda de calor",
+    "ficheiro": "audio/ironwave/voz/t-onda-calor.mp3"
+   },
+   "onda-frio": {
+    "texto": "Onda de frio",
+    "ficheiro": "audio/ironwave/voz/t-onda-frio.mp3"
+   },
+   "poeiras": {
+    "texto": "Poeiras em suspensão",
+    "ficheiro": "audio/ironwave/voz/t-poeiras.mp3"
+   },
+   "costeiro": {
+    "texto": "Aviso costeiro especial",
+    "ficheiro": "audio/ironwave/voz/t-costeiro.mp3"
+   }
+  },
+  "fechos": {
+   "amarelo": {
+    "texto": "Mantenha-se em segurança.",
+    "ficheiro": "audio/ironwave/voz/f-amarelo.mp3"
+   },
+   "laranja": {
+    "texto": "Evite deslocações desnecessárias e mantenha-se em segurança.",
+    "ficheiro": "audio/ironwave/voz/f-laranja.mp3"
+   },
+   "vermelho": {
+    "texto": "Procure abrigo imediatamente.",
+    "ficheiro": "audio/ironwave/voz/f-vermelho.mp3"
+   },
+   "acompanhe": {
+    "texto": "Acompanhe as atualizações e mantenha-se em segurança.",
+    "ficheiro": "audio/ironwave/voz/f-acompanhe.mp3"
+   },
+   "reduza": {
+    "texto": "Reduza a velocidade e evite zonas ribeirinhas ou florestais.",
+    "ficheiro": "audio/ironwave/voz/f-reduza.mp3"
+   },
+   "protecao-civil": {
+    "texto": "Siga de imediato as instruções da proteção civil.",
+    "ficheiro": "audio/ironwave/voz/f-protecao-civil.mp3"
+   },
+   "costa": {
+    "texto": "Afaste-se da linha de costa e evite passeios marítimos.",
+    "ficheiro": "audio/ironwave/voz/f-costa.mp3"
+   },
+   "estradas": {
+    "texto": "Evite circular nas estradas afetadas e aguarde indicações.",
+    "ficheiro": "audio/ironwave/voz/f-estradas.mp3"
+   },
+   "normalidade": {
+    "texto": "A situação regressou à normalidade.",
+    "ficheiro": "audio/ironwave/voz/f-normalidade.mp3"
+   },
+   "prossegue": {
+    "texto": "A IronWave prossegue a emissão.",
+    "ficheiro": "audio/ironwave/voz/f-prossegue.mp3"
+   },
+   "vigilancia": {
+    "texto": "Emitimos vigilância preventiva.",
+    "ficheiro": "audio/ironwave/voz/f-vigilancia.mp3"
+   },
+   "novidades": {
+    "texto": "Voltaremos assim que houver novidades.",
+    "ficheiro": "audio/ironwave/voz/f-novidades.mp3"
+   },
+   "atento": {
+    "texto": "Mantenha-se atento e em segurança.",
+    "ficheiro": "audio/ironwave/voz/f-atento.mp3"
+   }
+  }
  }
 }

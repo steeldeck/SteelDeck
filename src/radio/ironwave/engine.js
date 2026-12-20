@@ -165,22 +165,27 @@ export function createIronWave(ctx, dest, opts = {}) {
     });
   }
   /** Uma frase: ficheiro gravado (voz.json) → voz Duarte do servidor → voz do aparelho (pt-PT/pt-BR). */
-  async function sayOne(text) {
-    const file = VOZ.frases[text];
+  /** Uma peça: { text, file } — ficheiro gravado → (frase gravada em voz.json) → voz Duarte do servidor → voz do aparelho. */
+  async function sayOne(part) {
+    const p = typeof part === 'string' ? { text: part } : part;
+    const file = p.file || VOZ.frases[p.text];
     let buf = file ? await fileBuffer(file) : null;
-    if (!buf && running) buf = await serverBuffer(text);
+    if (!buf && running && p.text) buf = await serverBuffer(p.text);
     if (!running) return;
-    if (buf) await playBuffer(buf); else await speak(text);
+    if (buf) await playBuffer(buf); else if (p.text) await speak(p.text);
   }
-  /** Fala (frase a frase) com a música em fundo a 18%. Os buffers da frase seguinte pedem-se enquanto a anterior toca. */
-  function say(text, { before = null } = {}) {
+  // texto livre → peças (texto inteiro gravado? senão, frase a frase)
+  const toParts = (text) => (VOZ.frases[text] ? [{ text }] : sentences(text).map((t) => ({ text: t })));
+  /** Fala com a música em fundo a 18%. Aceita texto ou uma lista de peças { text, file }. */
+  function say(what, { before = null } = {}) {
+    const parts = Array.isArray(what) ? what : toParts(what);
+    const shown = parts.map((p) => p.text).filter(Boolean).join(' ');
     const job = queue.then(async () => {
       if (!running) return;
-      speaking = true; duckDown(); if (opts.onSay) opts.onSay(text);
+      speaking = true; duckDown(); if (opts.onSay) opts.onSay(shown);
       await new Promise((r) => setTimeout(r, 450));
       if (before) await before();
-      const parts = VOZ.frases[text] ? [text] : sentences(text); // texto inteiro gravado? senão, frase a frase
-      for (const s1 of parts) { if (!running) break; await sayOne(s1); }
+      for (const p of parts) { if (!running) break; await sayOne(p); }
       speaking = false; if (opts.onSay) opts.onSay(null);
       await new Promise((r) => setTimeout(r, 250));
       duckUp();
@@ -271,7 +276,9 @@ export function createIronWave(ctx, dest, opts = {}) {
       const tr = order.shift(); n++;
       // vinheta: ao ligar e a cada 3 faixas (estática curta + anúncio, com a música mais baixa)
       if (n === 1 || (n - 1) % 3 === 0) {
-        say(pick(IRONWAVE_VIGNETTES), { before: () => burst() });
+        const h = Number(lisbonHour().hh);
+        const intro = n === 1 && (h >= 20 || h < 6) && VOZ.apresentacao ? [{ text: VOZ.apresentacao.texto, file: VOZ.apresentacao.ficheiro }] : [];
+        say([...intro, ...toParts(pick(IRONWAVE_VIGNETTES))], { before: () => burst() });
       }
       const prev = current;
       let h = tr.src ? await startFile(tr.src, prev ? XF : 0.4, tr.gain || FILE_GAIN) : null;
@@ -302,7 +309,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     announceHour(hh);
   }
   function announceHour(hh = lisbonHour().hh) {
-    return say(`São ${hh}:00 em Portugal. Estás a ouvir a IronWave, 1923 AM.`, { before: () => pip() });
+    return say([{ text: `São ${hh}:00 em Portugal. Estás a ouvir a IronWave.`, file: VOZ.horas[hh] }], { before: () => pip() });
   }
   // sinal horário: três pips curtos e um longo
   function pip() {
@@ -317,22 +324,60 @@ export function createIronWave(ctx, dest, opts = {}) {
   }
 
   // ---------- Comunicados de alerta ----------
-  const LEVELS = { yellow: 'amarelo', orange: 'laranja', red: 'vermelho', amarelo: 'amarelo', laranja: 'laranja', vermelho: 'vermelho' };
+  const LEVELS = { yellow: 'amarelo', orange: 'laranja', red: 'vermelho', amarelo: 'amarelo', laranja: 'laranja', vermelho: 'vermelho', green: 'fim', fim: 'fim', vigilancia: 'vigilancia' };
+  const A = VOZ.alerta;
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // distrito (nome do IPMA ou da app) → peça gravada
+  function districtPart(d) {
+    const n = norm(d);
+    const key = /porto santo/.test(n) ? 'porto-santo' : /madeira/.test(n) ? 'madeira' : /ocidental/.test(n) ? 'acores-oc' : /central/.test(n) ? 'acores-ce'
+      : /oriental/.test(n) ? 'acores-or' : /viana/.test(n) ? 'viana' : /vila real/.test(n) ? 'vila-real' : /castelo branco/.test(n) ? 'castelo-branco'
+      : n.replace(/\s+/g, '-');
+    const g = A.distritos[key];
+    return g ? { text: `${g.texto}.`, file: g.ficheiro } : { text: `${String(d || '').trim()}.` };
+  }
+  // tipo de aviso (nome do IPMA ou chave) → peça gravada; níveis altos usam a versão mais forte
+  function typeKey(t, lv) {
+    const n = norm(t); const hi = lv === 'vermelho'; const mid = lv !== 'amarelo';
+    if (!n) return null;
+    const direct = A.tipos[n.replace(/\s+/g, '-')] && !['vento', 'mar', 'calor', 'frio'].includes(n) ? n.replace(/\s+/g, '-') : null;
+    if (direct) return direct;
+    if (/maritim|mar\b/.test(n)) return hi ? 'mar-extrema' : 'mar';
+    if (/precipit|chuva/.test(n)) return 'chuva';
+    if (/vento/.test(n)) return hi ? 'rajadas' : 'vento';
+    if (/neve/.test(n)) return 'neve';
+    if (/trovoad/.test(n)) return 'trovoada';
+    if (/nevoeiro/.test(n)) return 'nevoeiro';
+    if (/quente|calor/.test(n)) return mid ? 'onda-calor' : 'calor';
+    if (/frio/.test(n)) return mid ? 'onda-frio' : 'frio';
+    if (/poeira/.test(n)) return 'poeiras';
+    if (/costeir/.test(n)) return 'costeiro';
+    return null;
+  }
+  const ADVICE = { mar: 'costa', 'mar-extrema': 'costa', costeiro: 'costa', chuva: 'estradas', 'chuva-persistente': 'estradas', vento: 'reduza', rajadas: 'reduza', neve: 'estradas', nevoeiro: 'reduza', 'nevoeiro-gelado': 'reduza' };
+  const fecho = (k) => { const g = A.fechos[k]; return g ? { text: g.texto, file: g.ficheiro } : null; };
   /**
-   * Interrompe a emissão com um comunicado.
-   * @param {'yellow'|'orange'|'red'|'amarelo'|'laranja'|'vermelho'} level
+   * Interrompe a emissão com um comunicado, montado com as falas gravadas do locutor.
+   * @param {'yellow'|'orange'|'red'|'amarelo'|'laranja'|'vermelho'|'fim'|'vigilancia'} level  ('fim' = situação normalizada)
    * @param {string} district  ex.: 'Braga'
-   * @param {string} [message] ex.: 'Fortes chuvas das 18h até às 20h.'
+   * @param {string} [message] pormenor do IPMA (lido pela voz Duarte), ex.: 'Fortes chuvas das 18h até às 20h.'
+   * @param {string} [type]    tipo de aviso do IPMA, ex.: 'Precipitação', 'Vento', 'Agitação Marítima'
    * @returns {boolean} false se a IronWave não estiver a tocar
    */
-  function triggerAlert(level, district, message = '') {
+  function triggerAlert(level, district, message = '', type = '') {
     if (!running) return false;
-    const lv = LEVELS[String(level).toLowerCase()] || 'amarelo';
-    const msg = message ? ` ${String(message).trim().replace(/([^.!?])$/, '$1.')}` : '';
-    const text = lv === 'vermelho'
-      ? `Atenção! Interrompemos a emissão da IronWave para um comunicado urgente. Foi acionado alerta vermelho para ${district}.${msg} Procure abrigo imediatamente.`
-      : `Interrompemos a emissão para avisar que foi acionado alerta ${lv} para ${district}.${msg} Mantenha-se em segurança.`;
-    say(text, { before: () => beep(lv === 'vermelho' ? 'red' : 'yellow') });
+    const lv = LEVELS[norm(level)] || 'amarelo';
+    if (lv === 'fim') { say([fecho('normalidade'), fecho('prossegue')].filter(Boolean)); return true; }
+    if (lv === 'vigilancia') { say([fecho('vigilancia'), fecho('novidades')].filter(Boolean)); return true; }
+    const abre = A.abre[lv].map((file, i) => ({ file, text: lv === 'vermelho' ? (i ? 'Foi acionado alerta vermelho para' : 'Atenção! Interrompemos a emissão da IronWave para um comunicado urgente.') : `Interrompemos a emissão para avisar que foi acionado alerta ${lv} para` }));
+    const tk = typeKey(type, lv); const tp = tk && A.tipos[tk];
+    const msg = String(message || '').trim();
+    const parts = [...abre, districtPart(district)];
+    if (tp) parts.push({ text: `${tp.texto}.`, file: tp.ficheiro });
+    if (msg) parts.push(...sentences(msg.replace(/([^.!?])$/, '$1.')).map((t) => ({ text: t })));
+    if (lv === 'vermelho') parts.push(fecho('protecao-civil'), fecho('vermelho'));
+    else { if (tk && ADVICE[tk]) parts.push(fecho(ADVICE[tk])); parts.push(fecho(lv === 'laranja' ? 'laranja' : 'amarelo')); }
+    say(parts.filter(Boolean), { before: () => beep(lv === 'vermelho' ? 'red' : 'yellow') });
     return true;
   }
 

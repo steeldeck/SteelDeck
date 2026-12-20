@@ -6,7 +6,10 @@ import VOZ from './voz.json';
 export const MUSIC_CACHE = 'ironwave-musica';
 // músicas (cache ironwave-musica) e falas gravadas do locutor (cache ironwave-voz)
 const local = () => [...new Set(IRONWAVE_PLAYLIST.map((t) => t.src).filter((s) => s && !/^(https?:|blob:|data:)/.test(s)))];
-const voices = () => [...new Set(Object.values(VOZ.frases))];
+const voices = () => {
+  const A = VOZ.alerta; const g = (o) => Object.values(o).map((x) => x.ficheiro);
+  return [...new Set([...Object.values(VOZ.frases), ...Object.values(VOZ.horas), VOZ.apresentacao.ficheiro, ...Object.values(A.abre).flat(), ...g(A.distritos), ...g(A.tipos), ...g(A.fechos)])];
+};
 const abs = (s) => new URL(s, location.href).href;
 
 /** @returns {Promise<{saved: number, total: number}>} */

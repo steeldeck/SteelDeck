@@ -867,9 +867,9 @@ export function mountRadio(root, opts = {}) {
     if (!ok) { el.iwsave.textContent = 'FALHOU — TOCA PARA CONTINUAR'; setTimeout(refreshSaved, 3000); } else refreshSaved();
   });
   on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
-  on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.'); });
-  on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', ''); });
-  on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message); });
+  on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.', 'Precipitação'); });
+  on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', '', 'Vento'); });
+  on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message, d.type); });
   on(el.start, 'click', () => { el.start.hidden = true; if (!state.on) setVolAngle(state.lastVolAngle); });
   function updateStartLabel() {
     const st = stationAt(state.band, state.freq[state.band]);
