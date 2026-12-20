@@ -2,7 +2,7 @@
 // MP4/WebM locais pelo motor do browser; IPTV (.m3u8/HLS) pelo hls.js com reconexão automática.
 // Ecrã inteiro: HUD que se esconde após 3 s, gestos (esquerda = volume, direita = brilho), bloqueio, faixas, velocidade e painel lateral.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink, Clapperboard } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBack, SkipForward, List, Lock, Unlock, MessageSquare, Timer, Volume2, Sun, X, RefreshCw, Loader2, ExternalLink, Clapperboard, ZoomIn } from 'lucide-react';
 import { loadHls } from './hlsLoader';
 import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl, goHome } from './mediaUi';
 import { useSettings } from '@/theme';
@@ -18,6 +18,27 @@ const ROOM = { w: 1274, h: 800, x: 175, y: 168, sw: 884, sh: 401, r: 16 };
 const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
+// Faixas pretas gravadas no próprio vídeo (filme largo dentro de um ficheiro 16:9): mede uma imagem pequena do vídeo
+// e devolve a fração de cada lado que é preto puro. null = imagem escura demais para decidir; 'na' = não se pode ler (outro domínio).
+function measureBars(v, cv) {
+  const W = 128; const H = Math.max(8, Math.round((W * v.videoHeight) / v.videoWidth));
+  cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  let px;
+  try { cx.drawImage(v, 0, 0, W, H); px = cx.getImageData(0, 0, W, H).data; } catch { return 'na'; }
+  const lum = (i) => px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  const rowDark = (y) => { for (let x = 0; x < W; x++) if (lum((y * W + x) * 4) > 40) return false; return true; };
+  const colDark = (x) => { for (let y = 0; y < H; y++) if (lum((y * W + x) * 4) > 40) return false; return true; };
+  let top = 0; while (top < H && rowDark(top)) top++;
+  if (top >= H * 0.45) return null; // quase tudo preto (fundido a negro, créditos): não serve para medir
+  let bot = 0; while (bot < H && rowDark(H - 1 - bot)) bot++;
+  let lft = 0; while (lft < W && colDark(lft)) lft++;
+  let rgt = 0; while (rgt < W && colDark(W - 1 - rgt)) rgt++;
+  // tira 1 linha a cada lado (fica um fio de margem em vez de cortar imagem) e ignora faixas < 3 %
+  const fr = (n, total) => { const f = Math.max(0, n - 1) / total; return f < 0.03 ? 0 : f; };
+  return { t: fr(top, H), b: fr(bot, H), l: fr(lft, W), r: fr(rgt, W) };
+}
 
 export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, nextTitle, onStatus, onSourceFail, panel, panelLabel, badges, onBack, onExternal }) {
   const live = kind === 'live';
@@ -192,13 +213,59 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
   const cinema = full && (ui.cinema == null ? !!cfg.cineRoom : ui.cinema);
   const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
-    if (!cinema) return undefined;
+    if (!full) return undefined;
     const f = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
-  }, [cinema]);
+  }, [full]);
   const stage = (() => { const r = ROOM.w / ROOM.h; const w = Math.max(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 }; })();
   const screenBox = { left: stage.x + (ROOM.x / ROOM.w) * stage.w, top: stage.y + (ROOM.y / ROOM.h) * stage.h, width: (ROOM.sw / ROOM.w) * stage.w, height: (ROOM.sh / ROOM.h) * stage.h, borderRadius: (ROOM.r / ROOM.w) * stage.w };
   const lightsOff = cinema && st.playing;
+
+  // ZOOM: esconde as faixas pretas gravadas no vídeo. zoom null = automático (só se forem detetadas),
+  // true = ligado à mão (faixas detetadas ou, se não der para medir, encher a tela), false = desligado.
+  const [zoom, setZoom] = useState(null);
+  const [bars, setBars] = useState(null); // { t, b, l, r } em frações, 'na' se o vídeo não pode ser lido
+  const barsDone = useRef(false);
+  useEffect(() => { setBars(null); barsDone.current = false; }, [srcKey, attempt]);
+  useEffect(() => {
+    if (!full || !st.playing || barsDone.current) return undefined;
+    const v = vref.current; if (!v) return undefined;
+    const cv = document.createElement('canvas'); let good = 0; let acc = null;
+    const id = setInterval(() => {
+      if (!v.videoWidth || v.paused) return;
+      const m = measureBars(v, cv);
+      if (m === 'na') { barsDone.current = true; setBars('na'); clearInterval(id); return; }
+      if (!m) return;
+      // fica com a faixa mais pequena de várias imagens (uma cena escura não aumenta o corte)
+      acc = acc ? { t: Math.min(acc.t, m.t), b: Math.min(acc.b, m.b), l: Math.min(acc.l, m.l), r: Math.min(acc.r, m.r) } : m;
+      setBars(acc);
+      if (++good >= 4) { barsDone.current = true; clearInterval(id); }
+    }, 1500);
+    return () => clearInterval(id);
+  }, [full, st.playing]);
+  const hasBars = bars && bars !== 'na' && bars.t + bars.b + bars.l + bars.r > 0;
+  const zoomMode = zoom === false ? null : hasBars ? bars : zoom === true ? 'fill' : null;
+  const zoomStyle = (() => {
+    const box = cinema ? { w: screenBox.width, h: screenBox.height } : vp;
+    if (!full || !zoomMode || !st.w || !st.h || !box.w || !box.h) return null;
+    const fit = Math.min(box.w / st.w, box.h / st.h);
+    let s; let dx = 0; let dy = 0;
+    if (zoomMode === 'fill') s = Math.max(box.w / st.w, box.h / st.h);
+    else {
+      const m = zoomMode; const cw = st.w * (1 - m.l - m.r); const ch = st.h * (1 - m.t - m.b);
+      s = Math.min(box.w / cw, box.h / ch);
+      dx = (st.w * (m.l - m.r) / 2) * s; dy = (st.h * (m.t - m.b) / 2) * s;
+    }
+    const k = s / fit; if (k < 1.01) return null;
+    // o <video> é o mesmo (não pode mudar de pai): amplia-se com transform e corta-se ao tamanho da tela com clip-path
+    const ix = (box.w / 2) * (1 - 1 / k); const iy = (box.h / 2) * (1 - 1 / k);
+    const R = cinema ? screenBox.borderRadius : 0;
+    return {
+      transform: `translate(${-dx}px, ${-dy}px) scale(${k})`,
+      clipPath: `inset(${iy + dy / k}px ${ix - dx / k}px ${iy - dy / k}px ${ix + dx / k}px round ${R / k}px)`,
+      transition: 'transform .4s ease, clip-path .4s ease',
+    };
+  })();
 
   // HUD: esconde 3 s depois do último toque (a tocar e sem menus abertos)
   const hideTimer = useRef(0);
@@ -333,7 +400,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
           <div className="absolute" style={{ left: `${(ROOM.x / ROOM.w) * 100 - 6}%`, top: `${(ROOM.y / ROOM.h) * 100 - 4}%`, width: `${(ROOM.sw / ROOM.w) * 100 + 12}%`, height: `${(ROOM.sh / ROOM.h) * 100 + 30}%`, background: 'radial-gradient(ellipse at 50% 35%, rgb(255 245 220 / .18), transparent 65%)', opacity: lightsOff ? 1 : 0, transition: 'opacity 1.8s ease' }} />
         </div>
       )}
-      <video ref={vref} playsInline preload="auto" className={cinema ? 'absolute object-contain' : 'absolute inset-0 w-full h-full object-contain'} style={{ filter: bri !== 1 ? `brightness(${bri})` : undefined, ...(cinema ? { ...screenBox, background: '#000', boxShadow: lightsOff ? '0 0 40px rgb(255 240 210 / .25)' : 'none' } : {}) }}>
+      <video ref={vref} playsInline preload="auto" className={cinema ? 'absolute object-contain' : 'absolute inset-0 w-full h-full object-contain'} style={{ filter: bri !== 1 ? `brightness(${bri})` : undefined, ...(cinema ? { ...screenBox, background: '#000', boxShadow: lightsOff ? '0 0 40px rgb(255 240 210 / .25)' : 'none' } : {}), ...(zoomStyle || {}) }}>
         {ui.sub && <track key={ui.sub.url} kind="subtitles" label={ui.sub.name} src={ui.sub.url} default />}
       </video>
 
@@ -414,6 +481,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
               <button type="button" onClick={() => setPop(pop === 'av' ? null : 'av')} className={toolBtn} style={{ ...glass, borderColor: pop === 'av' ? AMBER : '#2A2E2A' }}><MessageSquare size={13} /> {t('Áudio & Legendas')}</button>
               {!live && <button type="button" onClick={() => setPop(pop === 'speed' ? null : 'speed')} className={toolBtn} style={{ ...glass, borderColor: pop === 'speed' ? AMBER : '#2A2E2A' }}><Timer size={13} /> {t('Velocidade')}{ui.speed !== 1 ? ` ${ui.speed}x` : ''}</button>}
               <button type="button" onClick={() => setUi({ cinema: !cinema })} className={toolBtn} style={{ ...glass, borderColor: cinema ? AMBER : '#2A2E2A' }} aria-pressed={cinema}><Clapperboard size={13} /> {t('Modo cinema')}</button>
+              <button type="button" onClick={() => { setZoom(!zoomStyle); poke(); }} className={toolBtn} style={{ ...glass, borderColor: zoomStyle ? AMBER : '#2A2E2A' }} aria-pressed={!!zoomStyle} title={t('Esconder as faixas pretas do vídeo')}><ZoomIn size={13} /> {t('Zoom')}</button>
               <button type="button" disabled={!hasNext} onClick={onNext} className={`${toolBtn} disabled:opacity-40`} style={glass}><SkipForward size={13} /> {t('Próximo')}</button>
             </div>
           </div>

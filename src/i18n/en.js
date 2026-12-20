@@ -2201,6 +2201,7 @@ export default {
   "Categorias": "Categories",
   "Nenhuma pasta nesta categoria. Usa ⋮ > Categoria numa pasta.": "No folders in this category. Use ⋮ > Category on a folder.",
   "Modo cinema": "Cinema mode",
+  "Esconder as faixas pretas do vídeo": "Hide the video's black bars",
   "Abrir o ecrã inteiro em modo cinema (sala com as luzes a apagar quando o vídeo começa)": "Open fullscreen in cinema mode (a theatre whose lights dim when the video starts)",
   "Listas extra (Player 2, 3…)": "Extra lists (Player 2, 3…)",
   "Mais links M3U com os mesmos canais. Se o Player 1 falhar, o leitor passa para a mesma emissão de outra lista. Os canais repetidos aparecem uma só vez.": "More M3U links with the same channels. If Player 1 fails, the player switches to the same stream from another list. Repeated channels appear only once.",
