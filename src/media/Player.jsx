@@ -15,6 +15,8 @@ import { nudgeSub, cycleSubRate } from './mediaUi';
 const RED = '#EF4444'; const GREEN = '#22C55E';
 // Modo cinema: sala (1274x800) a ocupar o ecrã todo; vídeo dentro da moldura (x 175–1059, y 168–569, cantos r 16)
 const ROOM = { w: 1274, h: 800, x: 175, y: 168, sw: 884, sh: 401, r: 16 };
+// Telemóvel deitado (ecrã largo): mostra do letreiro STEELCINE até à 1.ª fileira de cadeiras, sem cortar o letreiro
+const WIDE_VIEW = { x: 0, y: 42, w: 1274, h: 610 };
 const LAND = '(orientation: landscape) and (max-height: 520px)';
 const glass = { background: '#0e100ecc', border: '1px solid #2A2E2A', color: '#e8e8e8', backdropFilter: 'blur(6px)' };
 const clock = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -217,7 +219,13 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
     const f = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
   }, [full]);
-  const stage = (() => { const r = ROOM.w / ROOM.h; const w = Math.max(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 }; })();
+  const stage = (() => {
+    if (vp.w / vp.h > 1.75) { // ecrã largo: letreiro + 1 fileira, centrado
+      const V = WIDE_VIEW; const k = Math.min(vp.w / V.w, vp.h / V.h);
+      return { w: ROOM.w * k, h: ROOM.h * k, x: (vp.w - V.w * k) / 2 - V.x * k, y: (vp.h - V.h * k) / 2 - V.y * k };
+    }
+    const r = ROOM.w / ROOM.h; const w = Math.max(vp.w, vp.h * r); const h = w / r; return { w, h, x: (vp.w - w) / 2, y: (vp.h - h) / 2 };
+  })();
   const screenBox = { left: stage.x + (ROOM.x / ROOM.w) * stage.w, top: stage.y + (ROOM.y / ROOM.h) * stage.h, width: (ROOM.sw / ROOM.w) * stage.w, height: (ROOM.sh / ROOM.h) * stage.h, borderRadius: (ROOM.r / ROOM.w) * stage.w };
   const lightsOff = cinema && st.playing;
 
