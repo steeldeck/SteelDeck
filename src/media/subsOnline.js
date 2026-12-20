@@ -10,7 +10,10 @@ const JUNK = /\b(1080p|720p|480p|2160p|4k|uhd|hdr|x26[45]|h\.?26[45]|hevc|web-?d
 
 /** Nome do ficheiro -> { q, year, season, episode } (ex.: "The.Office.S02E03.720p" -> The Office, 2, 3). */
 export function parseName(name) {
-  let s = String(name || '').replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ');
+  let s = String(name || '').replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
+  // número de ordem de uma coleção ("1.Harry Potter…", "01 - Título", "2) Título"); "28.Days.Later" fica como está
+  s = s.replace(/^\d{1,2}\s*(?:\.(?=[^.]*$)|\s-\s|\))\s*(?=[A-Za-z])/, '');
+  s = s.replace(/[._]+/g, ' ');
   let season = 0; let episode = 0; let year = 0;
   const se = s.match(/\bS(\d{1,2})\s?E(\d{1,3})\b/i) || s.match(/\b(\d{1,2})x(\d{2,3})\b/i);
   if (se) { season = +se[1]; episode = +se[2]; s = s.slice(0, se.index); }
@@ -65,12 +68,14 @@ export async function searchSubs(videoId, override = null) {
   if (n.year) qs.set('year', n.year); if (n.season) qs.set('season', n.season); if (n.episode) qs.set('episode', n.episode); if (hash) qs.set('hash', hash);
   const j = await (await api(`/subs/search?${qs}`)).json();
   const all = j.results || [];
-  const q = norm(n.q);
+  const q = norm(n.q).replace(/^\d{1,2} (?=[a-z])/, '');
   const fileToks = toks(v.name || v.title);
   const right = (r) => {
     if (r.match) return true;
     const names = [r.title, r.parent].map(norm).filter(Boolean);
-    const nameOk = !q || names.some((x) => x === q || x.includes(q) || (q.includes(x) && x.length > 3));
+    // o título no OpenSubtitles pode ser o de outro país (Philosopher's/Sorcerer's Stone): o nome da versão também conta
+    const rel = norm(r.release);
+    const nameOk = !q || names.some((x) => x === q || x.includes(q) || (q.includes(x) && x.length > 3)) || (q.length > 3 && rel.includes(q));
     const yearOk = !n.year || !r.year || Math.abs(r.year - n.year) <= 1 || n.season;
     const epOk = !n.season || ((!r.season || r.season === n.season) && (!r.episode || r.episode === n.episode));
     return nameOk && yearOk && epOk;

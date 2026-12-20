@@ -6,7 +6,7 @@ import { ArrowLeft, Maximize, Minimize, Play, Pause, RotateCcw, RotateCw, SkipBa
 import { loadHls } from './hlsLoader';
 import { useUi, setUi, setSpeed, toggleLock, pickSubtitle, SPEEDS, playerCtl, goHome } from './mediaUi';
 import { useSettings } from '@/theme';
-import { fmtTime } from './library';
+import { fmtTime, mediaToast } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
 import { searchSubs, applyOnlineSub, guessFor } from './subsOnline';
@@ -245,7 +245,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
   }, [full, st.playing]);
   const hasBars = bars && bars !== 'na' && bars.t + bars.b + bars.l + bars.r > 0;
   const zoomMode = zoom === false ? null : hasBars ? bars : zoom === true ? 'fill' : null;
-  const zoomStyle = (() => {
+  const zoomCalc = (() => {
     const box = cinema ? { w: screenBox.width, h: screenBox.height } : vp;
     if (!full || !zoomMode || !st.w || !st.h || !box.w || !box.h) return null;
     const fit = Math.min(box.w / st.w, box.h / st.h);
@@ -260,12 +260,44 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
     // o <video> é o mesmo (não pode mudar de pai): amplia-se com transform e corta-se ao tamanho da tela com clip-path
     const ix = (box.w / 2) * (1 - 1 / k); const iy = (box.h / 2) * (1 - 1 / k);
     const R = cinema ? screenBox.borderRadius : 0;
-    return {
+    const style = {
       transform: `translate(${-dx}px, ${-dy}px) scale(${k})`,
       clipPath: `inset(${iy + dy / k}px ${ix - dx / k}px ${iy - dy / k}px ${ix + dx / k}px round ${R / k}px)`,
       transition: 'transform .4s ease, clip-path .4s ease',
     };
+    // zona da tela que fica à vista, em frações do <video> (para as legendas não ficarem na parte cortada)
+    const vis = { b: (iy - dy / k) / box.h, l: (ix + dx / k) / box.w, r: (ix - dx / k) / box.w };
+    return { style, vis };
   })();
+  const zoomStyle = zoomCalc?.style || null;
+  // legendas: com zoom sobem para dentro da zona visível e ficam centradas nela; sem zoom voltam ao lugar normal
+  const zv = zoomCalc?.vis;
+  const zvKey = zv ? [zv.b, zv.l, zv.r].map((x) => x.toFixed(3)).join(',') : '';
+  const layoutCues = useCallback(() => {
+    const x = vref.current; if (!x) return;
+    const z = zvKey ? zvKey.split(',').map(Number) : null;
+    for (const tr of x.textTracks) {
+      if (!tr.cues) continue;
+      for (const c of tr.cues) {
+        if (!('snapToLines' in c)) continue;
+        if (z) {
+          const [b, l, r] = z;
+          // o Chrome não respeita lineAlign: a fala fica por cima da posição, conta-se a altura das linhas (~5,5 % cada)
+          const n = String(c.text || '').split('\n').length;
+          c.snapToLines = false; c.lineAlign = 'start'; c.line = Math.max(0, (1 - b) * 100 - 3 - 5.5 * n);
+          c.position = ((l + (1 - r)) / 2) * 100; c.positionAlign = 'center'; c.size = Math.max(10, (1 - l - r) * 100 - 4);
+        } else { c.snapToLines = true; c.line = 'auto'; c.lineAlign = 'start'; c.position = 'auto'; c.positionAlign = 'auto'; c.size = 100; }
+      }
+    }
+  }, [zvKey]);
+  useEffect(() => {
+    if (!vref.current) return undefined;
+    layoutCues();
+    // as falas da legenda chegam depois de o <track> entrar: volta a arrumar quando acabam de carregar
+    const els = [...(vref.current?.querySelectorAll('track') || [])];
+    els.forEach((el) => el.addEventListener('load', layoutCues));
+    return () => els.forEach((el) => el.removeEventListener('load', layoutCues));
+  }, [layoutCues, ui.sub, ui.subs]);
 
   // HUD: esconde 3 s depois do último toque (a tocar e sem menus abertos)
   const hideTimer = useRef(0);
@@ -566,11 +598,13 @@ export function AvPicker({ ui, setAudio, setSubIdx, live }) {
 // legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme.
 // O nome procurado pode ser corrigido; a legenda ligada pode ser acertada no tempo (±) e no ritmo (23,976 ↔ 25 fps).
 const subsCache = new Map();
+const subsPicked = new Map(); // vídeo -> file_id da legenda escolhida
 function OnlineSubs({ videoId, current }) {
   const ui = useUi();
   const [q, setQ] = useState(() => { const g = guessFor(videoId); return { q: g.q, year: g.year || '', season: g.season, episode: g.episode }; });
   const [st, setSt] = useState(() => subsCache.get(videoId) || { loading: true, results: [], error: '' });
   const [busy, setBusy] = useState(null);
+  const [picked, setPicked] = useState(() => subsPicked.get(videoId) || null);
   const run = useCallback((override) => {
     setSt({ loading: true, results: [], error: '' });
     return searchSubs(videoId, override).then((r) => { const v = { loading: false, results: r.results, error: '' }; subsCache.set(videoId, v); setSt(v); })
@@ -580,7 +614,11 @@ function OnlineSubs({ videoId, current }) {
   const again = () => run({ q: q.q.trim(), year: Number(q.year) || 0, season: q.season, episode: q.episode });
   const pick = async (it) => {
     setBusy(it.file_id);
-    try { await applyOnlineSub(it); } catch (e) { window.dispatchEvent(new CustomEvent('steeldeck:media-toast', { detail: e.message })); }
+    try {
+      await applyOnlineSub(it);
+      subsPicked.set(videoId, it.file_id); setPicked(it.file_id);
+      mediaToast(t('Legenda ligada.'));
+    } catch (e) { window.dispatchEvent(new CustomEvent('steeldeck:media-toast', { detail: e.message })); }
     setBusy(null);
   };
   const sub = ui.sub; const field = { background: '#000', border: '1px solid #2A2E2A', color: '#eee' };
@@ -612,7 +650,8 @@ function OnlineSubs({ videoId, current }) {
       {!st.loading && st.results[0]?.unsure && <p className="mb-1" style={{ color: '#fbbf24' }}>{t('Não encontrei este título exato — confirma o nome do filme acima.')}</p>}
       <div className="max-h-48 overflow-y-auto">
         {st.results.map((it, k) => {
-          const on = current && current.includes(it.release || it.title);
+          // só a escolhida fica marcada (várias legendas podem ter o mesmo nome de versão)
+          const on = !!current && (picked ? picked === it.file_id && current.includes(it.release || it.title) : false);
           return (
             <button key={it.file_id} type="button" disabled={!!busy} onClick={() => pick(it)} className="w-full text-left px-2 py-1 rounded-sm mb-1"
               style={{ border: `1px solid ${on ? AMBER : '#2A2E2A'}`, color: on ? AMBER : '#eee' }}>
