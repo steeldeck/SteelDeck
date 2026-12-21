@@ -1,16 +1,20 @@
 import { t as tr } from '../../i18n';
+import { backendUrl } from '../../alloy/backend';
 // Fornecedores de IA online. Cada um usa o SDK oficial, carregado só quando é preciso.
 //  - anthropic: Claude (@anthropic-ai/sdk)
 //  - openai:    ChatGPT (openai)
 //  - gemini:    Google Gemini (@google/genai)
 //  - custom:    qualquer serviço compatível com a API da OpenAI (OpenRouter, Groq, Mistral, DeepSeek, Ollama...),
 //               com o SDK da OpenAI e o endereço indicado pelo utilizador
+//  - nvidia:    NVIDIA NIM (build.nvidia.com, chaves nvapi-…). A NVIDIA não aceita pedidos diretos do browser (sem CORS),
+//               por isso passa pelo servidor da app (/ai/nvidia), que só reencaminha: a chave não fica lá guardada.
 // As chaves são do próprio utilizador, ficam no browser dele e só vão para o serviço escolhido.
 
 export const PROVIDERS = {
   anthropic: { label: 'Claude (Anthropic)', short: 'Claude', keyHint: 'sk-ant-...', keyUrl: 'console.anthropic.com', defaultModel: 'claude-opus-5-5' },
   openai: { label: 'ChatGPT (OpenAI)', short: 'ChatGPT', keyHint: 'sk-...', keyUrl: 'platform.openai.com', defaultModel: 'gpt-5.5' },
   gemini: { label: 'Gemini (Google)', short: 'Gemini', keyHint: 'AIza...', keyUrl: 'aistudio.google.com', defaultModel: 'gemini-3.8-flash' },
+  nvidia: { label: 'NVIDIA (NIM)', short: 'NVIDIA', keyHint: 'nvapi-...', keyUrl: 'build.nvidia.com', defaultModel: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
   custom: { label: tr('Outro (compatível com OpenAI)'), short: tr('IA personalizada'), keyHint: tr('chave (opcional em servidores locais)'), keyUrl: '', defaultModel: '' },
 };
 export const ANTHROPIC_MODELS = [
@@ -18,6 +22,9 @@ export const ANTHROPIC_MODELS = [
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (equilibrado)' },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (mais rápido e barato)' },
 ];
+
+// serviços que usam a API da OpenAI (o mesmo SDK)
+const OAI = new Set(['openai', 'custom', 'nvidia']);
 
 // ---------- Erros: o mesmo formato para todos ----------
 export class AiError extends Error {
@@ -34,7 +41,7 @@ async function normalize(provider, e) {
     if (e instanceof Anthropic.RateLimitError) return new AiError('rate', 'limite de pedidos atingido', 429);
     if (e instanceof Anthropic.APIConnectionError) return new AiError('network', 'sem ligação ao serviço');
     if (e instanceof Anthropic.APIError) return new AiError('other', `erro ${e.status || ''}`.trim(), e.status);
-  } else if (provider === 'openai' || provider === 'custom') {
+  } else if (OAI.has(provider)) {
     const { default: OpenAI } = await import('openai');
     if (e instanceof OpenAI.APIUserAbortError) return new AiError('abort', 'cancelado');
     if (e instanceof OpenAI.AuthenticationError) return new AiError('auth', 'chave recusada', 401);
@@ -69,6 +76,7 @@ async function openaiClient(cfg, provider) {
   const { default: OpenAI } = await import('openai');
   const opts = { apiKey: cfg.key || 'sem-chave', dangerouslyAllowBrowser: true };
   if (provider === 'custom') opts.baseURL = cfg.baseUrl.replace(/\/+$/, '');
+  if (provider === 'nvidia') opts.baseURL = `${backendUrl()}/ai/nvidia`; // passagem pelo servidor da app (a NVIDIA não tem CORS)
   return new OpenAI(opts);
 }
 async function geminiClient(cfg) {
@@ -99,7 +107,7 @@ export function geminiCandidates(cfg) {
 }
 
 // ---------- Lista de modelos (também serve para testar a chave) ----------
-const OPENAI_SKIP = /(embedding|tts|whisper|transcribe|audio|realtime|image|dall-e|moderation|search|computer|codex|instruct|davinci|babbage|sora)/i;
+const OPENAI_SKIP = /(embed|tts|whisper|transcribe|audio|realtime|image|dall-e|moderation|search|computer|codex|davinci|babbage|sora|rerank|reward|guard|safety|parse|retriever|nemoretriever|vila|neva|kosmos|fuyu|deplot|paligemma|clip|cosmos|ocr)/i;
 export async function listModels(provider, cfg) {
   try {
     if (provider === 'anthropic') {
@@ -107,12 +115,12 @@ export async function listModels(provider, cfg) {
       await client.models.retrieve(cfg.model || PROVIDERS.anthropic.defaultModel); // valida a chave sem gastar tokens
       return ANTHROPIC_MODELS;
     }
-    if (provider === 'openai' || provider === 'custom') {
+    if (OAI.has(provider)) {
       const client = await openaiClient(cfg, provider);
       const out = [];
       for await (const m of client.models.list()) out.push(m);
       const byNewest = (a, b) => (b.created || 0) - (a.created || 0);
-      if (provider === 'openai') return out.filter((m) => /^(gpt|o\d|chatgpt)/i.test(m.id) && !OPENAI_SKIP.test(m.id)).sort(byNewest).map((m) => ({ id: m.id, label: m.id }));
+      if (provider === 'openai') return out.filter((m) => /^(gpt|o\d|chatgpt)/i.test(m.id) && !OPENAI_SKIP.test(m.id) && !/instruct/i.test(m.id)).sort(byNewest).map((m) => ({ id: m.id, label: m.id }));
       // Serviço personalizado: mostra todos, mas os que não servem para conversar (embeddings, áudio...) vão para o fim
       const chat = out.filter((m) => !OPENAI_SKIP.test(m.id)).sort(byNewest);
       const other = out.filter((m) => OPENAI_SKIP.test(m.id)).sort(byNewest);
@@ -151,7 +159,7 @@ export async function streamChat(provider, cfg, { system, messages, onText, sign
       if (final.stop_reason === 'max_tokens') return { text: raw, note: 'A resposta ficou cortada por ser demasiado longa.' };
       return { text: raw };
     }
-    if (provider === 'openai' || provider === 'custom') {
+    if (OAI.has(provider)) {
       const client = await openaiClient(cfg, provider);
       const stream = await client.chat.completions.create({
         model: cfg.model,

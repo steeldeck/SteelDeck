@@ -23,7 +23,7 @@ from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -1617,3 +1617,54 @@ async def janitor():
             await asyncio.sleep(60)
 
     asyncio.create_task(loop())
+
+
+# ---------- Passagem para a NVIDIA (NIM) ----------
+# A API da NVIDIA (integrate.api.nvidia.com) não envia cabeçalhos CORS, por isso o browser não a pode chamar.
+# Esta rota só reencaminha os pedidos do assistente da app: a chave nvapi-… vem em cada pedido e não é guardada
+# nem escrita nos registos. Só dois caminhos são permitidos (lista de modelos e conversa).
+NVIDIA_API = "https://integrate.api.nvidia.com/v1/"
+NV_HISTORY: dict[str, list[float]] = {}
+
+
+@app.api_route("/ai/nvidia/{path:path}", methods=["GET", "POST"])
+async def nvidia_proxy(path: str, request: Request):
+    if path not in ("models", "chat/completions"):
+        raise HTTPException(404, "Caminho não permitido.")
+    auth = request.headers.get("authorization", "")
+    if not re.match(r"(?i)^bearer nvapi-[A-Za-z0-9_\-]{20,}$", auth):
+        raise HTTPException(401, "Chave NVIDIA em falta ou inválida (nvapi-...).")
+    ip = get_client_ip(request)
+    now = time.time()
+    hist = [t for t in NV_HISTORY.get(ip, []) if now - t < 60]
+    if len(hist) >= 40:
+        raise HTTPException(429, "Demasiados pedidos. Espera um minuto.")
+    NV_HISTORY[ip] = hist + [now]
+    body = None
+    if request.method == "POST":
+        body = await request.body()
+        if len(body) > 2_000_000:
+            raise HTTPException(413, "Pedido demasiado grande.")
+    req = urllib.request.Request(NVIDIA_API + path, data=body, method=request.method, headers={
+        "Authorization": auth, "Content-Type": "application/json",
+        "Accept": request.headers.get("accept", "application/json"), "User-Agent": "SteelDeck",
+    })
+    try:
+        resp = await asyncio.to_thread(urllib.request.urlopen, req, timeout=120)
+    except urllib.error.HTTPError as e:
+        return Response(e.read(), status_code=e.code, media_type=e.headers.get("content-type", "application/json"))
+    except Exception:
+        raise HTTPException(502, "Sem ligação à NVIDIA.")
+
+    def gen():
+        try:
+            while True:
+                chunk = resp.read1(8192) if hasattr(resp, "read1") else resp.read(8192)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            resp.close()
+
+    return StreamingResponse(gen(), status_code=resp.status, media_type=resp.headers.get("content-type", "application/json"),
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

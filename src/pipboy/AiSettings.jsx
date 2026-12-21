@@ -91,6 +91,11 @@ export default function AiSettings() {
         </label>
       )}
 
+      {p === 'nvidia' && (
+        <p className="text-[10px] mb-3 leading-relaxed" style={{ color: 'rgb(var(--c) / 0.6)' }}>
+          {t('A NVIDIA não aceita pedidos diretos do browser, por isso os pedidos passam pelo servidor da app, que só os reencaminha: a chave não fica guardada lá.')}
+        </p>
+      )}
       {pc.key ? (
         <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
           <KeyRound size={14} />

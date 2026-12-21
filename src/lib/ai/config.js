@@ -13,7 +13,16 @@ function read() {
     const providers = blank();
     for (const p of Object.keys(providers)) Object.assign(providers[p], (v.providers || {})[p] || {});
     if (v.apiKey && !providers.anthropic.key) { providers.anthropic.key = v.apiKey; if (v.model) providers.anthropic.model = v.model; } // configuração antiga (só Claude)
-    return { provider: PROVIDERS[v.provider] ? v.provider : DEFAULTS.provider, providers };
+    let provider = PROVIDERS[v.provider] ? v.provider : DEFAULTS.provider;
+    // chave da NVIDIA (nvapi-…) posta em "Outro": passa para o fornecedor NVIDIA e limpa o "Outro"
+    const c = providers.custom;
+    if (/^nvapi-/i.test(c.key || '') && !providers.nvidia.key && (!c.baseUrl || /nvidia\.com/i.test(c.baseUrl))) {
+      providers.nvidia.key = c.key;
+      if (c.model && !/^nome do modelo$/i.test(c.model)) providers.nvidia.model = c.model;
+      providers.custom = { ...c, key: '', baseUrl: '', model: '' };
+      if (provider === 'custom') provider = 'nvidia';
+    }
+    return { provider, providers };
   } catch { return { ...DEFAULTS, providers: blank() }; }
 }
 let state = read();
