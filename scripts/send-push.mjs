@@ -75,7 +75,9 @@ const sent = { ...(previous?.pushSent || {}) };
 const meta = { ...(previous?.pushMeta || {}) }; // valores do dia anterior (ex.: tensão)
 const old = Date.now() - 60 * 86400000;
 for (const k of Object.keys(sent)) if (sent[k] < old) delete sent[k];
-const sentToday = (cat) => Object.keys(sent).filter((k) => k.startsWith(`${cat}|`) && k.includes(today)).length;
+// PUSH_REPEAT_TODAY=1 (botão "repetir_hoje" no GitHub Actions): volta a enviar os avisos de HOJE que já tinham saído
+const REPEAT = !!process.env.PUSH_REPEAT_TODAY;
+const sentToday = (cat) => (REPEAT ? 0 : Object.keys(sent).filter((k) => k.startsWith(`${cat}|`) && k.includes(today)).length);
 
 const due = [];
 // Idiomas: cada telemóvel recebe no idioma escolhido na app (lang no registo: 'pt' ou 'en').
@@ -111,7 +113,7 @@ const T = (lang, pt, vars = {}) => { let x = lang === 'en' ? (EN[pt] ?? pt) : pt
 const dmyL = (lang, d) => { const [y, m, dd] = d.split('-'); return lang === 'en' ? `${m}/${dd}/${y.slice(2)}` : `${dd}/${m}/${y.slice(2)}`; };
 // icon: miniatura da personagem (public/icons/tempo/<modo>.png); make(lang) devolve { title, body } nesse idioma
 // only: só para os telemóveis dessa cidade (tempo e avisos do IPMA); sem only, para todos
-const add = (cat, key, make, url, icon = 'base', only = null) => { if (!sent[key]) due.push({ cat, key, make, url, icon, only }); };
+const add = (cat, key, make, url, icon = 'base', only = null) => { if (!sent[key] || (REPEAT && key.includes(today))) due.push({ cat, key, make, url, icon, only }); };
 // modo da personagem a partir da descrição do tempo (igual ao painel Alertas e clima da app)
 const modeFrom = (txt = '', tmin = 10, wind = 0) => {
   const c = txt.toLowerCase();
@@ -200,7 +202,7 @@ if (hour >= 8 && hour < 23) {
   let n = sentToday('guerra');
   for (const a of (news.war || []).filter((x) => x.severity >= 8 && dayOf(x.date) === today).sort((x, y) => y.severity - x.severity)) {
     if (n >= 2) break;
-    const k = `guerra|${today}|${a.title.slice(0, 60)}`; if (sent[k]) continue;
+    const k = `guerra|${today}|${a.title.slice(0, 60)}`; if (sent[k] && !REPEAT) continue;
     add('guerra', k, (l) => ({ title: T(l, 'ALERTA — Guerra & Conflitos ({r})', { r: a.region }), body: `${a.title} (${a.source})` }), './#/guerra'); n++;
   }
 

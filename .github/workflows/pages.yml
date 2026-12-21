@@ -15,6 +15,10 @@ on:
         description: 'Enviar uma notificação de teste de cada estado do tempo (chuva, sol, frio, vento, nevoeiro, nublado)'
         type: boolean
         default: false
+      repetir_hoje:
+        description: 'Voltar a enviar os avisos de hoje que já tinham sido enviados'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +53,7 @@ jobs:
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
           PUSH_TEST: ${{ inputs.teste_push && '1' || '' }}
           PUSH_TEST_TEMPO: ${{ inputs.teste_tempo && '1' || '' }}
+          PUSH_REPEAT_TODAY: ${{ inputs.repetir_hoje && '1' || '' }}
       - name: Recolher emissoras portuguesas
         run: node scripts/fetch-stations.mjs
         continue-on-error: true
