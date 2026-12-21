@@ -258,7 +258,7 @@
 .rf-iwdbg button:active { background: var(--rf-green); color: rgb(var(--cd)); }
 .rf-iwdbg[hidden], .rf-iwsay[hidden] { display: none; }
 
-.rf-iwctl { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rf-iwctl { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .rf-iwctl button { font: inherit; font-size: 11px; letter-spacing: .08em; padding: 8px 4px; min-height: 36px; cursor: pointer; color: var(--rf-green);
   background: transparent; border: 1px solid var(--rf-green); border-radius: 4px; }
 .rf-iwctl button[aria-pressed="true"] { background: var(--rf-green); color: rgb(var(--cd)); }

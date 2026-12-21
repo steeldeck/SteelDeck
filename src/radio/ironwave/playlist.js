@@ -19,5 +19,3 @@ export const IRONWAVE_VIGNETTES = [ // gravadas pelo locutor (voz.json)
 
 // Painel de teste (3 botões por baixo da estação): só aparece no artefacto do claude.ai. Põe false para o esconder também lá.
 export const IRONWAVE_DEBUG = true;
-// TEMPORÁRIO: painel de testes também no site/app, para testar no telemóvel. Pôr false quando acabarem os testes.
-export const IRONWAVE_DEBUG_SITE = true;

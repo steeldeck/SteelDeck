@@ -13,11 +13,12 @@ import { IRONWAVE_PLAYLIST, IRONWAVE_VIGNETTES } from './playlist';
 import VOZ from './voz.json';
 import { buildNewscast } from './news';
 
-const DUCK = 0.18; // volume da música enquanto o locutor fala (18%)
+const DUCK = 0.07; // volume da música enquanto o locutor fala (7%: só de fundo)
 const XF = 4; // segundos de crossfade entre faixas
 const FILE_GAIN = 1; // ganho das faixas de ficheiro (cada faixa pode ter o seu: campo "gain" na playlist.json)
 const PREF = 'iw_fx'; // preferências guardadas: efeito AM e estática
-const loadFx = () => { try { return { am: true, static: false, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch (e) { return { am: true, static: false }; } };
+const loadFx = () => ({ am: true, static: false }); // fixo: efeito AM ligado, sem estática (os botões foram retirados)
+try { localStorage.removeItem(PREF); } catch (e) { /* sem armazenamento */ }
 const saveFx = (fx) => { try { localStorage.setItem(PREF, JSON.stringify(fx)); } catch (e) { /* sem armazenamento */ } };
 const TZ = 'Europe/Lisbon';
 const TTS_URL = 'https://steeldeck.onrender.com/tts/preview'; // voz Duarte (pt-PT) do servidor da app

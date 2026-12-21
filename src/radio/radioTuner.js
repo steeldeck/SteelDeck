@@ -6,7 +6,7 @@ import stationsPT from '../data/stationsPT.json';
 import { currentCountry, radioCountry, radioCountryOverride, setRadioCountry, loadCountryList, cachedCountryStations, loadCountryStations } from './countryStations';
 import { createNowPlaying } from './nowPlaying';
 import { createIronWave } from './ironwave/engine';
-import { IRONWAVE_DEBUG, IRONWAVE_DEBUG_SITE } from './ironwave/playlist';
+import { IRONWAVE_DEBUG } from './ironwave/playlist';
 import { IRONWAVE_ALERT_EVENT } from './ironwave/alerts';
 import { offlineStatus, saveOffline } from './ironwave/offline';
 import { RETRO_STATIONS } from './retroStations';
@@ -66,8 +66,6 @@ const TEMPLATE = `
         </div>
       </div>
       <div class="rf-iwctl" data-rf="iwctl" hidden>
-        <button type="button" data-rf="iwam" aria-pressed="true">EFEITO AM</button>
-        <button type="button" data-rf="iwst" aria-pressed="false">ESTÁTICA</button>
         <button type="button" class="rf-iwsave" data-rf="iwsave">GUARDAR SEM REDE</button>
       </div>
       <div class="rf-iwsay" data-rf="iwsay" hidden></div>
@@ -422,12 +420,6 @@ export function mountRadio(root, opts = {}) {
     showArt(null);
     el.site.hidden = true;
   }
-  function showFx() {
-    let f = { am: true, static: false };
-    try { f = iron ? iron.fx : { ...f, ...JSON.parse(localStorage.getItem('iw_fx') || '{}') }; } catch (e) { /* padrão */ }
-    el.iwam.setAttribute('aria-pressed', String(f.am)); el.iwam.textContent = `EFEITO AM: ${f.am ? 'ON' : 'OFF'}`;
-    el.iwst.setAttribute('aria-pressed', String(f.static)); el.iwst.textContent = `ESTÁTICA: ${f.static ? 'ON' : 'OFF'}`;
-  }
   // IronWave: título próprio no cabeçalho e painel de testes
   function ironUi(st) {
     const iw = !!(st && st.gen === 'ironwave');
@@ -436,9 +428,8 @@ export function mountRadio(root, opts = {}) {
       el.title.classList.toggle('rf-title-iw', iw);
       el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
     }
-    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && (opts.debug || IRONWAVE_DEBUG_SITE)); // testes: artefacto (e site, enquanto IRONWAVE_DEBUG_SITE)
+    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && opts.debug); // testes: só no artefacto (opts.debug)
     el.iwctl.hidden = !iw;
-    showFx();
     if (iw) setTimeout(() => refreshSaved(), 0); // depois de a montagem acabar
     if (!iw) { el.iwsay.hidden = true; el.iwsay.textContent = ''; }
   }
@@ -845,15 +836,7 @@ export function mountRadio(root, opts = {}) {
 
   // IronWave: testes e comunicados vindos de outras partes da app (ex.: aba Meteo)
   const ironOn = () => iron && iron.running;
-  // botões EFEITO AM / ESTÁTICA: guardados no aparelho, valem mesmo com o rádio desligado
-  const fxNow = () => { if (iron) return iron.fx; try { return { am: true, static: false, ...JSON.parse(localStorage.getItem('iw_fx') || '{}') }; } catch (e) { return { am: true, static: false }; } };
-  function setFx(next) {
-    if (iron) iron.setFx(next);
-    else { try { localStorage.setItem('iw_fx', JSON.stringify({ ...fxNow(), ...next })); } catch (e) { /* sem armazenamento */ } }
-    showFx();
-  }
-  on(el.iwam, 'click', () => setFx({ am: !fxNow().am }));
-  on(el.iwst, 'click', () => setFx({ static: !fxNow().static }));
+
   // GUARDAR SEM REDE: descarrega todas as músicas da IronWave para o aparelho
   let saving = false;
   const showSaved = (n, t) => { el.iwsave.textContent = n >= t ? `GUARDADO SEM REDE ✓ ${n}/${t}` : `GUARDAR SEM REDE (${n}/${t})`; el.iwsave.setAttribute('aria-pressed', String(n >= t)); };
