@@ -65,9 +65,6 @@ const TEMPLATE = `
           <a class="rf-site" data-rf="site" target="_blank" rel="noopener noreferrer" hidden>${tr('OUVIR NO SITE OFICIAL &#8599;')}</a>
         </div>
       </div>
-      <div class="rf-iwctl" data-rf="iwctl" hidden>
-        <button type="button" class="rf-iwsave" data-rf="iwsave">GUARDAR SEM REDE</button>
-      </div>
       <div class="rf-iwsay" data-rf="iwsay" hidden></div>
       <div class="rf-iwdbg" data-rf="iwdbg" hidden>
         <span>TESTES IRONWAVE</span>
@@ -331,6 +328,8 @@ export function mountRadio(root, opts = {}) {
       startStream(st);
     }, wait);
   }
+  // IronWave: ao lado de EM DIRETO diz se está com internet (guarda as músicas) ou só com o que está no aparelho
+  const ironLive = () => `${tr('EM DIRETO')} · ${online() ? 'ONLINE\u2011STOREDSYSTEM' : 'OFFLINE\u2011ONLYSYSTEM'}`;
   function setStatus(s) {
     armWatch(s);
     if (s === 'live' && loadedUrl) np.start(loadedUrl);
@@ -347,7 +346,7 @@ export function mountRadio(root, opts = {}) {
       bad: [tr('SINAL FRACO / STREAM OFFLINE'), 'bad'],
       nonet: [tr('SEM SINAL — SEM LIGAÇÃO À INTERNET'), 'bad'],
     };
-    el.status.textContent = map[s][0];
+    el.status.textContent = s === 'live' && state.station && state.station.gen ? ironLive() : map[s][0];
     el.status.className = `rf-status ${map[s][1]}`;
   }
 
@@ -369,6 +368,7 @@ export function mountRadio(root, opts = {}) {
       ensureAudio();
       if (!iron) { setStatus('bad'); return; }
       iron.start(); setStatus('live');
+      setTimeout(() => autoSave(), 8000); // guarda músicas e falas no aparelho, em segundo plano
       return;
     }
     if (!online()) { setStatus('nonet'); return; } // sem internet não vale a pena tentar
@@ -429,8 +429,6 @@ export function mountRadio(root, opts = {}) {
       el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
     }
     el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && opts.debug); // testes: só no artefacto (opts.debug)
-    el.iwctl.hidden = !iw;
-    if (iw) setTimeout(() => refreshSaved(), 0); // depois de a montagem acabar
     if (!iw) { el.iwsay.hidden = true; el.iwsay.textContent = ''; }
   }
   function setStation(st) {
@@ -837,19 +835,16 @@ export function mountRadio(root, opts = {}) {
   // IronWave: testes e comunicados vindos de outras partes da app (ex.: aba Meteo)
   const ironOn = () => iron && iron.running;
 
-  // GUARDAR SEM REDE: descarrega todas as músicas da IronWave para o aparelho
+  // IronWave: guarda sozinha todas as músicas e falas no aparelho (em segundo plano, uma a uma, só com internet
+  // e não em dados móveis quando o telemóvel o diz); depois toca também sem internet
   let saving = false;
-  const showSaved = (n, t) => { el.iwsave.textContent = n >= t ? `GUARDADO SEM REDE ✓ ${n}/${t}` : `GUARDAR SEM REDE (${n}/${t})`; el.iwsave.setAttribute('aria-pressed', String(n >= t)); };
-  const refreshSaved = () => { if (!saving) offlineStatus().then((s) => { if (!destroyed && !saving) showSaved(s.saved, s.total); }); };
-  on(el.iwsave, 'click', async () => {
-    if (saving) return;
-    if (!online()) { el.iwsave.textContent = 'SEM INTERNET — TENTA MAIS TARDE'; setTimeout(refreshSaved, 2500); return; }
+  async function autoSave() {
+    if (saving || destroyed || !online()) return;
+    const c = navigator.connection; if (c && (c.saveData || c.type === 'cellular')) return;
     saving = true;
-    const ok = await saveOffline((n, t) => { if (!destroyed) el.iwsave.textContent = `A GUARDAR… ${n}/${t}`; }).catch(() => false);
+    try { const st = await offlineStatus(); if (st.saved < st.total) await saveOffline(); } catch (e) { /* tenta outra vez mais tarde */ }
     saving = false;
-    if (destroyed) return;
-    if (!ok) { el.iwsave.textContent = 'FALHOU — TOCA PARA CONTINUAR'; setTimeout(refreshSaved, 3000); } else refreshSaved();
-  });
+  }
   on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
   on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.', 'Precipitação'); });
   on(el.iwnews, 'click', () => { if (ironOn()) iron.newsSummary(); });
@@ -899,11 +894,13 @@ export function mountRadio(root, opts = {}) {
   on(window, 'online', () => {
     updateStartLabel();
     if (!state.on) return;
+    if (state.station && state.station.gen) { if (state.status === 'live') el.status.textContent = ironLive(); autoSave(); return; }
     if (state.station && state.status !== 'live') { retryDelay = 3000; startStream(state.station); } else if (!state.station) { setStatus('static'); showIdle(); }
   });
   on(window, 'offline', () => {
     updateStartLabel();
     if (!state.on) return;
+    if (state.station && state.station.gen) { if (state.status === 'live') el.status.textContent = ironLive(); return; } // IronWave: toca do aparelho, continua sem internet
     stopStream(); setStatus('nonet'); if (!state.station) showIdle();
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { needsDraw = true; });

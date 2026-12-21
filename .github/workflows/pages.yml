@@ -53,6 +53,7 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}       # opcional: texto redigido pela IA (sem chave: boletim simples)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # opcional, em alternativa
+          BOLETIM_FORCAR: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }} # lançado à mão: refaz o boletim
       - name: Enviar avisos de greve para os telemóveis
         run: node scripts/send-push.mjs
         continue-on-error: true

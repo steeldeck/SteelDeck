@@ -263,4 +263,3 @@
   background: transparent; border: 1px solid var(--rf-green); border-radius: 4px; }
 .rf-iwctl button[aria-pressed="true"] { background: var(--rf-green); color: rgb(var(--cd)); }
 .rf-iwctl[hidden] { display: none; }
-.rf-iwctl .rf-iwsave { grid-column: 1 / -1; }

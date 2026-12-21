@@ -191,6 +191,21 @@ async function makeAudio(text, out) {
   return true;
 }
 
+// O site é publicado de novo a cada envio: o boletim desta hora (e o áudio) têm de ir outra vez
+async function republish(prev) {
+  fs.mkdirSync(path.join(ROOT, 'public/data'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'public/data/boletim.json'), JSON.stringify(prev));
+  if (!prev.audio) return;
+  try {
+    const r = await fetch(`${SITE}${prev.audio}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const out = path.join(ROOT, 'public/audio/boletim/boletim.mp3');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
+    log('áudio anterior copiado do site');
+  } catch (e) { log('áudio anterior indisponível:', e.message); prev.audio = null; fs.writeFileSync(path.join(ROOT, 'public/data/boletim.json'), JSON.stringify(prev)); }
+}
+
 // ---------- principal ----------
 async function main() {
   // corre aos :17 (cron do GitHub, por vezes atrasado): depois dos :15 prepara o boletim da hora SEGUINTE,
@@ -203,7 +218,12 @@ async function main() {
   const news = await loadNews();
   if (!news) { log('sem notícias (todas as fontes falharam): nada a fazer'); return; }
   const prev = await loadPrevious();
-  if (prev?.slot === slot && !ARGS.has('--forcar')) { log('boletim desta hora já existe: nada a fazer'); return; }
+  const FORCE = ARGS.has('--forcar') || !!process.env.BOLETIM_FORCAR;
+  if (prev?.slot === slot && !FORCE) {
+    log('boletim desta hora já existe: volta a publicar o mesmo');
+    if (!LOCAL) await republish(prev);
+    return;
+  }
   const sections = pick(news, prev);
   if (!sections.length) { log('sem notícias novas desde a hora anterior'); }
   const b = (sections.length && await aiBulletin(sections, L, prev)) || templateBulletin(sections, L);

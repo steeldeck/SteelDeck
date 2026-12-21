@@ -408,6 +408,7 @@ export function createIronWave(ctx, dest, opts = {}) {
   }
   async function newsSummary() {
     if (!running || newsBusy) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false; // sem internet: só música, horas e vinhetas
     newsBusy = true;
     try {
       const b = await siteBulletin();
@@ -434,6 +435,7 @@ export function createIronWave(ctx, dest, opts = {}) {
   let pending = []; let lastBulletin = 0; let bulletinTimer = null;
   const clean = (x) => String(x || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/^\s*ALERTA\s*[—–-]\s*/i, '').replace(/\s*[·•|]\s*/g, ', ').replace(/\s+/g, ' ').trim();
   function bulletin(title, body, tag) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false; // sem internet não há avisos
     const tt = clean(title); const bb = clean(body);
     const id = `${tag || ''}|${tt}|${bb}`.slice(0, 300);
     if (!tt && !bb) return false;
