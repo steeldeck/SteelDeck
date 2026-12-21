@@ -29,6 +29,8 @@ if (!IS_ARTIFACT && import.meta.env.PROD && 'serviceWorker' in navigator) {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     }).catch(() => {});
   });
+  // Avisos (push e greves) que o service worker mostrou: também seguem para a rádio IronWave
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'pb-notify') window.dispatchEvent(new CustomEvent('pb-notify', { detail: e.data })); });
   // Uma versão nova acabou de ser instalada: avisar e atualizar com um toque
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || document.getElementById('pb-update')) return;

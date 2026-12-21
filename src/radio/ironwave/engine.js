@@ -381,6 +381,44 @@ export function createIronWave(ctx, dest, opts = {}) {
     return true;
   }
 
+  // ---------- Boletins: notificações da app lidas em antena (sem spam) ----------
+  // Cada aviso só é lido uma vez (memória de 24 h), no mínimo 10 min entre interrupções; o que chega entretanto
+  // junta-se no boletim seguinte (máx. 3 avisos); avisos com mais de 30 min já não se leem.
+  const SEEN_KEY = 'iw_avisos_lidos'; const GAP = 10 * 60 * 1000; const MAX_AGE = 30 * 60 * 1000;
+  const seen = (() => { try { const o = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}'); const t = Date.now(); return Object.fromEntries(Object.entries(o).filter(([, v]) => t - v < 864e5)); } catch { return {}; } })();
+  let pending = []; let lastBulletin = 0; let bulletinTimer = null;
+  const clean = (x) => String(x || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/^\s*ALERTA\s*[—–-]\s*/i, '').replace(/\s*[·•|]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+  function bulletin(title, body, tag) {
+    const tt = clean(title); const bb = clean(body);
+    const id = `${tag || ''}|${tt}|${bb}`.slice(0, 300);
+    if (!tt && !bb) return false;
+    if (seen[id] || pending.some((p) => p.id === id)) return false;
+    seen[id] = Date.now(); try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* sem armazenamento */ }
+    pending.push({ id, tt, bb, at: Date.now() });
+    scheduleBulletin();
+    return true;
+  }
+  function scheduleBulletin() {
+    clearTimeout(bulletinTimer);
+    const wait = Math.max(1500, lastBulletin + GAP - Date.now()); // pequena espera: junta avisos que chegam em rajada
+    bulletinTimer = setTimeout(flushBulletin, wait);
+  }
+  function flushBulletin() {
+    if (!running) return;
+    const now = Date.now();
+    const items = pending.filter((p) => now - p.at < MAX_AGE).slice(-3); pending = [];
+    if (!items.length) return;
+    lastBulletin = now;
+    const parts = [{ text: 'Interrompemos a emissão para avisar que', file: A.abre.aviso && A.abre.aviso[0] }];
+    items.forEach((it, i) => {
+      if (i) parts.push({ text: 'E ainda.' });
+      const txt = [it.tt, it.bb].filter(Boolean).join('. ').replace(/([^.!?])$/, '$1.');
+      parts.push(...sentences(txt).map((t) => ({ text: t })));
+    });
+    parts.push(fecho('prossegue'));
+    say(parts.filter(Boolean), { before: () => burst() });
+  }
+
   return {
     start() {
       if (running) return;
@@ -395,7 +433,7 @@ export function createIronWave(ctx, dest, opts = {}) {
       if (!running) return;
       running = false;
       clearInterval(hourTimer); hourTimer = null;
-      clearTimeout(whistleTimer);
+      clearTimeout(whistleTimer); clearTimeout(bulletinTimer); pending = [];
       synth.stop();
       if (current) { current.stop(); current = null; }
       players.forEach((p) => { p.a.pause(); p.g.gain.value = 0; });
@@ -409,6 +447,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     setVolume(v) { vol = Math.max(0, Math.min(1, v)); out.gain.setTargetAtTime(vol, ctx.currentTime, 0.05); },
     get running() { return running; },
     triggerAlert,
+    bulletin,
     /** efeito AM e estática (guardados no aparelho) */
     get fx() { return { ...fx }; },
     setFx(next) { Object.assign(fx, next); saveFx(fx); applyFx(); },

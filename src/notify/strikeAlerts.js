@@ -69,6 +69,7 @@ const themeId = () => { try { return JSON.parse(localStorage.getItem('pb_setting
 const thumb = (mode = 'base') => `./icons/tempo/${thumbDir(themeId(), currentMascot())}/${mode}.png`;
 
 async function systemNotify({ title, body, icon, url }, tag) {
+  if (!/teste|exemplo/.test(tag || '')) window.dispatchEvent(new CustomEvent('pb-notify', { detail: { title, body, tag } })); // também para a rádio IronWave
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const opts = { body, tag, icon: icon || thumb('base'), badge: './icons/icon-192.png', data: { url: url || './#/greves' } };
   try {

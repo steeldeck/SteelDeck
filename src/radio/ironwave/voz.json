@@ -66,6 +66,9 @@
    "vermelho": [
     "audio/ironwave/voz/abre-vermelho-1.mp3",
     "audio/ironwave/voz/abre-vermelho-2.mp3"
+   ],
+   "aviso": [
+    "audio/ironwave/voz/abre-aviso.mp3"
    ]
   },
   "distritos": {

@@ -126,6 +126,7 @@ async function checkStrikes() {
     if (today >= first && today <= last) { k = `${s.id}|dia|${today}`; title = `ALERTA — HOJE: ${what} (${dmy(today)})`; }
     else if (until > 0 && until <= ANTECEDENCIA_DIAS) { k = `${s.id}|pre`; title = `ALERTA — ${what} ${s.days.length > 1 ? `de ${dmy(first)} a ${dmy(last)}` : `dia ${dmy(first)}`}`; }
     if (!k || st.shown[k]) continue;
+    tellPages(title, s.title, 'greve-' + k);
     await self.registration.showNotification(title, { body: s.title, tag: 'greve-' + k, icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/icon-192.png', data: { url: BASE + '#/greves' } });
     st.shown[k] = Date.now();
   }
@@ -143,6 +144,7 @@ self.addEventListener('push', (event) => {
     const key = PREF_KEY[d.cat];
     const on = key ? (st.prefs?.[key] ?? PREF_DEFAULTS[key] ?? true) : true;
     if (!on) return; // categoria desligada nas Definições
+    tellPages(d.title || 'ALERTA', d.body || '', d.tag || d.cat || 'alerta');
     await self.registration.showNotification(d.title || 'ALERTA', {
       // icon: miniatura da personagem à esquerda (muda com o tempo); badge: ícone pequeno da barra de estado
       // a miniatura vem na cor e com a mascote escolhidas na app: ./icons/tempo/rain.png -> ./icons/tempo/<cor>[-mrs]/rain.png
@@ -152,6 +154,10 @@ self.addEventListener('push', (event) => {
     });
   })());
 });
+// Páginas abertas (ex.: a rádio IronWave a tocar) também recebem o aviso, para o lerem em antena
+async function tellPages(title, body, tag) {
+  try { for (const w of await self.clients.matchAll({ type: 'window' })) w.postMessage({ type: 'pb-notify', title, body, tag }); } catch { /* sem páginas */ }
+}
 // pasta das miniaturas: <cor>/ (Mr. Steel) ou <cor>-mrs/ (Mrs. Steel); estados antigos sem mascote: Lilás = Mrs. Steel
 function thumbDirOf(st) {
   if (/^(green|white|amber|blue|red|lilac|beige|black)(-mrs)?$/.test(st.thumbDir || '')) return st.thumbDir;

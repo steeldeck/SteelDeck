@@ -870,6 +870,8 @@ export function mountRadio(root, opts = {}) {
   on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.', 'Precipitação'); });
   on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', '', 'Vento'); });
   on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message, d.type); });
+  // notificações da app (tempo, alertas, greves): lidas em antena se a IronWave estiver a tocar
+  on(window, 'pb-notify', (e) => { const d = e.detail || {}; if (ironOn()) iron.bulletin(d.title, d.body, d.tag); });
   on(el.start, 'click', () => { el.start.hidden = true; if (!state.on) setVolAngle(state.lastVolAngle); });
   function updateStartLabel() {
     const st = stationAt(state.band, state.freq[state.band]);
