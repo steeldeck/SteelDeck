@@ -11,6 +11,7 @@ import { createSynth } from './synth';
 import { MUSIC_CACHE } from './offline';
 import { IRONWAVE_PLAYLIST, IRONWAVE_VIGNETTES } from './playlist';
 import VOZ from './voz.json';
+import { buildNewscast } from './news';
 
 const DUCK = 0.18; // volume da música enquanto o locutor fala (18%)
 const XF = 4; // segundos de crossfade entre faixas
@@ -22,7 +23,7 @@ const TZ = 'Europe/Lisbon';
 const TTS_URL = 'https://steeldeck.onrender.com/tts/preview'; // voz Duarte (pt-PT) do servidor da app
 const VOICE_CACHE = 'ironwave-voz';
 // frases separadas por . ou ? (o ! fica junto: "Atenção! Interrompemos…" é uma gravação só)
-const sentences = (t) => (String(t).match(/[^.?]+[.?]*/g) || []).map((x) => x.trim()).filter(Boolean);
+const sentences = (t) => String(t).split(/\n+/).flatMap((line) => line.match(/[^.?]+[.?]*/g) || []).map((x) => x.trim()).filter(Boolean);
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lisbonHour = () => {
@@ -165,27 +166,36 @@ export function createIronWave(ctx, dest, opts = {}) {
     });
   }
   /** Uma frase: ficheiro gravado (voz.json) → voz Duarte do servidor → voz do aparelho (pt-PT/pt-BR). */
-  /** Uma peça: { text, file } — ficheiro gravado → (frase gravada em voz.json) → voz Duarte do servidor → voz do aparelho. */
-  async function sayOne(part) {
+  /** Carrega o áudio de uma peça { text, file, nocache }: ficheiro → frase gravada (voz.json) → voz Duarte do servidor. */
+  async function loadPart(part) {
     const p = typeof part === 'string' ? { text: part } : part;
     const file = p.file || VOZ.frases[p.text];
-    let buf = file ? await fileBuffer(file) : null;
+    let buf = null;
+    if (file) buf = p.nocache ? await fetch(file).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => (ab ? ctx.decodeAudioData(ab) : null)).catch(() => null) : await fileBuffer(file);
     if (!buf && running && p.text) buf = await serverBuffer(p.text);
-    if (!running) return;
-    if (buf) await playBuffer(buf); else if (p.text) await speak(p.text);
+    return buf;
   }
   // texto livre → peças (texto inteiro gravado? senão, frase a frase)
   const toParts = (text) => (VOZ.frases[text] ? [{ text }] : sentences(text).map((t) => ({ text: t })));
   /** Fala com a música em fundo a 18%. Aceita texto ou uma lista de peças { text, file }. */
   function say(what, { before = null } = {}) {
     const parts = Array.isArray(what) ? what : toParts(what);
-    const shown = parts.map((p) => p.text).filter(Boolean).join(' ');
+    const all = parts.map((p) => p.text).filter(Boolean).join(' ');
+    const shown = all.length > 260 ? `${all.slice(0, 250).replace(/\s+\S*$/, '')}…` : all; // no ecrã só o início
     const job = queue.then(async () => {
       if (!running) return;
       speaking = true; duckDown(); if (opts.onSay) opts.onSay(shown);
       await new Promise((r) => setTimeout(r, 450));
       if (before) await before();
-      for (const p of parts) { if (!running) break; await sayOne(p); }
+      // pede o áudio da peça seguinte enquanto a atual toca (sem silêncios em textos longos)
+      let next = parts.length ? loadPart(parts[0]) : null;
+      for (let i = 0; i < parts.length; i++) {
+        const buf = await next;
+        next = i + 1 < parts.length ? loadPart(parts[i + 1]) : null;
+        if (!running) break;
+        const p = typeof parts[i] === 'string' ? { text: parts[i] } : parts[i];
+        if (buf) await playBuffer(buf); else if (p.text && !p.file) await speak(p.text);
+      }
       speaking = false; if (opts.onSay) opts.onSay(null);
       await new Promise((r) => setTimeout(r, 250));
       duckUp();
@@ -307,6 +317,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     if (mm !== '00' || hh === lastHour) return;
     lastHour = hh;
     announceHour(hh);
+    newsSummary(); // resumo das notícias de Portugal a seguir ao sinal horário
   }
   function announceHour(hh = lisbonHour().hh) {
     return say([{ text: `São ${hh}:00 em Portugal. Estás a ouvir a IronWave.`, file: VOZ.horas[hh] }], { before: () => pip() });
@@ -381,6 +392,39 @@ export function createIronWave(ctx, dest, opts = {}) {
     return true;
   }
 
+  // ---------- Noticiário de hora a hora (a seguir ao sinal horário) ----------
+  // 1.º o boletim feito no servidor (scripts/gerar_boletim.mjs, GitHub Actions): texto + áudio da voz Duarte, desta hora;
+  // se não houver, um noticiário feito aqui (news.js: IA do Assistente, se configurada, ou títulos e resumos).
+  let newsBusy = false;
+  const PLAYED = 'iw_boletim_ouvido';
+  async function siteBulletin() {
+    let b = null;
+    try { b = await fetch(`data/boletim.json?t=${Math.floor(Date.now() / 60000)}`).then((r) => (r.ok ? r.json() : null)); } catch { b = null; }
+    const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    if (!b || !b.script || b.slot !== `${ymd} ${lisbonHour().hh}:00`) return null; // só o boletim desta hora
+    try { if (localStorage.getItem(PLAYED) === b.slot) return 'ouvido'; } catch { /* sem armazenamento */ }
+    return b;
+  }
+  async function newsSummary() {
+    if (!running || newsBusy) return false;
+    newsBusy = true;
+    try {
+      const b = await siteBulletin();
+      if (b === 'ouvido') return false;
+      if (b) {
+        const hh = (b.slot || '').slice(11, 13);
+        const parts = b.audio ? [{ text: `Boletim de notícias das ${Number(hh)} horas.`, file: b.audio, nocache: true }] : sentences(b.script).map((t) => ({ text: t }));
+        await say(parts, { before: () => burst() });
+        try { localStorage.setItem(PLAYED, b.slot); } catch { /* sem armazenamento */ }
+        return true;
+      }
+      const nc = await buildNewscast();
+      if (!running || !nc) return false;
+      await say(sentences(nc.text).map((t) => ({ text: t })), { before: () => burst() });
+      return true;
+    } finally { newsBusy = false; }
+  }
+
   // ---------- Boletins: notificações da app lidas em antena (sem spam) ----------
   // Cada aviso só é lido uma vez (memória de 24 h), no mínimo 10 min entre interrupções; o que chega entretanto
   // junta-se no boletim seguinte (máx. 3 avisos); avisos com mais de 30 min já não se leem.
@@ -448,6 +492,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     get running() { return running; },
     triggerAlert,
     bulletin,
+    newsSummary,
     /** efeito AM e estática (guardados no aparelho) */
     get fx() { return { ...fx }; },
     setFx(next) { Object.assign(fx, next); saveFx(fx); applyFx(); },

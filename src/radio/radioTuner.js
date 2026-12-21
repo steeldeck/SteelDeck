@@ -6,7 +6,7 @@ import stationsPT from '../data/stationsPT.json';
 import { currentCountry, radioCountry, radioCountryOverride, setRadioCountry, loadCountryList, cachedCountryStations, loadCountryStations } from './countryStations';
 import { createNowPlaying } from './nowPlaying';
 import { createIronWave } from './ironwave/engine';
-import { IRONWAVE_DEBUG } from './ironwave/playlist';
+import { IRONWAVE_DEBUG, IRONWAVE_DEBUG_SITE } from './ironwave/playlist';
 import { IRONWAVE_ALERT_EVENT } from './ironwave/alerts';
 import { offlineStatus, saveOffline } from './ironwave/offline';
 import { RETRO_STATIONS } from './retroStations';
@@ -76,6 +76,7 @@ const TEMPLATE = `
         <button type="button" data-rf="iwhour">${tr('Testar Sinal Horário')}</button>
         <button type="button" data-rf="iwyellow">${tr('Testar Alerta Amarelo (Braga)')}</button>
         <button type="button" data-rf="iwred">${tr('Testar Alerta Vermelho (Braga)')}</button>
+        <button type="button" data-rf="iwnews">${tr('Testar Resumo de Notícias')}</button>
       </div>
     </section>
     <section class="rf-right">
@@ -435,7 +436,7 @@ export function mountRadio(root, opts = {}) {
       el.title.classList.toggle('rf-title-iw', iw);
       el.title.innerHTML = iw ? 'IRONWAVE<small>— RADIO SYSTEM —</small>' : 'PRESET';
     }
-    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && opts.debug); // testes: só no artefacto (opts.debug)
+    el.iwdbg.hidden = !(iw && IRONWAVE_DEBUG && (opts.debug || IRONWAVE_DEBUG_SITE)); // testes: artefacto (e site, enquanto IRONWAVE_DEBUG_SITE)
     el.iwctl.hidden = !iw;
     showFx();
     if (iw) setTimeout(() => refreshSaved(), 0); // depois de a montagem acabar
@@ -868,6 +869,7 @@ export function mountRadio(root, opts = {}) {
   });
   on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
   on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.', 'Precipitação'); });
+  on(el.iwnews, 'click', () => { if (ironOn()) iron.newsSummary(); });
   on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', '', 'Vento'); });
   on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message, d.type); });
   // notificações da app (tempo, alertas, greves): lidas em antena se a IronWave estiver a tocar

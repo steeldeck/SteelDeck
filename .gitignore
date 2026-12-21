@@ -18,3 +18,9 @@ alloy-c-backend/piper/
 *.onnx.json
 alloy-c-backend/.env
 alloy-c-backend/kokoro/
+
+# boletim de notícias (gerado de hora a hora; no PC: --local)
+output/
+state/
+logs/
+public/audio/boletim/

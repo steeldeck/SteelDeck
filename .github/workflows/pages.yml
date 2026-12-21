@@ -45,6 +45,14 @@ jobs:
       - name: Recolher notícias da aba NOTÍCIAS
         run: node scripts/fetch-noticias.mjs
         continue-on-error: true
+      - name: Boletim de notícias da IronWave (texto + voz pt-PT)
+        run: |
+          pip install --quiet --user --break-system-packages edge-tts || pipx install edge-tts || true
+          node scripts/gerar_boletim.mjs
+        continue-on-error: true
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}       # opcional: texto redigido pela IA (sem chave: boletim simples)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # opcional, em alternativa
       - name: Enviar avisos de greve para os telemóveis
         run: node scripts/send-push.mjs
         continue-on-error: true

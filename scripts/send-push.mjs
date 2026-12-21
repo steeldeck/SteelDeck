@@ -76,6 +76,7 @@ const meta = { ...(previous?.pushMeta || {}) }; // valores do dia anterior (ex.:
 const old = Date.now() - 60 * 86400000;
 for (const k of Object.keys(sent)) if (sent[k] < old) delete sent[k];
 // PUSH_REPEAT_TODAY=1 (botão "repetir_hoje" no GitHub Actions): volta a enviar os avisos de HOJE que já tinham saído
+// (incluindo os de greve que estão a decorrer ou para breve)
 const REPEAT = !!process.env.PUSH_REPEAT_TODAY;
 const sentToday = (cat) => (REPEAT ? 0 : Object.keys(sent).filter((k) => k.startsWith(`${cat}|`) && k.includes(today)).length);
 
@@ -113,7 +114,7 @@ const T = (lang, pt, vars = {}) => { let x = lang === 'en' ? (EN[pt] ?? pt) : pt
 const dmyL = (lang, d) => { const [y, m, dd] = d.split('-'); return lang === 'en' ? `${m}/${dd}/${y.slice(2)}` : `${dd}/${m}/${y.slice(2)}`; };
 // icon: miniatura da personagem (public/icons/tempo/<modo>.png); make(lang) devolve { title, body } nesse idioma
 // only: só para os telemóveis dessa cidade (tempo e avisos do IPMA); sem only, para todos
-const add = (cat, key, make, url, icon = 'base', only = null) => { if (!sent[key] || (REPEAT && key.includes(today))) due.push({ cat, key, make, url, icon, only }); };
+const add = (cat, key, make, url, icon = 'base', only = null) => { if (!sent[key] || (REPEAT && (key.includes(today) || cat === 'greves'))) due.push({ cat, key, make, url, icon, only }); };
 // modo da personagem a partir da descrição do tempo (igual ao painel Alertas e clima da app)
 const modeFrom = (txt = '', tmin = 10, wind = 0) => {
   const c = txt.toLowerCase();
