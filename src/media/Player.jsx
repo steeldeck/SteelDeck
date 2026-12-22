@@ -9,7 +9,7 @@ import { useSettings } from '@/theme';
 import { fmtTime, mediaToast } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
-import { searchSubs, applyOnlineSub, guessFor } from './subsOnline';
+import { searchSubs, applyOnlineSub, guessFor, subsCache, subsPicked } from './subsOnline';
 import { nudgeSub, cycleSubRate } from './mediaUi';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
@@ -42,7 +42,7 @@ function measureBars(v, cv) {
   return { t: fr(top, H), b: fr(bot, H), l: fr(lft, W), r: fr(rgt, W) };
 }
 
-export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, nextTitle, onStatus, onSourceFail, panel, panelLabel, badges, onBack, onExternal }) {
+export default function Player({ kind, srcKey, load, url, title, startAt = 0, onProgress, onEnded, onNext, onPrev, hasNext, hasPrev, nextTitle, onStatus, onSourceFail, panel, panelLabel, badges, onBack, onHome = goHome, onExternal }) {
   const live = kind === 'live';
   const ui = useUi();
   const vref = useRef(null); const rootRef = useRef(null);
@@ -565,7 +565,7 @@ export default function Player({ kind, srcKey, load, url, title, startAt = 0, on
           ) : (
             <>
               <p className="font-bold tracking-wider mb-2" style={{ color: AMBER }}>{t('FIM DA PASTA')}</p>
-              <button type="button" onClick={() => { exitFull(); goHome(); }} className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-sm uppercase tracking-wider" style={{ border: `1px solid ${AMBER}`, color: AMBER }}><ArrowLeft size={13} /> {t('Voltar ao menu')}</button>
+              <button type="button" onClick={() => { exitFull(); onHome(); }} className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-sm uppercase tracking-wider" style={{ border: `1px solid ${AMBER}`, color: AMBER }}><ArrowLeft size={13} /> {t('Voltar ao menu')}</button>
             </>
           )}
         </div>
@@ -593,20 +593,26 @@ export function AvPicker({ ui, setAudio, setSubIdx, live }) {
       <div>
         <p className="mb-1.5 font-bold tracking-wider" style={{ color: AMBER }}>{t('LEGENDAS')}</p>
         <button type="button" onClick={() => setSubIdx(-1)} className="block w-full text-left px-2 py-1 rounded-sm mb-1" style={{ border: `1px solid ${ui.subs.idx < 0 ? AMBER : '#2A2E2A'}`, color: ui.subs.idx < 0 ? AMBER : '#eee' }}>{t('Desligadas')}</button>
-        {ui.subs.list.map((s) => (
+        {ui.subs.list.filter((s) => !ui.tracks.some((x) => x.label === s.label)).map((s) => (
           <button key={s.i} type="button" onClick={() => setSubIdx(s.i)} className="block w-full text-left px-2 py-1 rounded-sm mb-1 truncate" style={{ border: `1px solid ${ui.subs.idx === s.i ? AMBER : '#2A2E2A'}`, color: ui.subs.idx === s.i ? AMBER : '#eee' }}>{s.label}</button>
         ))}
+        {!live && ui.tracks.length > 0 && (
+          <div className="max-h-40 overflow-y-auto hotbar-scroll">
+            {ui.tracks.map((x) => {
+              const on = ui.subs.idx >= 0 && ui.sub?.name === x.label;
+              return <button key={x.key} type="button" aria-pressed={on} onClick={() => playerCtl.pickTrack(x)} className="block w-full text-left px-2 py-1 rounded-sm mb-1 truncate" style={{ border: `1px solid ${on ? AMBER : '#2A2E2A'}`, color: on ? AMBER : '#eee' }}>{t(x.label)}</button>;
+            })}
+          </div>
+        )}
         {!live && <button type="button" onClick={pickSubtitle} className="block w-full text-left px-2 py-1 rounded-sm" style={{ border: '1px dashed #555', color: '#ddd' }}>+ {t('Carregar .srt / .vtt / .ass')}</button>}
       </div>
-      {!live && ui.videoId && <OnlineSubs videoId={ui.videoId} current={ui.sub?.name} />}
+      {!live && ui.videoId && <OnlineSubs key={ui.videoId} videoId={ui.videoId} current={ui.sub?.name} />}
     </div>
   );
 }
 
 // legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme.
 // O nome procurado pode ser corrigido; a legenda ligada pode ser acertada no tempo (±) e no ritmo (23,976 ↔ 25 fps).
-const subsCache = new Map();
-const subsPicked = new Map(); // vídeo -> file_id da legenda escolhida
 function OnlineSubs({ videoId, current }) {
   const ui = useUi();
   const [q, setQ] = useState(() => { const g = guessFor(videoId); return { q: g.q, year: g.year || '', season: g.season, episode: g.episode }; });

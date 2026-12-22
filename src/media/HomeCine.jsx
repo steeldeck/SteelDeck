@@ -1,19 +1,22 @@
 // SteelCine+ — acesso (nome e senha) e lista dos vídeos que estão no PC. Aberto a partir da faixa de ícones (CineHome.jsx).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Folder, Play, RefreshCw, KeyRound, LogOut, Loader2, ArrowLeft, ExternalLink, Search } from 'lucide-react';
-import Player from './Player';
-import { setUi, loadSubtitleFile } from './mediaUi';
+import { X, Folder, Play, RefreshCw, KeyRound, LogOut, Loader2, ArrowLeft, ExternalLink, Search, MessageSquare } from 'lucide-react';
+import Player, { AvPicker } from './Player';
+import { row } from './Lists';
+import { useUi, getUi, setUi, playerCtl, loadSubtitleFile, setSubText } from './mediaUi';
+import { registerVideo, autoOnlineSub } from './subsOnline';
 import { cleanTitle, fmtSize, fmtTime, useLib, mediaToast } from './library';
 import { openExternal } from './external';
-import { DEMO, hasSession, login, logout, setAccess, listVideos, streamUrl, subText, readPos, savePos } from './pcVideos';
+import { DEMO, hasSession, login, logout, setAccess, listVideos, streamUrl, videoTracks, trackText, readPos, savePos } from './pcVideos';
 import { t } from '@/i18n';
 
 const card = { background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.25)' };
 const btn = { border: '1px solid rgb(var(--c) / 0.45)', color: 'rgb(var(--c))', background: 'rgb(var(--cb) / 0.4)' };
 const field = { background: 'rgb(var(--cb))', border: '1px solid rgb(var(--c) / 0.4)', color: 'rgb(var(--c))' };
 const collator = new Intl.Collator('pt', { numeric: true, sensitivity: 'base' });
-const PLAYER_RESET = { speed: 1, locked: false, full: false, panel: false, sub: null, subs: { list: [], idx: -1 }, audio: { list: [], idx: 0 } };
+const VIDEO_RESET = { panel: false, sub: null, tracks: [], subs: { list: [], idx: -1 }, audio: { list: [], idx: 0 } };
+const PLAYER_RESET = { ...VIDEO_RESET, videoId: null, speed: 1, locked: false, full: false };
 
 function Field({ label, ...p }) {
   return (
@@ -54,7 +57,8 @@ export default function HomeCine({ onClose }) {
   const [data, setData] = useState(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const [folder, setFolder] = useState(null); const [q, setQ] = useState(''); const [cur, setCur] = useState(null);
   const [typed, setTyped] = useState(''); // nome escrito na primeira entrada: já vem preenchido no passo seguinte
-  const [pos, setPos] = useState(readPos); const { toast } = useLib();
+  const [pos, setPos] = useState(readPos); const { toast } = useLib(); const ui = useUi();
+  const [av, setAv] = useState(false);
   const gone = useRef(false); const lastSave = useRef(0); const curRef = useRef(null);
   const last = useRef(null); // última posição vista: gravada ao sair do vídeo
   const flush = () => { if (last.current) savePos(...last.current); last.current = null; };
@@ -64,7 +68,7 @@ export default function HomeCine({ onClose }) {
     try { const d = await listVideos(refresh); if (!gone.current) setData(d); } catch (e) { if (gone.current) return; if (e.status === 401) setView('login'); setMsg(e.message); }
     if (!gone.current) setBusy(false);
   }, []);
-  useEffect(() => { gone.current = false; return () => { gone.current = true; flush(); setUi(PLAYER_RESET); }; }, []);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; flush(); setUi(PLAYER_RESET); playerCtl.pickTrack = () => {}; }; }, []);
   useEffect(() => { if (view === 'list' && !data) load(false); }, [view, data, load]);
   useEffect(() => {
     const o = document.body.style.overflow; document.body.style.overflow = 'hidden';
@@ -83,10 +87,31 @@ export default function HomeCine({ onClose }) {
   const queue = cur ? folders.find(([n]) => n === cur.folder)?.[1] || [] : [];
   const at = cur ? queue.findIndex((v) => v.id === cur.id) : -1;
 
-  const play = (v) => {
-    flush(); setUi(PLAYER_RESET); curRef.current = v?.id || null; setCur(v); setPos(readPos());
-    if (v?.subs.length) subText(v.id, 0).then((txt) => { if (curRef.current === v.id) return loadSubtitleFile(new File([txt], v.subs[0])); return null; }).catch(() => mediaToast(t('Não foi possível abrir a legenda.'), true));
+  // liga uma legenda guardada no PC (ficheiro ao lado do vídeo ou faixa de dentro dele)
+  const pickTrack = async (x, id = curRef.current) => {
+    try {
+      const txt = await trackText(x); if (curRef.current !== id) return;
+      if (x.file) await loadSubtitleFile(new File([txt], x.file)); else setSubText(txt, x.label);
+    } catch (e) { if (curRef.current === id) mediaToast(e.message, true); }
   };
+  const play = (v) => {
+    // ao passar de episódio mantém o ecrã inteiro, o modo cinema e a velocidade
+    flush(); setUi(cur && v ? { ...VIDEO_RESET, videoId: v.id } : { ...PLAYER_RESET, videoId: v?.id || null });
+    curRef.current = v?.id || null; setCur(v); setPos(readPos());
+    if (!v) { setAv(false); return; }
+    registerVideo({ id: v.id, name: v.name });
+    videoTracks(v).then(({ hash, tracks }) => {
+      if (curRef.current !== v.id) return;
+      if (hash) registerVideo({ id: v.id, hash });
+      setUi({ tracks }); const first = tracks.find((x) => x.auto); 
+      // traz português: liga-a já; se não traz, procura na internet pelo nome do filme (sem estorvar se nada bater certo)
+      if (first) { pickTrack(first, v.id); return; }
+      if (DEMO) return;
+      const still = () => curRef.current === v.id && !getUi().sub;
+      autoOnlineSub(v.id, still).then((ok) => { if (ok) mediaToast(t('Legenda em português ligada (internet).')); }).catch(() => {});
+    });
+  };
+  playerCtl.pickTrack = pickTrack;
   const back = () => { if (cur) play(null); else if (view === 'change') setView('list'); else if (needle) setQ(''); else if (folder) setFolder(null); else onClose(); };
   const vlc = async () => { try { openExternal({ url: await streamUrl(cur.id), title: cleanTitle(cur.name) }); } catch (e) { mediaToast(e.message, true); } };
   const done = (r) => { if (!r) { setView('login'); return; } if (r.setup) { setTyped(r.typed.trim()); setView('setup'); } else { setData(null); setView('list'); } };
@@ -116,7 +141,18 @@ export default function HomeCine({ onClose }) {
           <Player kind="video" srcKey={cur.id} load={() => streamUrl(cur.id)} title={cleanTitle(cur.name)} startAt={pos[cur.id]?.[0] || 0}
             onProgress={(p, d, force) => { last.current = [cur.id, p, d]; const n = Date.now(); if (force || n - lastSave.current > 5000) { lastSave.current = n; savePos(cur.id, p, d); } }}
             hasNext={at >= 0 && at < queue.length - 1} hasPrev={at > 0} nextTitle={queue[at + 1] && cleanTitle(queue[at + 1].name)}
-            onNext={() => play(queue[at + 1])} onPrev={() => play(queue[at - 1])} onBack={back} />
+            onNext={() => play(queue[at + 1])} onPrev={() => play(queue[at - 1])} onBack={back} onHome={() => play(null)} panelLabel={t('Episódios')}
+            panel={() => (
+              <div className="flex flex-col gap-1.5 overflow-y-auto hotbar-scroll h-full">
+                {queue.map((v) => { const on = v.id === cur.id; return (
+                  <button key={v.id} type="button" aria-current={on || undefined} onClick={() => { if (!on) play(v); }} className="flex items-center gap-2 px-3 py-2 rounded text-[12px] text-left shrink-0" style={row(on)}>
+                    {on ? <Play size={12} fill="currentColor" className="shrink-0" /> : <span className="w-3 shrink-0" />}
+                    <span className="flex-1 min-w-0 truncate">{cleanTitle(v.name)}</span>{pos[v.id] && <span className="text-[10px] opacity-60 shrink-0">{fmtTime(pos[v.id][0])}</span>}
+                  </button>); })}
+              </div>
+            )} />
+          <button type="button" onClick={() => setAv(!av)} aria-expanded={av} className="mt-3 w-full h-11 rounded-sm text-[12px] font-bold uppercase tracking-wider flex items-center justify-center gap-2" style={btn}><MessageSquare size={14} /> {t('Áudio & Legendas')}</button>
+          {av && !ui.full && <div className="mt-2 p-3 rounded-md text-[12px]" style={{ background: '#121412', border: '1px solid #2A2E2A', color: '#e8e8e8' }}><AvPicker ui={ui} setAudio={playerCtl.setAudio} setSubIdx={playerCtl.setSubIdx} /></div>}
           <button type="button" onClick={vlc} className="mt-3 w-full h-11 rounded-sm text-[12px] font-bold uppercase tracking-wider flex items-center justify-center gap-2" style={btn}><ExternalLink size={14} /> {t('Abrir no VLC')}</button>
           <p className="text-[11px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Se o vídeo não tocar aqui (acontece com alguns .mkv e .avi), abre-o no VLC.')}</p>
         </>}

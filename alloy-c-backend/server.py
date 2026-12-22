@@ -15,6 +15,7 @@ import secrets
 import shutil
 import sys
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -685,7 +686,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-22.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-22.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1922,3 +1923,101 @@ def cine_sub(vid: str, n: int, request: Request):
     except UnicodeDecodeError:
         txt = raw.decode("cp1252", "replace")
     return Response(txt, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "private, no-store"})
+
+
+# Legendas de texto que vêm dentro do próprio vídeo (.mkv/.mp4). As de imagem (PGS/VobSub) não dão para o browser.
+CINE_TEXT_SUBS = {"subrip", "ass", "ssa", "webvtt", "mov_text", "text"}
+CINE_LANGS = {"por": "Português", "eng": "Inglês", "spa": "Espanhol", "fre": "Francês", "fra": "Francês", "ita": "Italiano", "ger": "Alemão", "deu": "Alemão"}
+_cine_tracks_cache: dict = {}   # caminho+tamanho -> lista
+_cine_vtt_cache: dict = {}      # últimas legendas tiradas dos vídeos
+_cine_ff = threading.Semaphore(2)
+
+
+def _cine_track_info(st: dict) -> tuple:
+    """(ordem, código de língua, nome) — português de Portugal primeiro, depois Brasil, inglês e o resto."""
+    tags = {k.lower(): str(v) for k, v in (st.get("tags") or {}).items()}
+    lang, title = tags.get("language", "").lower(), tags.get("title", "").strip()
+    low = title.lower()
+    forced = " (só partes)" if (st.get("disposition") or {}).get("forced") else ""
+    if lang in ("por", "pt", "pob", "pt-br", "pt-pt"):
+        br = "bra" in low or lang in ("pob", "pt-br")
+        return (1 if br else 0, "pt-BR" if br else "pt-PT", ("Português (Brasil)" if br else "Português (Portugal)") + forced)
+    if lang in ("eng", "en"):
+        return (2, "en", "Inglês" + forced)
+    if lang in ("", "und"):
+        return (3, "", "Língua não indicada" + forced)
+    return (4, lang, (CINE_LANGS.get(lang) or title[:40] or lang.upper()) + forced)
+
+
+def _cine_tracks(it: dict) -> list:
+    key = (it["path"], it["size"])
+    if key not in _cine_tracks_cache:
+        out = []
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
+                                "stream=index,codec_name:stream_tags=language,title:stream_disposition=forced", "-of", "json", it["path"]],
+                               capture_output=True, timeout=30, **NO_WINDOW)
+            for st in json.loads(r.stdout.decode("utf-8", "replace") or "{}").get("streams", []):
+                if st.get("codec_name") in CINE_TEXT_SUBS:
+                    order, lang, label = _cine_track_info(st)
+                    out.append({"order": order, "index": st["index"], "lang": lang, "label": label, "forced": label.endswith("(só partes)")})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return []
+        out.sort(key=lambda x: (x["forced"], x["order"], x["label"], x["index"]))
+        seen: dict = {}
+        for x in out:   # nomes repetidos levam número
+            seen[x["label"]] = seen.get(x["label"], 0) + 1
+            if seen[x["label"]] > 1:
+                x["label"] += f" {seen[x['label']]}"
+        _cine_tracks_cache[key] = out
+    return _cine_tracks_cache[key]
+
+
+def _cine_oshash(path: str, size: int) -> str:
+    """Impressão do ficheiro usada pelo OpenSubtitles (tamanho + soma dos primeiros e últimos 64 KB)."""
+    ch = 65536
+    if size < ch * 2:
+        return ""
+    with open(path, "rb") as f:
+        a = f.read(ch)
+        f.seek(size - ch)
+        b = f.read(ch)
+    if len(a) != ch or len(b) != ch:
+        return ""
+    n = ch // 8
+    return f"{(size + sum(struct.unpack(f'<{n}Q', a)) + sum(struct.unpack(f'<{n}Q', b))) & 0xFFFFFFFFFFFFFFFF:016x}"
+
+
+@app.get("/cine/tracks/{vid}")
+def cine_tracks(vid: str, request: Request):
+    _cine_auth(request)
+    it = _cine_item(vid)
+    try:
+        h = _cine_oshash(it["path"], it["size"])
+    except OSError:
+        h = ""
+    return {"hash": h, "tracks": [{k: x[k] for k in ("index", "lang", "label", "forced")} for x in _cine_tracks(it)]}
+
+
+@app.get("/cine/track/{vid}/{index}")
+def cine_track(vid: str, index: int, request: Request):
+    _cine_auth(request)
+    it = _cine_item(vid)
+    if index not in [x["index"] for x in _cine_tracks(it)]:
+        raise HTTPException(404, "Legenda não encontrada.")
+    key = (it["path"], it["size"], index)
+    vtt = _cine_vtt_cache.get(key)
+    if vtt is None:
+        try:
+            with _cine_ff:
+                r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", it["path"], "-map", f"0:{index}", "-f", "webvtt", "-"],
+                                   capture_output=True, timeout=85, **NO_WINDOW)
+            vtt = r.stdout
+        except (OSError, subprocess.SubprocessError):
+            vtt = b""
+        if b"-->" not in vtt:
+            raise HTTPException(502, "Não foi possível tirar a legenda do vídeo.")
+        while len(_cine_vtt_cache) >= 40:
+            _cine_vtt_cache.pop(next(iter(_cine_vtt_cache)), None)
+        _cine_vtt_cache[key] = vtt
+    return Response(vtt, media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "private, no-store"})

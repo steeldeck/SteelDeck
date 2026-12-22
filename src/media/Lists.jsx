@@ -9,7 +9,7 @@ import { needsExternal, openExternal } from './external';
 import { t } from '@/i18n';
 
 export const AMBER = '#E08A1E';
-const row = (active) => ({
+export const row = (active) => ({
   background: active ? `${AMBER}1f` : 'rgb(var(--cd) / 0.95)',
   border: `1px solid ${active ? AMBER : 'rgb(var(--c) / 0.22)'}`,
   color: active ? AMBER : 'rgb(var(--c))',

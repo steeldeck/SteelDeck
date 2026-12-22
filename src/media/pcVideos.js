@@ -9,7 +9,7 @@ let token = ''; let base = '';
 export const hasSession = () => !!token;
 const err = (msg, status) => Object.assign(new Error(msg), { status });
 
-async function call(path, body, raw = false) {
+async function call(path, body, raw = false, timeout = 20000) {
   if (DEMO) return demo(path, body);
   // em desenvolvimento, VITE_CINE_HOME aponta para um servidor local
   if (!base) base = import.meta.env.VITE_CINE_HOME || await findHome(true);
@@ -17,7 +17,7 @@ async function call(path, body, raw = false) {
   let r;
   try {
     r = await fetch(base + path, {
-      method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000),
+      method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(timeout),
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -37,8 +37,17 @@ export async function login(name, password) {
 export async function setAccess(name, password, current = '') { const r = await call('/cine/access', { name, password, current }); token = r.token; return r; }
 export async function logout() { const had = token; if (had) await call('/cine/logout', {}).catch(() => {}); token = ''; }
 export const listVideos = (refresh = false) => call(`/cine/list${refresh ? '?refresh=true' : ''}`);
-export async function streamUrl(id) { const r = await call(`/cine/link/${id}`); return base + r.path; }
-export const subText = (id, n) => call(`/cine/sub/${id}/${n}`, null, true);
+export async function streamUrl(id) { if (DEMO) return './demo/steelcine.webm'; const r = await call(`/cine/link/${id}`); return base + r.path; }
+
+/** Legendas de um vídeo: ficheiros ao lado dele e as que vêm dentro do próprio vídeo (português primeiro). */
+export async function videoTracks(v) {
+  const files = v.subs.map((name, n) => ({ key: `f${n}`, label: name.replace(/\.[^.]+$/, ''), path: `/cine/sub/${v.id}/${n}`, file: name, auto: n === 0 }));
+  // servidor antigo ou sem ffmpeg: ficam só os ficheiros
+  const r = await call(`/cine/tracks/${v.id}`).catch(() => ({ hash: '', tracks: [] }));
+  const inside = r.tracks.map((x) => ({ key: `t${x.index}`, label: x.label, path: `/cine/track/${v.id}/${x.index}`, auto: /^pt/.test(x.lang) && !x.forced }));
+  return { hash: r.hash, tracks: [...files, ...inside] };
+}
+export const trackText = (x) => call(x.path, null, true, 95000);
 
 // onde ficou cada vídeo: { id: [posição, duração] } (os ids não revelam nomes)
 const KEY = 'sc_pos';
@@ -66,6 +75,8 @@ async function demo(path, b) {
     acc = { name: b.name, password: b.password }; return { token: 'demo', name: b.name };
   }
   if (path.startsWith('/cine/list')) return { name: acc?.name, missing: [], videos: ['Exemplo 01.mp4', 'Exemplo 02.mp4'].map((name, i) => ({ id: `demo${i}`, name, folder: 'Exemplos', size: 1.4e9, subs: [] })) };
+  if (path.startsWith('/cine/tracks')) return { hash: '', tracks: [{ index: 1, lang: 'pt-PT', label: 'Português (Portugal)' }, { index: 2, lang: 'pt-BR', label: 'Português (Brasil)' }, { index: 3, lang: 'en', label: 'Inglês' }] };
+  if (path.startsWith('/cine/track/')) return `WEBVTT\n\n00:00.500 --> 00:30.000\n${['Legenda de teste em português de Portugal', 'Legenda de teste em português do Brasil', 'Test subtitles in English'][path.slice(-1) - 1]}\n`;
   if (path === '/cine/logout') return {};
   throw err(t('Teste no artefacto: aqui não há ligação ao PC, por isso o vídeo não abre.'), 0);
 }

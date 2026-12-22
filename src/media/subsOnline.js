@@ -32,6 +32,11 @@ export async function osHash(file) {
   return h.toString(16).padStart(16, '0');
 }
 
+// vídeos que não estão na biblioteca (servidor em casa): { id, name, hash }
+const extra = new Map();
+export const registerVideo = (v) => extra.set(v.id, { ...extra.get(v.id), ...v });
+const findVideo = (id) => extra.get(id) || getLib().videos.find((x) => x.id === id);
+
 async function videoFile(v) {
   try {
     if (v.src === 'blob') return (await dbGet('blobs', v.id))?.blob || null;
@@ -52,7 +57,7 @@ const toks = (x) => new Set(norm(x).split(' ').filter((w) => w.length > 1));
 
 /** O que a app vai procurar para este vídeo (o utilizador pode corrigir no painel). */
 export function guessFor(videoId) {
-  const v = getLib().videos.find((x) => x.id === videoId);
+  const v = findVideo(videoId);
   return v ? parseName(v.name || v.title) : { q: '', year: 0, season: 0, episode: 0 };
 }
 
@@ -61,9 +66,9 @@ export function guessFor(videoId) {
  * primeiro as feitas para este ficheiro (hash), depois PT-PT, depois as da mesma versão (BluRay/WEB, 1080p, grupo).
  */
 export async function searchSubs(videoId, override = null) {
-  const v = getLib().videos.find((x) => x.id === videoId); if (!v) throw new Error(t('Vídeo não encontrado.'));
+  const v = findVideo(videoId); if (!v) throw new Error(t('Vídeo não encontrado.'));
   const n = override || parseName(v.name || v.title);
-  const file = await videoFile(v); const hash = !override && file ? await osHash(file).catch(() => '') : '';
+  const file = v.hash ? null : await videoFile(v); const hash = override ? '' : v.hash || (file ? await osHash(file).catch(() => '') : '');
   const qs = new URLSearchParams({ q: n.q || v.title || '' });
   if (n.year) qs.set('year', n.year); if (n.season) qs.set('season', n.season); if (n.episode) qs.set('episode', n.episode); if (hash) qs.set('hash', hash);
   const j = await (await api(`/subs/search?${qs}`)).json();
@@ -90,8 +95,23 @@ export async function searchSubs(videoId, override = null) {
 }
 
 /** Descarrega a legenda escolhida e liga-a ao vídeo. */
-export async function applyOnlineSub(item) {
+export async function applyOnlineSub(item, still = () => true) {
   const vtt = await (await api(`/subs/file/${item.file_id}`)).text();
   const name = `${item.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'} · ${item.release || item.title}`.slice(0, 80);
-  setSubText(vtt, name);
+  if (still()) setSubText(vtt, name);
+}
+
+// partilhado com o painel de legendas do leitor: resultados já procurados e legenda escolhida de cada vídeo
+export const subsCache = new Map();
+export const subsPicked = new Map(); // vídeo -> file_id
+
+/** Procura e liga sozinha a melhor legenda PT. Só liga se o título (e o episódio) baterem certo; still() confirma que ainda é preciso. */
+export async function autoOnlineSub(videoId, still) {
+  if (!subsCache.has(videoId)) subsCache.set(videoId, { loading: false, results: (await searchSubs(videoId)).results, error: '' });
+  const { results } = subsCache.get(videoId);
+  const it = results.find((r) => r.file_id === subsPicked.get(videoId)) || results[0];
+  if (!it || it.unsure || !still()) return false;
+  await applyOnlineSub(it, still);
+  subsPicked.set(videoId, it.file_id);
+  return still();
 }

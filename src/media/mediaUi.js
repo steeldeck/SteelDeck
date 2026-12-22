@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 // screen: 'home' | 'folder' | 'countries' | 'country' | 'video' | 'live'
 const initial = { screen: 'home', folderId: null, videoId: null, groupKey: null, channelKey: null, startAt: 0,
-  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, stats: null, linkEdit: false, cat: 'all', cinema: null, menu: { episodes: true, channels: true, sort: false } };
+  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, tracks: [], stats: null, linkEdit: false, cat: 'all', cinema: null, menu: { episodes: true, channels: true, sort: false } };
 let state = { ...initial };
 const subsSet = new Set();
 const set = (p) => { state = { ...state, ...p }; subsSet.forEach((f) => f()); };
@@ -11,7 +11,7 @@ export const getUi = () => state;
 export const useUi = () => useSyncExternalStore((f) => { subsSet.add(f); return () => subsSet.delete(f); }, getUi);
 export const setUi = set;
 // funções do leitor ativo (o menu ≡ muda faixas de áudio/legendas por aqui)
-export const playerCtl = { setAudio: () => {}, setSubIdx: () => {} };
+export const playerCtl = { setAudio: () => {}, setSubIdx: () => {}, pickTrack: () => {} }; // pickTrack: legendas guardadas no PC (ui.tracks)
 
 const resetPlayer = { speed: 1, locked: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null };
 export const goHome = () => set({ screen: 'home', folderId: null, videoId: null, groupKey: null, channelKey: null, full: false, ...resetPlayer });
