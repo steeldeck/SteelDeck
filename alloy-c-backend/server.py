@@ -686,7 +686,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-22.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-22.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1841,10 +1841,12 @@ def cine_logout(request: Request):
 
 
 def _cine_scan(force: bool = False) -> dict:
-    """id -> vídeo, por pasta. Só ficheiros dentro das pastas escolhidas (atalhos para fora são ignorados). Cache de 60 s."""
+    """id -> vídeo, por pasta. Só ficheiros dentro das pastas escolhidas (atalhos para fora são ignorados).
+    A mesma cópia em duas pastas (igual caminho e tamanho) aparece uma vez: vale a da primeira pasta. Cache de 60 s."""
     if not force and time.time() - _cine_cache["at"] < 60:
         return _cine_cache["items"]
     items: dict = {}
+    seen: set = set()
     for root in CINE_DIRS:
         base = os.path.realpath(root)
         for cur, dirs, files in os.walk(base):
@@ -1862,6 +1864,9 @@ def _cine_scan(force: bool = False) -> dict:
                 except (OSError, ValueError):
                     continue
                 rel = os.path.relpath(path, base)
+                if (rel.lower(), size) in seen:
+                    continue
+                seen.add((rel.lower(), size))
                 folder = os.path.dirname(rel).replace(os.sep, " / ") or os.path.basename(base) or base
                 mine = sorted(s for s in subs if os.path.splitext(s)[0].lower() == stem.lower() or s.lower().startswith(stem.lower() + "."))
                 items[hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:20]] = {

@@ -1,0 +1,43 @@
+/* Entrada do cofre SteelCine+ (LoginCofre.jsx). Números em píxeis da imagem original × --u. */
+.lc{--sombra:0;position:fixed;inset:0;z-index:1;overflow:hidden;background:#0b0a09;color:#fff}
+.lc-fundo{position:absolute;inset:-5%;width:110%;height:110%;max-width:none;object-fit:cover;object-position:top;filter:blur(28px) brightness(.45)}
+.lc-principal{position:absolute;inset:0;overflow:hidden;overflow:clip}
+.lc-cena{position:absolute;left:0;top:0;width:calc(var(--l) * var(--u));height:calc(var(--a) * var(--u));transform-origin:0 0;transform:translate(var(--x),var(--y)) scale(var(--k))}
+.lc-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;-webkit-user-select:none;user-select:none;pointer-events:none}
+.lc-escuro{opacity:var(--sombra);transition:opacity 70ms linear}
+.lc-alto .lc-fundo{filter:blur(28px) brightness(.16)}
+.lc-toque{display:none}
+.lc-alto .lc-cena{transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.lc-alto.lc-perto .lc-cena{transform:translate(var(--px),var(--py))}
+.lc-alto .lc-img{-webkit-mask-image:linear-gradient(transparent,#000 var(--folga));mask-image:linear-gradient(transparent,#000 var(--folga))}
+.lc-alto .lc-toque{display:block;position:absolute;left:0;top:calc(1865 * var(--u));width:calc(745 * var(--u));height:calc(711 * var(--u));margin:0;padding:0;background:transparent;border:0;cursor:text;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion: reduce){
+  .lc-alto .lc-cena{transition:none}
+}
+.lc-form{position:absolute;inset:0;margin:0}
+.lc .lc-campo{position:absolute;box-sizing:border-box;margin:0;padding:0 calc(8 * var(--u));height:calc(88 * var(--u));min-height:0;background:transparent;border:0;border-radius:0;outline:0;box-shadow:none;color:#fff;caret-color:#ffc94d;font:400 calc(58 * var(--u))/1 "Bodoni Moda","Bodoni MT",Didot,"Noto Serif Display",Georgia,serif;letter-spacing:0;text-transform:none;text-shadow:none}
+.lc .lc-campo:-webkit-autofill{-webkit-text-fill-color:#fff;transition:background-color 99999s}
+.lc .lc-id{left:calc(136 * var(--u));top:calc(1149 * var(--u));width:calc(354 * var(--u))}
+.lc .lc-key{left:calc(160 * var(--u));top:calc(1312 * var(--u));width:calc(358 * var(--u));padding-right:calc(74 * var(--u))}
+.lc .lc-campo:focus-visible{box-shadow:0 calc(7 * var(--u)) 0 -1px #ffc94d}
+.lc-msg{position:absolute;margin:0;left:calc(24 * var(--u));top:calc(1096 * var(--u));width:calc(550 * var(--u));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:400 max(11px,calc(30 * var(--u)))/1.3 Georgia,serif;color:#e8e6df}
+.lc-msg-erro{color:#ff9a8a}
+.lc .lc-btn,.lc .lc-fechar{position:absolute;display:grid;place-items:center;margin:0;padding:0;min-width:0;min-height:0;background:transparent;border:0;box-shadow:none;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lc .lc-btn{width:calc(70 * var(--u));height:calc(88 * var(--u));top:calc(1312 * var(--u))}
+.lc .lc-ver{left:calc(448 * var(--u))}
+.lc .lc-entrar{left:calc(520 * var(--u));color:#ffc94d}
+.lc .lc-entrar:disabled{opacity:.45;cursor:progress}
+.lc button svg{width:calc(46 * var(--u));fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lc .lc-entrar svg{width:calc(54 * var(--u));fill:currentColor}
+.lc button:focus-visible{outline:2px solid #ffc94d;outline-offset:-2px}
+.lc .lc-fechar{top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:4px;background:#00000073}
+.lc .lc-fechar svg{width:24px}
+.lc.lc-alto .lc-campo{height:calc(108 * var(--u));font-size:calc(72 * var(--u))}
+.lc.lc-alto .lc-id{left:calc(176 * var(--u));top:calc(2207 * var(--u));width:calc(436 * var(--u))}
+.lc.lc-alto .lc-key{left:calc(204 * var(--u));top:calc(2409 * var(--u));width:calc(442 * var(--u));padding-right:calc(92 * var(--u))}
+.lc-alto .lc-msg{left:calc(30 * var(--u));top:calc(2141 * var(--u));width:calc(690 * var(--u));font-size:max(11px,calc(37 * var(--u)))}
+.lc.lc-alto .lc-btn{width:calc(88 * var(--u));height:calc(108 * var(--u));top:calc(2409 * var(--u))}
+.lc.lc-alto .lc-ver{left:calc(558 * var(--u))}
+.lc.lc-alto .lc-entrar{left:calc(650 * var(--u))}
+.lc.lc-alto .lc-btn svg{width:calc(57 * var(--u))}
+.lc.lc-alto .lc-entrar svg{width:calc(67 * var(--u))}

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { X, Folder, Play, RefreshCw, KeyRound, LogOut, Loader2, ArrowLeft, ExternalLink, Search, MessageSquare } from 'lucide-react';
 import Player, { AvPicker } from './Player';
 import { row } from './Lists';
+import LoginCofre from './LoginCofre';
 import { useUi, getUi, setUi, playerCtl, loadSubtitleFile, setSubText } from './mediaUi';
 import { registerVideo, autoOnlineSub } from './subsOnline';
 import { cleanTitle, fmtSize, fmtTime, useLib, mediaToast } from './library';
@@ -26,27 +27,27 @@ function Field({ label, ...p }) {
   );
 }
 
-/** mode: login | setup (primeira entrada: a senha nova é obrigatória) | change */
+/** mode: setup (primeira entrada: a senha nova é obrigatória) | change */
 function AccessForm({ mode, name: initial = '', onDone }) {
   const [f, setF] = useState({ name: initial, current: '', p1: '', p2: '' });
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const on = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const submit = async (e) => {
     e.preventDefault(); if (busy) return;
-    if (mode !== 'login' && f.p1 !== f.p2) { setMsg(t('As duas senhas não são iguais.')); return; }
+    if (f.p1 !== f.p2) { setMsg(t('As duas senhas não são iguais.')); return; }
     setBusy(true); setMsg('');
-    try { onDone(mode === 'login' ? { typed: f.name, ...await login(f.name, f.p1) } : await setAccess(f.name, f.p1, f.current)); } catch (x) { setMsg(x.message); setBusy(false); if (mode === 'setup' && x.status === 401) onDone(null); }
+    try { onDone(await setAccess(f.name, f.p1, f.current)); } catch (x) { setMsg(x.message); setBusy(false); if (mode === 'setup' && x.status === 401) onDone(null); }
   };
   return (
     <form onSubmit={submit} autoComplete="off" className="w-full max-w-sm mx-auto p-4 rounded-sm" style={card}>
       {mode === 'setup' && <p className="text-[12px] mb-3" style={{ color: 'rgb(var(--c))' }}>{t('Primeira entrada: escolhe o teu nome e a tua senha. A senha inicial deixa de funcionar.')}</p>}
       <Field label={t('Nome')} value={f.name} onChange={on('name')} autoComplete="off" maxLength={40} />
       {mode === 'change' && <Field label={t('Senha atual')} type="password" value={f.current} onChange={on('current')} autoComplete="off" />}
-      <Field label={mode === 'login' ? t('Senha') : t('Senha nova (mínimo 8)')} type="password" value={f.p1} onChange={on('p1')} autoComplete="new-password" />
-      {mode !== 'login' && <Field label={t('Repete a senha nova')} type="password" value={f.p2} onChange={on('p2')} autoComplete="new-password" />}
+      <Field label={t('Senha nova (mínimo 8)')} type="password" value={f.p1} onChange={on('p1')} autoComplete="new-password" />
+      <Field label={t('Repete a senha nova')} type="password" value={f.p2} onChange={on('p2')} autoComplete="new-password" />
       {msg && <p role="alert" className="text-[12px] mb-3 font-bold" style={{ color: 'rgb(var(--c))' }}>⚠ {msg}</p>}
       <button type="submit" disabled={busy} className="w-full h-11 rounded-sm text-[12px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>
-        {busy && <Loader2 size={14} className="animate-spin" />}{mode === 'login' ? t('Entrar') : t('Guardar')}
+        {busy && <Loader2 size={14} className="animate-spin" />}{t('Guardar')}
       </button>
     </form>
   );
@@ -135,7 +136,8 @@ export default function HomeCine({ onClose }) {
         {DEMO && <p className="text-[11px] mb-3 p-2 rounded-sm" style={card}>{t('TESTE: simulação sem ligação ao PC. Ao recarregar a página, volta ao acesso inicial.')}</p>}
         {msg && <p role="alert" className="text-[12px] mb-3 p-2 rounded-sm font-bold" style={card}>⚠ {msg}</p>}
 
-        {view !== 'list' && <div className="pt-6"><AccessForm key={view} mode={view} name={view === 'change' ? data?.name : view === 'setup' ? typed : ''} onDone={done} /></div>}
+        {view === 'login' && <LoginCofre error={msg} onClose={onClose} onLogin={async (name, pass) => { const r = await login(name, pass); setMsg(''); done({ typed: name, ...r }); }} />}
+        {(view === 'setup' || view === 'change') && <div className="pt-6"><AccessForm key={view} mode={view} name={view === 'change' ? data?.name : view === 'setup' ? typed : ''} onDone={done} /></div>}
 
         {view === 'list' && cur && <>
           <Player kind="video" srcKey={cur.id} load={() => streamUrl(cur.id)} title={cleanTitle(cur.name)} startAt={pos[cur.id]?.[0] || 0}

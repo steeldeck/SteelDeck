@@ -2499,4 +2499,9 @@ export default {
   "Alemão": "German",
   "Não foi possível tirar a legenda do vídeo.": "Could not extract the subtitles from the video.",
   "Legenda em português ligada (internet).": "Portuguese subtitles turned on (internet).",
+  "A abrir o cofre…": "Opening the vault…",
+  "Falta o Id": "Id is missing",
+  "Falta a Key": "Key is missing",
+  "Mostrar Key": "Show Key",
+  "Ocultar Key": "Hide Key",
 };
