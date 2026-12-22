@@ -133,6 +133,20 @@ if (-not $gistOk) {
     $cfg.gist_id = $g.id
     Ok "Gist criado: $($g.id)"
 }
+# Pasta de vídeos do SteelCine+ (opcional): ficam no PC e vêem-se no telemóvel
+if (-not ($cfg.PSObject.Properties.Name -contains 'videos_dir')) { $cfg | Add-Member 'videos_dir' '' }
+$pastaAtual = @($cfg.videos_dir) -join '; '
+if ($pastaAtual) { $r = (Read-Host "  ?   Pasta de vídeos: $pastaAtual (Enter = manter, m = mudar)").Trim().ToLower(); $escolher = $r -eq 'm' }
+else { $escolher = Pergunta "Escolher uma pasta de vídeos deste PC para ver no SteelCine+?" }
+if ($escolher) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = 'Pasta com os vídeos (as subpastas também entram)'
+    $dono = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
+    if ($dlg.ShowDialog($dono) -eq [System.Windows.Forms.DialogResult]::OK) { $cfg.videos_dir = $dlg.SelectedPath; Ok "pasta de vídeos: $($dlg.SelectedPath)" }
+    else { Aviso "nenhuma pasta escolhida" }
+    $dono.Dispose()
+}
 [IO.File]::WriteAllText($CfgPath, ($cfg | ConvertTo-Json), $Utf8)
 Ok "configuração guardada em alloy_config.json"
 

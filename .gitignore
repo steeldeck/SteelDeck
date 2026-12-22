@@ -8,6 +8,7 @@ __pycache__/
 
 # Alloy — servidor em casa (segredos e ficheiros locais)
 alloy-c-backend/local/alloy_config.json
+alloy-c-backend/local/steelcine_acesso.json*
 alloy-c-backend/local/cloudflared*
 alloy-c-backend/local/*.log*
 *cookies*.txt

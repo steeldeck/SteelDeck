@@ -51,6 +51,7 @@ DEFAULTS = {
     "fallback_api": "https://steeldeck.onrender.com",
     "tunnel_token": "",   # opcional: túnel com nome (domínio próprio)
     "public_url": "",     # ex.: https://api.o-teu-dominio.com (só com tunnel_token)
+    "videos_dir": "",     # SteelCine+: pasta (ou lista de pastas) de vídeos para ver no telemóvel; vazio = desligado
     "check_every_sec": 30,
     "public_check_every_sec": 120,
     "update_ytdlp_every_hours": 24,
@@ -177,6 +178,9 @@ class Backend:
         env = os.environ.copy()
         env["ALLOY_COOKIES_BROWSER"] = CFG["cookies_browser"]
         env["PORT"] = str(CFG["port"])
+        dirs = CFG["videos_dir"] if isinstance(CFG["videos_dir"], list) else [CFG["videos_dir"]]
+        env["ALLOY_VIDEOS_DIR"] = os.pathsep.join(str(d).strip() for d in dirs if str(d or "").strip())
+        env["ALLOY_CINE_STATE"] = str(HERE / "steelcine_acesso.json")
         cmd = [sys.executable.replace("pythonw", "python"), "-m", "uvicorn", "server:app",
                "--host", "127.0.0.1", "--port", str(CFG["port"])]
         LOG.info("[backend] a arrancar em %s", CFG["backend_dir"])

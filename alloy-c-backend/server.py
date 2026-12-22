@@ -6,10 +6,12 @@ Endpoints: GET /health · Tape-pB (texto → audiobook): GET /tts/health · POST
 import asyncio
 import glob
 import hashlib
+import hmac
 import ipaddress
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 import socket
@@ -683,7 +685,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-13.4"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-22.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1668,3 +1670,255 @@ async def nvidia_proxy(path: str, request: Request):
 
     return StreamingResponse(gen(), status_code=resp.status, media_type=resp.headers.get("content-type", "application/json"),
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ---------- SteelCine+: vídeos do PC de casa (streaming privado) ----------
+# Só existe no servidor em casa e só quando há pastas em "videos_dir" (alloy_config.json). No Render responde 404.
+# O nome e a senha ficam só no PC, num ficheiro à parte (CINE_STATE), com a senha em scrypt. Enquanto esse ficheiro não
+# existe vale o acesso inicial, que serve apenas para criar a senha definitiva; depois nunca mais é aceite.
+# Senha esquecida: apagar o ficheiro no PC.
+CINE_DIRS = [d for d in os.environ.get("ALLOY_VIDEOS_DIR", "").split(os.pathsep) if d.strip()]
+CINE_STATE = os.environ.get("ALLOY_CINE_STATE", "").strip()
+CINE_FIRST = ("Mr.Steel", "admin")
+CINE_EXT = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
+            ".mov": "video/quicktime", ".ogv": "video/ogg", ".avi": "video/x-msvideo", ".ts": "video/mp2t", ".3gp": "video/3gpp"}
+CINE_SUBS = (".srt", ".vtt", ".ass", ".ssa")
+CINE_SESSION = 30 * 86400   # sessão
+CINE_LINK = 12 * 3600       # link de um vídeo
+CINE_LOCK = threading.Lock()
+_cine_setup: dict[str, float] = {}         # autorização de uso único para criar a senha (15 min)
+_cine_fails: dict[str, list[float]] = {}   # ip -> tentativas erradas ("*" = todos)
+_cine_cache: dict = {"at": 0.0, "items": {}}
+
+
+class CineLogin(BaseModel):
+    name: str
+    password: str
+
+
+class CineAccess(BaseModel):
+    name: str
+    password: str
+    current: str = ""
+
+
+def _cine_on():
+    if not (COOKIES_BROWSER and CINE_DIRS and CINE_STATE):
+        raise HTTPException(404, "Not Found")
+
+
+def _cine_load():
+    """Acesso guardado, ou None se ainda não foi criado. Ficheiro estragado dá erro (nunca volta ao acesso inicial)."""
+    if not os.path.exists(CINE_STATE):
+        return None
+    try:
+        with open(CINE_STATE, encoding="utf-8") as f:
+            st = json.load(f)
+        return st if all(k in st for k in ("name", "salt", "hash", "secret", "tokens")) else 1 / 0
+    except Exception:
+        raise HTTPException(500, "O ficheiro de acesso no PC está estragado.")
+
+
+def _cine_save(st: dict):
+    tmp = CINE_STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+    os.replace(tmp, CINE_STATE)
+
+
+def _cine_hash(pwd: str, salt: str) -> str:
+    return hashlib.scrypt(pwd.encode(), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1).hex()
+
+
+def _cine_same(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
+def _cine_name(n: str) -> str:
+    return n.strip().casefold()
+
+
+def _cine_guard(ip: str):
+    now = time.time()
+    for key, limit, window in ((ip, 5, 900), ("*", 60, 3600)):
+        _cine_fails[key] = [t for t in _cine_fails.get(key, []) if now - t < window]
+        if len(_cine_fails[key]) >= limit:
+            raise HTTPException(429, "Demasiadas tentativas. Espera 15 minutos.")
+
+
+def _cine_fail(ip: str):
+    for key in (ip, "*"):
+        _cine_fails.setdefault(key, []).append(time.time())
+
+
+def _cine_token(st: dict) -> str:
+    now = time.time()
+    tok = secrets.token_urlsafe(32)
+    st["tokens"] = {k: v for k, v in st["tokens"].items() if v > now}
+    st["tokens"][hashlib.sha256(tok.encode()).hexdigest()] = now + CINE_SESSION
+    return tok
+
+
+def _cine_bearer(request: Request) -> str:
+    h = request.headers.get("authorization", "")
+    return h[7:].strip() if h.lower().startswith("bearer ") else ""
+
+
+def _cine_auth(request: Request) -> dict:
+    _cine_on()
+    st = _cine_load()
+    tok = _cine_bearer(request)
+    if not st or not tok or st["tokens"].get(hashlib.sha256(tok.encode()).hexdigest(), 0) < time.time():
+        raise HTTPException(401, "Sessão terminada. Entra outra vez.")
+    return st
+
+
+@app.post("/cine/login")
+def cine_login(req: CineLogin, request: Request):
+    _cine_on()
+    ip = get_client_ip(request)
+    with CINE_LOCK:
+        _cine_guard(ip)
+        st = _cine_load()
+        if st is None:
+            ok = _cine_same(_cine_name(req.name), _cine_name(CINE_FIRST[0])) and _cine_same(req.password, CINE_FIRST[1])
+        else:
+            ok = _cine_same(_cine_hash(req.password[:200], st["salt"]), st["hash"])
+            ok = _cine_same(_cine_name(req.name), _cine_name(st["name"])) and ok
+        if not ok:
+            _cine_fail(ip)
+            raise HTTPException(401, "Nome ou senha errados.")
+        _cine_fails.pop(ip, None)
+        if st is None:
+            tok = secrets.token_urlsafe(32)
+            _cine_setup.clear()
+            _cine_setup[tok] = time.time() + 900
+            return {"setup": True, "token": tok}
+        tok = _cine_token(st)
+        _cine_save(st)
+        return {"setup": False, "token": tok, "name": st["name"]}
+
+
+@app.post("/cine/access")
+def cine_access(req: CineAccess, request: Request):
+    """Cria o acesso definitivo (primeira vez) ou muda-o (pede a senha atual). Termina todas as outras sessões."""
+    _cine_on()
+    ip = get_client_ip(request)
+    name, pwd = req.name.strip(), req.password
+    with CINE_LOCK:
+        _cine_guard(ip)
+        st = _cine_load()
+        if st is None:
+            if _cine_setup.get(_cine_bearer(request), 0) < time.time():
+                raise HTTPException(401, "Sessão terminada. Entra outra vez.")
+        else:
+            _cine_auth(request)
+            if not _cine_same(_cine_hash(req.current[:200], st["salt"]), st["hash"]):
+                _cine_fail(ip)
+                raise HTTPException(403, "A senha atual está errada.")
+        if not 2 <= len(name) <= 40:
+            raise HTTPException(400, "O nome tem de ter entre 2 e 40 letras.")
+        if not 8 <= len(pwd) <= 200:
+            raise HTTPException(400, "A senha tem de ter pelo menos 8 caracteres.")
+        if CINE_FIRST[1] in pwd.casefold() or _cine_name(pwd) == _cine_name(name):
+            raise HTTPException(400, "Escolhe outra senha: não pode ter «admin» nem ser igual ao nome.")
+        salt = secrets.token_hex(16)
+        new = {"name": name, "salt": salt, "hash": _cine_hash(pwd, salt), "secret": secrets.token_hex(32), "tokens": {}}
+        tok = _cine_token(new)
+        _cine_save(new)
+        _cine_setup.clear()
+    return {"token": tok, "name": name}
+
+
+@app.post("/cine/logout")
+def cine_logout(request: Request):
+    with CINE_LOCK:
+        st = _cine_auth(request)
+        st["tokens"].pop(hashlib.sha256(_cine_bearer(request).encode()).hexdigest(), None)
+        _cine_save(st)
+    return {"ok": True}
+
+
+def _cine_scan(force: bool = False) -> dict:
+    """id -> vídeo, por pasta. Só ficheiros dentro das pastas escolhidas (atalhos para fora são ignorados). Cache de 60 s."""
+    if not force and time.time() - _cine_cache["at"] < 60:
+        return _cine_cache["items"]
+    items: dict = {}
+    for root in CINE_DIRS:
+        base = os.path.realpath(root)
+        for cur, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if not d.startswith((".", "$"))]
+            subs = [f for f in files if f.lower().endswith(CINE_SUBS)]
+            for f in files:
+                stem, ext = os.path.splitext(f)
+                path = os.path.join(cur, f)
+                if ext.lower() not in CINE_EXT or f.startswith("."):
+                    continue
+                try:
+                    if os.path.commonpath([base, os.path.realpath(path)]) != base:
+                        continue
+                    size = os.path.getsize(path)
+                except (OSError, ValueError):
+                    continue
+                rel = os.path.relpath(path, base)
+                folder = os.path.dirname(rel).replace(os.sep, " / ") or os.path.basename(base) or base
+                mine = sorted(s for s in subs if os.path.splitext(s)[0].lower() == stem.lower() or s.lower().startswith(stem.lower() + "."))
+                items[hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:20]] = {
+                    "path": path, "name": f, "folder": folder, "size": size, "type": CINE_EXT[ext.lower()], "subs": mine}
+    _cine_cache.update(at=time.time(), items=items)
+    return items
+
+
+def _cine_item(vid: str) -> dict:
+    it = _cine_scan().get(vid)
+    if not it or not os.path.isfile(it["path"]):
+        raise HTTPException(404, "Esse vídeo já não está no PC.")
+    return it
+
+
+def _cine_sig(st: dict, vid: str, exp: int) -> str:
+    return hmac.new(bytes.fromhex(st["secret"]), f"{vid}|{exp}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+@app.get("/cine/list")
+def cine_list(request: Request, refresh: bool = False):
+    st = _cine_auth(request)
+    items = _cine_scan(refresh)
+    missing = [os.path.basename(d.rstrip("\\/")) or d for d in CINE_DIRS if not os.path.isdir(d)]
+    return {"name": st["name"], "missing": missing,
+            "videos": [{"id": k, "name": v["name"], "folder": v["folder"], "size": v["size"], "subs": v["subs"]} for k, v in items.items()]}
+
+
+@app.get("/cine/link/{vid}")
+def cine_link(vid: str, request: Request):
+    """Caminho assinado de um vídeo: o <video> e o VLC não conseguem enviar a sessão no pedido."""
+    st = _cine_auth(request)
+    it = _cine_item(vid)
+    exp = int(time.time()) + CINE_LINK
+    return {"path": f"/cine/stream/{vid}/{exp}/{_cine_sig(st, vid, exp)}/video{os.path.splitext(it['name'])[1].lower()}"}
+
+
+@app.api_route("/cine/stream/{vid}/{exp}/{sig}/{fname}", methods=["GET", "HEAD"])
+def cine_stream(vid: str, exp: int, sig: str, fname: str):
+    _cine_on()
+    st = _cine_load()
+    if not st or exp < time.time() or not _cine_same(sig, _cine_sig(st, vid, exp)):
+        raise HTTPException(403, "Link expirado.")
+    it = _cine_item(vid)
+    # o FileResponse trata dos pedidos por partes (Range): avançar/recuar sem descarregar o ficheiro inteiro
+    return FileResponse(it["path"], media_type=it["type"], headers={"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"})
+
+
+@app.get("/cine/sub/{vid}/{n}")
+def cine_sub(vid: str, n: int, request: Request):
+    _cine_auth(request)
+    it = _cine_item(vid)
+    if not 0 <= n < len(it["subs"]):
+        raise HTTPException(404, "Legenda não encontrada.")
+    with open(os.path.join(os.path.dirname(it["path"]), it["subs"][n]), "rb") as f:
+        raw = f.read(5_000_000)
+    try:
+        txt = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        txt = raw.decode("cp1252", "replace")
+    return Response(txt, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "private, no-store"})

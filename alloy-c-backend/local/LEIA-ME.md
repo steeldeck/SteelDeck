@@ -29,6 +29,13 @@ Podes correr o `INSTALAR.bat` mais vezes: o que já está feito é saltado.
 
 O yt-dlp atualiza-se sozinho uma vez por dia; o `server.py` só muda quando fazes este passo.
 
+## Vídeos do PC no SteelCine+ (opcional)
+
+O `INSTALAR.bat` pergunta pela pasta de vídeos (fica em `videos_dir`, no `alloy_config.json`; aceita também uma lista
+de pastas). Os vídeos ficam no PC e são enviados aos bocados. O acesso é por nome e senha: faz a primeira entrada
+**logo a seguir a instalar**, porque é aí que se define a senha definitiva.
+Senha esquecida: apaga `steelcine_acesso.json` nesta pasta e volta a fazer a primeira entrada.
+
 ## Confirmar que funciona
 
 No site: menu ≡ → Servidor Alloy-C → "Servidor em casa (MP3/MP4): ONLINE".

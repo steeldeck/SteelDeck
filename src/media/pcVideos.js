@@ -1,0 +1,71 @@
+// SteelCine+ — vídeos guardados no PC de casa (alloy-c-backend/local). A sessão fica só em memória: ao fechar a app sai.
+// Nome e senha são confirmados no PC; aqui não se guarda nenhum dos dois.
+import { findHome } from '@/alloy/backend';
+import { IS_ARTIFACT } from '@/api/base44Client';
+import { t } from '@/i18n';
+
+export const DEMO = IS_ARTIFACT; // no claude.ai não há ligação ao PC: simula o acesso só para testar o ecrã
+let token = ''; let base = '';
+export const hasSession = () => !!token;
+const err = (msg, status) => Object.assign(new Error(msg), { status });
+
+async function call(path, body, raw = false) {
+  if (DEMO) return demo(path, body);
+  // em desenvolvimento, VITE_CINE_HOME aponta para um servidor local
+  if (!base) base = import.meta.env.VITE_CINE_HOME || await findHome(true);
+  if (!base) throw err(t('O PC não está ligado ou não tem internet.'), 0);
+  let r;
+  try {
+    r = await fetch(base + path, {
+      method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000),
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch { base = ''; throw err(t('O PC não respondeu. Tenta outra vez.'), 0); }
+  if (r.ok) return raw ? r.text() : r.json();
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 404 && d.detail === 'Not Found') throw err(t('O PC ainda não tem a pasta de vídeos configurada (corre o INSTALAR.bat outra vez).'), 404);
+  if (r.status === 401 && token && path !== '/cine/login') token = '';
+  throw err(t(typeof d.detail === 'string' ? d.detail : 'O PC recusou o pedido.'), r.status);
+}
+
+export async function login(name, password) {
+  token = '';
+  const r = await call('/cine/login', { name, password });
+  token = r.token; return r;
+}
+export async function setAccess(name, password, current = '') { const r = await call('/cine/access', { name, password, current }); token = r.token; return r; }
+export async function logout() { const had = token; if (had) await call('/cine/logout', {}).catch(() => {}); token = ''; }
+export const listVideos = (refresh = false) => call(`/cine/list${refresh ? '?refresh=true' : ''}`);
+export async function streamUrl(id) { const r = await call(`/cine/link/${id}`); return base + r.path; }
+export const subText = (id, n) => call(`/cine/sub/${id}/${n}`, null, true);
+
+// onde ficou cada vídeo: { id: [posição, duração] } (os ids não revelam nomes)
+const KEY = 'sc_pos';
+export const readPos = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+export function savePos(id, pos, dur) {
+  const all = readPos(); delete all[id];
+  if (pos > 5 && pos < dur * 0.95) all[id] = [Math.round(pos), Math.round(dur)];
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-300)))); } catch { /* cheio */ }
+}
+
+// ---------- simulação (só no claude.ai; esquece tudo ao recarregar) ----------
+let acc = null;
+async function demo(path, b) {
+  await new Promise((r) => setTimeout(r, 250));
+  const same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
+  if (path === '/cine/login') {
+    const ok = acc ? same(b.name, acc.name) && b.password === acc.password : same(b.name, 'Mr.Steel') && b.password === 'admin';
+    if (!ok) throw err(t('Nome ou senha errados.'), 401);
+    return { setup: !acc, token: 'demo', name: acc?.name };
+  }
+  if (path === '/cine/access') {
+    if (acc && b.current !== acc.password) throw err(t('A senha atual está errada.'), 403);
+    if (b.password.length < 8) throw err(t('A senha tem de ter pelo menos 8 caracteres.'), 400);
+    if (/admin/i.test(b.password) || same(b.password, b.name)) throw err(t('Escolhe outra senha: não pode ter «admin» nem ser igual ao nome.'), 400);
+    acc = { name: b.name, password: b.password }; return { token: 'demo', name: b.name };
+  }
+  if (path.startsWith('/cine/list')) return { name: acc?.name, missing: [], videos: ['Exemplo 01.mp4', 'Exemplo 02.mp4'].map((name, i) => ({ id: `demo${i}`, name, folder: 'Exemplos', size: 1.4e9, subs: [] })) };
+  if (path === '/cine/logout') return {};
+  throw err(t('Teste no artefacto: aqui não há ligação ao PC, por isso o vídeo não abre.'), 0);
+}

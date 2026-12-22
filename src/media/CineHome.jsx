@@ -48,7 +48,7 @@ const CSS = `
 .sc-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 6px;scrollbar-width:thin}
 .sc-chip{display:flex;align-items:center;gap:6px;flex:none;padding:7px 14px;border-radius:999px;background:rgb(var(--cd));border:1px solid rgb(var(--c) / .3);color:rgb(var(--c));font-family:Impact,'Arial Narrow',sans-serif;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
 .sc-chip[aria-pressed=true]{background:rgb(var(--c));color:rgb(var(--cb));border-color:rgb(var(--c))}
-.sc-strip{display:flex;justify-content:space-around;align-items:center;gap:6px;padding:12px 8px;margin:6px 0 14px;border-radius:4px;background:linear-gradient(#0d0a08,#050403);border:1px solid #2a221b;overflow:hidden}
+.sc-strip{display:flex;justify-content:space-around;align-items:center;gap:6px;padding:12px 8px;margin:6px 0 14px;border-radius:4px;background:linear-gradient(#0d0a08,#050403);border:1px solid #2a221b;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
 .sc-strip.light{background:#fff;border:2px solid #000}
 .sc-strip .sc-ico{transition:opacity .2s}
 .sc-strip .sc-ico.flick{animation:scFlick .9s steps(1) 1}
@@ -101,11 +101,23 @@ export function CategoryChips({ value, onChange, counts = {} }) {
   );
 }
 
+const HomeCine = React.lazy(() => import('./HomeCine'));
 const STRIP = [Popcorn, Clapperboard, Film, Glasses, Drama, Video, Ticket, Megaphone];
 // tema claro (Bege): fundo branco com rebordo preto e cada ícone com a sua cor
 const LIGHT_COLORS = ['rgb(234 88 12)', 'rgb(37 99 235)', 'rgb(220 38 38)', 'rgb(22 163 74)', 'rgb(147 51 234)', 'rgb(8 145 178)', 'rgb(202 138 4)', 'rgb(219 39 119)'];
 const CREAM = 'rgb(243 223 176)';
+const KEYS = [0, 2, 4, 6]; // pipoca, película, máscaras e bilhete
 export function NeonStrip() {
+  const [open, setOpen] = React.useState(false);
+  const seq = React.useRef({ hit: new Set(), at: 0 });
+  // conta o ícone mais próximo do toque; um ícone errado ou 8 s de pausa recomeça
+  const tap = (e) => {
+    const box = [...e.currentTarget.children].map((el) => { const r = el.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.width / 2)); });
+    const i = box.indexOf(Math.min(...box)); const s = seq.current; const now = Date.now();
+    if (now - s.at > 8000 || !KEYS.includes(i)) s.hit.clear();
+    s.at = now; if (!KEYS.includes(i)) return;
+    s.hit.add(i); if (s.hit.size === KEYS.length) { s.hit.clear(); setOpen(true); }
+  };
   const { theme } = useSettings();
   const light = isLightTheme(theme);
   const [flick, setFlick] = React.useState(-1);
@@ -119,8 +131,8 @@ export function NeonStrip() {
     next();
     return () => { clearTimeout(t); clearTimeout(off); };
   }, []);
-  return (
-    <div className={`sc-strip${light ? ' light' : ''}`} aria-hidden="true">
+  return (<>
+    <div className={`sc-strip${light ? ' light' : ''}`} aria-hidden="true" onClick={tap}>
       {STRIP.map((Icon, i) => {
         // ícones alternados: cor do tema e creme (no tema claro, uma cor diferente para cada um)
         const color = light ? LIGHT_COLORS[i] : i % 2 ? 'rgb(var(--c))' : CREAM;
@@ -128,7 +140,8 @@ export function NeonStrip() {
         return <Icon key={i} size={26} className={`sc-ico${light ? '' : ' sc-neonicon'}${flick === i ? ' flick' : ''}`} style={{ color, filter: glow }} />;
       })}
     </div>
-  );
+    {open && <React.Suspense fallback={null}><HomeCine onClose={() => setOpen(false)} /></React.Suspense>}
+  </>);
 }
 
 export function CineHeading({ icon: Icon, children, right }) {
