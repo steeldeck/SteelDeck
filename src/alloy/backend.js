@@ -15,6 +15,7 @@ const GIST_ID = import.meta.env.VITE_ALLOY_GIST_ID || '';
 const GIST_FILE = 'alloy-api.json';
 const HOME_TTL = 2 * 60 * 1000;
 const KEY = 'alloy_backend_url';
+const HOME_KEY = 'alloy_home_url';
 let state = { url: read(), status: 'unknown', home: '', homePdf: false }; // status: unknown | checking | online | offline · home: URL do PC (ou '') · homePdf: o PC faz PDF
 let homeAt = 0;
 let homeInflight = null;
@@ -49,23 +50,31 @@ export async function checkBackend(timeout = 8000) {
   set({ status: ok ? 'online' : 'offline' }); return ok;
 }
 
+// Endereço do PC no Gist: '' = desligado, null = não se conseguiu ler. A API do GitHub só dá 60 pedidos/hora por IP
+// (nos dados móveis o IP é partilhado): se falhar, lê-se o ficheiro direto, que não tem esse limite.
+async function gistAddress() {
+  for (const u of [`https://api.github.com/gists/${GIST_ID}`, `https://gist.githubusercontent.com/raw/${GIST_ID}/${GIST_FILE}`]) {
+    try {
+      const r = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+      if (!r.ok) continue;
+      let j = await r.json();
+      if (j.files) j = JSON.parse(j.files[GIST_FILE].content);
+      return j.online && /^https:\/\/[^\s/]+/.test(j.api || '') ? j.api.replace(/\/+$/, '') : '';
+    } catch { /* sem rede, limite ou resposta estragada: tenta a seguinte */ }
+  }
+  return null;
+}
+
 /** Procura o servidor em casa no Gist (cache de 2 min). Devolve o URL ou ''. */
 export function findHome(force = false) {
   if (!GIST_ID) return Promise.resolve('');
   if (!force && Date.now() - homeAt < HOME_TTL) return Promise.resolve(state.home);
   if (homeInflight) return homeInflight;
   homeInflight = (async () => {
-    let url = '';
-    try {
-      const r = await fetch(`https://api.github.com/gists/${GIST_ID}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(6000) });
-      if (r.ok) {
-        const f = (await r.json()).files?.[GIST_FILE];
-        const j = f ? JSON.parse(f.content) : null;
-        if (j?.online && /^https:\/\/[^\s/]+/.test(j.api || '')) url = j.api.replace(/\/+$/, '');
-      }
-    } catch { /* sem rede ou limite da API do GitHub */ }
-    const h = url ? await health(url, 6000) : null;
-    if (!h) url = '';
+    let url = await gistAddress();
+    if (url === null) { try { url = localStorage.getItem(HOME_KEY) || ''; } catch { url = ''; } } // último endereço que funcionou
+    const h = url ? (await health(url, 6000)) || (await health(url, 10000)) : null; // rede móvel fraca: segunda tentativa
+    if (h) { try { localStorage.setItem(HOME_KEY, url); } catch { /* cheio */ } } else url = '';
     homeAt = Date.now();
     set({ home: url, homePdf: !!h?.pdf });
     return url;
