@@ -21,9 +21,11 @@ MAX_TOTAL = 400e6    # o GitHub Pages tem limite de tamanho
 VERSAO = '1'         # mudar obriga a converter tudo de novo
 JANELA = {'creationflags': 0x08000000} if os.name == 'nt' else {}  # sem janelas pretas a abrir
 
+AMB = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'GCM_INTERACTIVE': 'never'}  # nunca ficar à espera de uma janela de senha
+
 
 def corre(*a, **k):
-    r = subprocess.run([str(x) for x in a], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, **JANELA, **k)
+    r = subprocess.run([str(x) for x in a], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=1800, env=AMB, **JANELA, **k)
     if r.returncode:
         raise RuntimeError(f"{a[0]} {a[1] if len(a) > 1 else ''}: {r.stderr.decode('utf-8', 'replace').strip()[-300:]}")
     return r.stdout
@@ -181,6 +183,9 @@ def monta(on, repo, diz):
         t, a = titulo(sem_prazo(f.stem)); cat = sem_prazo(rel.parts[0]) if len(rel.parts) > 1 else 'All'
         for n, s in partes:
             faixas.append({'title': t, 'artist': a, 'category': cat, 'src': f'audio/ironwave/musica/{n}', 'duration': s, **({'serie': chave[:8]} if len(partes) > 1 else {}), **({'ate': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(fim))} if fim else {})})
+    for x in feitas.iterdir():  # cópias que já ninguém usa há 60 dias
+        if x.name not in usar and x.suffix == '.mp3' and time.time() - x.stat().st_mtime > 60 * 86400:
+            x.unlink(missing_ok=True)
     return faixas, usar, erros
 
 
@@ -246,7 +251,10 @@ def main():
             print(l, flush=True)
 
     def estado(t, erros=()):
-        (raiz / 'ESTADO DA RADIO.txt').write_text('\n'.join([time.strftime('%d/%m/%Y %H:%M'), t, *(['', 'Ficheiros ignorados:', *erros] if erros else [])]) + '\n', encoding='utf-8-sig')
+        try:
+            (raiz / 'ESTADO DA RADIO.txt').write_text('\n'.join([time.strftime('%d/%m/%Y %H:%M'), t, *(['', 'Ficheiros ignorados:', *erros] if erros else [])]) + '\n', encoding='utf-8-sig')
+        except OSError:
+            pass  # aberto noutro programa: fica para a próxima
         diz(t)
 
     if '--ver' in sys.argv or '--uma-vez' in sys.argv:
