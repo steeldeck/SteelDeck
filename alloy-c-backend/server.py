@@ -686,7 +686,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-24.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-24.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1844,11 +1844,12 @@ def cine_logout(request: Request):
 
 def _cine_scan(force: bool = False) -> dict:
     """id -> vídeo, por pasta. Só ficheiros dentro das pastas escolhidas (atalhos para fora são ignorados).
-    A mesma cópia em duas pastas (igual caminho e tamanho) aparece uma vez: vale a da primeira pasta. Cache de 60 s."""
+    A mesma cópia em duas pastas (igual caminho e tamanho) aparece uma vez: vale a da primeira pasta
+    (com a capa da outra, se não tiver). Cache de 60 s."""
     if not force and time.time() - _cine_cache["at"] < 60:
         return _cine_cache["items"]
     items: dict = {}
-    seen: set = set()
+    seen: dict = {}
     for root in CINE_DIRS:
         base = os.path.realpath(root)
         for cur, dirs, files in os.walk(base):
@@ -1869,14 +1870,18 @@ def _cine_scan(force: bool = False) -> dict:
                 except (OSError, ValueError):
                     continue
                 rel = os.path.relpath(path, base)
-                if (rel.lower(), size) in seen:
+                own = stem.lower() in imgs
+                pic = imgs.get(stem.lower()) or cover
+                same = seen.get((rel.lower(), size))
+                if same:
+                    if pic and not same["cover"]:
+                        same.update(cover=pic, own=own)
                     continue
-                seen.add((rel.lower(), size))
                 folder = os.path.dirname(rel).replace(os.sep, " / ") or os.path.basename(base) or base
                 mine = sorted(s for s in subs if os.path.splitext(s)[0].lower() == stem.lower() or s.lower().startswith(stem.lower() + "."))
-                items[hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:20]] = {
+                items[hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:20]] = seen[(rel.lower(), size)] = {
                     "path": path, "name": f, "folder": folder, "size": size, "type": CINE_EXT[ext.lower()], "subs": mine,
-                    "cover": imgs.get(stem.lower()) or cover, "own": stem.lower() in imgs}
+                    "cover": pic, "own": own}
     _cine_cache.update(at=time.time(), items=items)
     return items
 
