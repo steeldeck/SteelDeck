@@ -25,3 +25,6 @@ output/
 state/
 logs/
 public/audio/boletim/
+
+# app privada do utilizador: nunca neste repositório
+/empresa/
