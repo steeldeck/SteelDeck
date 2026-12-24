@@ -1,9 +1,7 @@
 IronWave (1923 AM) — onde pôr os ficheiros de áudio
 
-musica/  → MP3 livres (domínio público, CC0 ou CC BY). Depois de copiar, escreve o caminho em
-           src/radio/ironwave/playlist.json, na faixa certa:  src: 'audio/ironwave/musica/nome.mp3'
-           Faixas com src '' tocam música original gerada no aparelho.
-           Também se pode usar um URL direto (ex.: https://archive.org/download/<item>/<ficheiro>.mp3).
+musica/  → MP3 da rádio. NÃO mexer à mão: scripts/radio_sync.py escreve esta pasta e a lista.json a partir de
+           RadiowavMusic/OnMusic, no PC. "[ate 2026-12-26 00h00]" no nome do ficheiro dá-lhe data para sair.
 voz/     → falas gravadas do locutor (voz Duarte, pt-PT): hora-00…23, vinheta-1…5, frase-1…6 (alertas de teste).
            A lista "frase exata → ficheiro" está em src/radio/ironwave/voz.json. Para usar a TUA voz:
            grava a mesma frase, copia o MP3 para esta pasta e troca o caminho no voz.json.

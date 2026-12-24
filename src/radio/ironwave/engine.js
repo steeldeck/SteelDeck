@@ -1,5 +1,5 @@
 // IronWave — Radio System (1923 AM). Motor de áudio da estação, numa só emissão contínua:
-//  · playlist.json (gravações livres do archive.org ou ficheiros locais; sem ficheiro → música original gerada)
+//  · músicas de lista.json, a partir da pasta do PC (sem ficheiro → música original gerada)
 //  · crossfade de 4 s entre faixas (dois leitores alternados)
 //  · efeito AM: passa-banda 300–3200 Hz + saturação analógica quente (pode desligar-se)
 //  · estática procedural opcional: chiado, estalidos e assobios de interferência
@@ -9,7 +9,7 @@
 // O AudioContext vem do sintonizador, que só o cria depois de um toque (regras de autoplay).
 import { createSynth } from './synth';
 import { MUSIC_CACHE } from './offline';
-import { IRONWAVE_PLAYLIST, IRONWAVE_VIGNETTES } from './playlist';
+import { faixas, atualizaLista, IRONWAVE_VIGNETTES } from './playlist';
 import VOZ from './voz.json';
 import { buildNewscast } from './news';
 
@@ -100,12 +100,18 @@ export function createIronWave(ctx, dest, opts = {}) {
   applyFx();
 
   let running = false; let order = [];
-  // baralha sem repetir a última faixa da volta anterior no início da seguinte
+  const baralha = (l) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // partes da mesma gravação ("serie") ficam por ordem, nos lugares que lhes calharam
+  const porOrdem = (l) => { const s = {}; l.forEach((x) => { if (x.serie) (s[x.serie] ||= []).push(x); }); Object.values(s).forEach((v) => v.sort((x, y) => x.src.localeCompare(y.src))); return l.map((x) => (x.serie ? s[x.serie].shift() : x)); };
+  // ordem ao acaso em que cada pasta (estilo) tem a mesma vez; não repete a última faixa da volta anterior
   let lastTr = null;
   function shuffled() {
-    const a = IRONWAVE_PLAYLIST.slice();
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    if (a.length > 1 && a[0] === lastTr) a.push(a.shift());
+    const g = {}; faixas().forEach((x) => { (g[x.category] ||= []).push(x); });
+    const grupos = Object.values(g); const voltas = Math.max(...grupos.map((l) => l.length));
+    const filas = grupos.map((l) => { const f = []; while (f.length < voltas) f.push(...porOrdem(baralha(l))); return f; });
+    const a = [];
+    for (let i = 0; i < voltas; i++) for (const f of baralha(filas)) if (!a.length || a[a.length - 1].src !== f[i].src || !f[i].src) a.push(f[i]);
+    if (a.length > 1 && lastTr && a[0].src === lastTr.src) a.push(a.shift());
     lastTr = a[a.length - 1];
     return a;
   }
@@ -281,8 +287,11 @@ export function createIronWave(ctx, dest, opts = {}) {
   }
   let current = null;
   async function loop() {
-    let n = 0;
+    let n = 0; let vista = Date.now(); let usada = null;
+    await Promise.race([atualizaLista(), new Promise((ok) => { setTimeout(ok, 2500); })]);
     while (running) {
+      if (Date.now() - vista > 5 * 60 * 1000) { vista = Date.now(); atualizaLista(); } // músicas novas ou retiradas entram com a rádio ligada
+      if (usada !== faixas()) { usada = faixas(); order = []; }
       if (!order.length) order = shuffled(); // ordem aleatória, nova a cada volta
       const tr = order.shift(); n++;
       // vinheta: ao ligar e a cada 3 faixas (estática curta + anúncio, com a música mais baixa)
@@ -294,7 +303,7 @@ export function createIronWave(ctx, dest, opts = {}) {
       const prev = current;
       let h = tr.src ? await startFile(tr.src, prev ? XF : 0.4, tr.gain || FILE_GAIN) : null;
       if (!running) { if (h) h.stop(); break; }
-      if (!h) h = startGen(tr.category); // sem ficheiro (ou sem rede): versão gerada do mesmo estilo
+      if (!h) h = startGen(['jazz', 'swing', 'doowop', 'country', 'ambient'].includes(tr.category) ? tr.category : 'swing'); // sem ficheiro (ou sem rede): versão gerada do mesmo estilo
       if (prev) prev.fadeOut(XF);
       current = h;
       if (opts.onTrack) opts.onTrack(tr);

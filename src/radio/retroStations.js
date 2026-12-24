@@ -7,5 +7,5 @@ export const RETRO_STATIONS = [
   { band: 'AM', freq: 1660, name: 'Radio 1920', genre: 'Charleston, jazz e cabaré dos anos 20', url: 'https://stream.laut.fm/radio1920', page: 'https://laut.fm/radio1920' },
   { band: 'AM', freq: 1680, name: 'American Gold', genre: 'Êxitos dos anos 50 e 60', url: 'https://cast2.asurahosting.com/proxy/americangold/stream', page: 'https://pumpkinfm.com/' },
   { band: 'AM', freq: 1700, name: 'Radio Swiss Jazz', genre: 'Jazz clássico (rádio pública suíça)', url: 'https://stream.srg-ssr.ch/m/rsj/mp3_128', page: 'https://www.radioswissjazz.ch/' },
-  { band: 'AM', freq: 1923, name: 'IronWave', genre: 'Country clássico, jazz noir, anos 50 e ambiente · também sem rede', gen: 'ironwave', url: 'gen:ironwave' },
+  { band: 'AM', freq: 1923, name: 'IronWave', genre: 'Músicas de outros tempos · também sem rede', gen: 'ironwave', url: 'gen:ironwave' },
 ];

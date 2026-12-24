@@ -39,3 +39,9 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - Player 1/2/3 não testado com a lista real (iptv-org bloqueado na sessão); confirmar no telemóvel.
 - Confirmar que o zip de backup abre no 7-Zip.
 - Capas para distritos sem jornal regional direto.
+
+## IronWave: a pasta do PC manda na rádio (v272)
+- As músicas vêm de `public/audio/ironwave/lista.json`, lida ao ligar e de 5 em 5 minutos. `playlist.json` só tem a música gerada, para quando não há lista.
+- `scripts/radio_sync.py` corre no PC e vigia `RadiowavMusic/OnMusic`: converte, escreve a lista e envia só `public/audio/ironwave/`. O utilizador autorizou este envio automático (24/12/2026); tudo o resto continua a precisar de "atualiza no github".
+- Não mexer à mão em `public/audio/ironwave/musica/` nem em `lista.json`: a pasta do PC repõe. Antes de um push, fazer `git pull --rebase`, porque o PC também envia.
+- `[ate 2026-12-26 00h00]` no nome do ficheiro ou da pasta dá data para sair, mesmo com o PC desligado.

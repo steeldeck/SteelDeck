@@ -1,0 +1,227 @@
+{
+ "tracks": [
+  {
+   "title": "Anos 50 nº 1",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-01.mp3",
+   "duration": 227
+  },
+  {
+   "title": "Anos 50 nº 2",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-02.mp3",
+   "duration": 789
+  },
+  {
+   "title": "Anos 50 nº 3",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-03.mp3",
+   "duration": 151
+  },
+  {
+   "title": "Anos 50 nº 4",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-04.mp3",
+   "duration": 183
+  },
+  {
+   "title": "Anos 50 nº 5",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-05.mp3",
+   "duration": 583
+  },
+  {
+   "title": "Anos 50 nº 6",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-06.mp3",
+   "duration": 231
+  },
+  {
+   "title": "Anos 50 nº 7",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-07.mp3",
+   "duration": 650
+  },
+  {
+   "title": "Anos 50 nº 8",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-08.mp3",
+   "duration": 465
+  },
+  {
+   "title": "Anos 50 nº 9",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-09.mp3",
+   "duration": 412
+  },
+  {
+   "title": "Anos 50 nº 10",
+   "artist": "Lofimantic",
+   "category": "Anos 50",
+   "src": "audio/ironwave/musica/anos50-10.mp3",
+   "duration": 228
+  },
+  {
+   "title": "Country Clássico nº 1",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-01.mp3",
+   "duration": 483
+  },
+  {
+   "title": "Country Clássico nº 2",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-02.mp3",
+   "duration": 188
+  },
+  {
+   "title": "Country Clássico nº 3",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-03.mp3",
+   "duration": 161
+  },
+  {
+   "title": "Country Clássico nº 4",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-04.mp3",
+   "duration": 221
+  },
+  {
+   "title": "Country Clássico nº 5",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-05.mp3",
+   "duration": 249
+  },
+  {
+   "title": "Country Clássico nº 6",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-06.mp3",
+   "duration": 217
+  },
+  {
+   "title": "Country Clássico nº 7",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-07.mp3",
+   "duration": 242
+  },
+  {
+   "title": "Country Clássico nº 8",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-08.mp3",
+   "duration": 233
+  },
+  {
+   "title": "Country Clássico nº 9",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-09.mp3",
+   "duration": 461
+  },
+  {
+   "title": "Country Clássico nº 10",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-10.mp3",
+   "duration": 432
+  },
+  {
+   "title": "Country Clássico nº 11",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-11.mp3",
+   "duration": 192
+  },
+  {
+   "title": "Country Clássico nº 12",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-12.mp3",
+   "duration": 170
+  },
+  {
+   "title": "Country Clássico nº 13",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-13.mp3",
+   "duration": 267
+  },
+  {
+   "title": "Country Clássico nº 14",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-14.mp3",
+   "duration": 257
+  },
+  {
+   "title": "Country Clássico nº 15",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-15.mp3",
+   "duration": 194
+  },
+  {
+   "title": "Country Clássico nº 16",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-16.mp3",
+   "duration": 247
+  },
+  {
+   "title": "Country Clássico nº 17",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-17.mp3",
+   "duration": 444
+  },
+  {
+   "title": "Country Clássico nº 18",
+   "artist": "Country Kelana",
+   "category": "Country",
+   "src": "audio/ironwave/musica/country-18.mp3",
+   "duration": 207
+  },
+  {
+   "title": "Lareira de Natal",
+   "artist": "IronWave",
+   "category": "Natal",
+   "src": "audio/ironwave/musica/lareira-1.mp3",
+   "duration": 338,
+   "serie": "lareira",
+   "ate": "2026-12-26T00:00:00Z"
+  },
+  {
+   "title": "Lareira de Natal",
+   "artist": "IronWave",
+   "category": "Natal",
+   "src": "audio/ironwave/musica/lareira-2.mp3",
+   "duration": 190,
+   "serie": "lareira",
+   "ate": "2026-12-26T00:00:00Z"
+  },
+  {
+   "title": "Lareira de Natal",
+   "artist": "IronWave",
+   "category": "Natal",
+   "src": "audio/ironwave/musica/lareira-3.mp3",
+   "duration": 215,
+   "serie": "lareira",
+   "ate": "2026-12-26T00:00:00Z"
+  }
+ ]
+}
