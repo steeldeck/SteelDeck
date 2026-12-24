@@ -58,7 +58,7 @@
    "quando": "2026-12-24 05:30:43 UTC",
    "decisao": "",
    "nota": "",
-   "parecer": "Desenho aceite. O exemplo da água está errado (10 L turvos a 6% dão 43 gotas, não 4): os números vêm sempre do código testado. O laranja #FF6600 fica de fora; a app usa o âmbar.",
+   "parecer": "Desenho aceite. O exemplo da água estava errado (10 L turvos a 6% dão 42 gotas, não 4): os números vêm sempre do código testado.",
    "pede_imagem": ""
   },
   "programador": {
@@ -305,6 +305,11 @@
    "tokens": 1667,
    "segundos": 13,
    "veredito": "SIM"
+  },
+  {
+   "quando": "2026-12-24 05:44:01 UTC",
+   "agente": "coordenador",
+   "texto": "Respondeu à entrega de Designer: Desenho aceite. O exemplo da água estava errado (10 L turvos a 6% dão 42 gotas, não 4): os números vêm sempre do código testado."
   }
  ],
  "final": {
