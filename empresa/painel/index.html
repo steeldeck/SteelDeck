@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Empresa SteelDeck</title>
+<meta name="claude:search" content="Painel da empresa virtual SteelDeck: um organigrama com avatares, o estado de cada funcionário e a chave de IA que usa. Toca-se numa pessoa para ler o que recebeu e entregou, e aprova-se, pede-se revisão ou rejeita-se. Em baixo há o registo de atividade e a validação final do projeto. Quadro de equipa, painel de agentes, fluxo de aprovação.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="empresa.ico">
+<style>
+:root{color-scheme:light;--bg:#f5f8fb;--card:#fff;--ink:#14181d;--dim:#56616d;--line:#2f7fbf;--bd:#c9d6e2;--head:#d8e2ec;--ok:#1d7a46;--work:#1c6fb5;--wait:#9a6200;--stop:#b3261e;--idle:#66717c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px 16px 56px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0;text-align:center}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:16px;margin:20px 0 6px}
+p{margin:0 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.sub{text-align:center;color:var(--dim);margin:8px auto 20px;max-width:60ch}
+.av{display:block;width:72px;height:72px;margin:auto;border-radius:50%;background:url(equipa.webp) 0 0/1100% 100%}
+.p{display:block;align-self:start;width:100%;border:0;background:none;padding:8px 4px;border-radius:10px;text-align:center;line-height:1.3}
+.p:hover{background:#e8f0f7}
+.p b{display:block;margin-top:4px}
+.p small{display:block;font-size:13px;color:var(--dim)}
+.st{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:99px;font-size:13px;white-space:nowrap;font-weight:700;color:#fff;background:var(--idle)}
+.st[data-s="A TRABALHAR"]{background:var(--work)}.st[data-s="A VALIDAR"]{background:var(--wait)}.st[data-s=BLOQUEADO]{background:var(--stop)}.st[data-s=APROVADO]{background:var(--ok)}
+.st[data-s="A TRABALHAR"]::before{content:"● ";animation:b 1.2s infinite}
+@keyframes b{50%{opacity:.2}}
+.top{width:210px;margin:auto}
+.esc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}
+.esc button{min-height:44px;padding:6px 14px;border:1px solid var(--bd);border-radius:8px;background:#fff;font-size:14px}
+.esc button[aria-pressed=true]{background:var(--line);border-color:var(--line);color:#fff;font-weight:700}
+.p.fora-ciclo{opacity:.5}
+.stem{width:2px;height:22px;background:var(--line);margin:auto}
+.teams{display:grid;grid-template-columns:4fr 4fr 6fr 4fr;gap:16px;position:relative;padding-top:22px}
+.teams::before{content:"";position:absolute;top:0;left:10.6%;right:10.6%;height:2px;background:var(--line)}
+.team{position:relative;border:1px solid var(--bd);border-radius:10px;background:#eef3f8}
+.team::before{content:"";position:absolute;top:-22px;left:50%;width:2px;height:22px;background:var(--line)}
+.team h3{margin:0;padding:8px;font-size:15px;text-align:center;background:var(--head);border-radius:9px 9px 0 0}
+.team>div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:6px}
+.fora{border:2px dashed var(--line);border-radius:10px;margin:2px}
+.steps{display:flex;gap:6px;overflow-x:auto;padding:4px 0 12px;margin:28px 0 12px}
+.steps span{flex:1 0 auto;padding:8px 12px;border-radius:8px;background:var(--head);font-size:14px;text-align:center;white-space:nowrap}
+.steps span[data-s=feito]{background:#cfe8da}.steps span[data-s=agora]{background:var(--line);color:#fff}.steps span[data-s=parado]{background:#f6d5d2}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px}
+.who{display:flex;gap:14px;align-items:center}.who .av{margin:0;flex:none}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:14px 0}
+.facts dt{color:var(--dim)}.facts dd{margin:0;overflow-wrap:anywhere}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:inherit;font-size:15px}
+.esboco{margin:10px 0;padding:12px;overflow-x:auto;background:#14181d;color:#e6ebf0;border-radius:8px;font:13px/1.25 Consolas,Menlo,'DejaVu Sans Mono',monospace}
+.long{max-height:420px;overflow:auto;padding:12px;background:#f3f6f9;border-radius:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--head);margin-bottom:12px}
+.tabs button{border:0;background:none;padding:10px 12px;min-height:44px;font-size:15px}
+.tabs button[aria-selected=true]{font-weight:700;box-shadow:0 2px var(--line)}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.act button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-weight:600}
+.act .ok{background:var(--ok);border-color:var(--ok);color:#fff}.act .no{color:var(--stop);border-color:var(--stop)}
+.act button:disabled{opacity:.45;cursor:not-allowed}
+label{font-size:14px;color:var(--dim)}
+textarea{width:100%;min-height:64px;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;margin-top:4px;background:#fff;color:inherit}
+.log{list-style:none;margin:0;padding:0;max-height:560px;overflow:auto;font-size:14px}
+.log li{padding:9px 0;border-top:1px solid var(--head)}.log time,.log small{color:var(--dim);font-size:13px}
+.sim{background:#fff1d6;border:1px solid #e0b45c;border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0}
+.msg{min-height:24px;font-size:14px;margin:8px 0 0}
+#pedir{max-width:760px;margin:8px auto 0}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px}
+select{width:100%;min-height:44px;font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:inherit;margin-top:4px}
+.ped{list-style:none;margin:0 0 14px;padding:0;font-size:15px;max-height:340px;overflow:auto;display:grid;gap:10px}
+.ped li{max-width:88%;padding:8px 12px;border-radius:10px;background:var(--head);overflow-wrap:anywhere;white-space:pre-wrap}.ped li.c{background:#fff;border:1px solid var(--bd)}.ped li:not(.c){justify-self:end}
+.ped small{display:block;color:var(--dim);font-size:13px}
+.imgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.imgs img{display:block;height:84px;max-width:160px;object-fit:cover;border-radius:6px;border:1px solid var(--bd)}.imgs button{border:0;background:none;padding:0;min-height:44px;font-size:13px}
+@media(max-width:700px){.linha{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:20px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.teams{grid-template-columns:1fr 1fr}.teams::before,.team::before{display:none}.teams{padding-top:0}}
+@media(max-width:560px){.teams{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Empresa SteelDeck</h1>
+<p class="sub" id="titulo">A carregar o ciclo…</p>
+<div class="esc" id="escolha"></div>
+<div id="tu"></div>
+<section class="box" id="pedir" aria-label="Falar com o Claude"></section>
+<div class="stem"></div>
+<div id="org"></div>
+<div class="steps" id="passos" aria-label="Etapas do ciclo"></div>
+<div class="two">
+ <section class="box" id="pessoa" aria-live="polite"></section>
+ <div class="stack">
+  <section class="box" id="projeto"></section>
+  <section class="box"><h2>Registo de atividade</h2><ul class="log" id="registo"></ul></section>
+ </div>
+</div>
+</main>
+<script>
+{
+const $=(i)=>document.getElementById(i);
+const el=(t,p={},...f)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(p))if(k==='on')e.onclick=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v);e.append(...f.filter((x)=>x!=null));return e};
+const ORDEM=['fundador','coordenador','polimata','instrutor','designer','programador','revisor','inspetor','qa','devops','critico_externo'];
+const EQ=[['Equipa Ideação & Campo',['polimata','instrutor']],['Equipa Produto & Código',['designer','programador']],['Equipa Qualidade & Risco',['revisor','inspetor','qa']],['Equipa Entrega & Auditoria',['devops','critico_externo']]];
+const FAZ={polimata:'Propõe ideias, conceitos e inovação',instrutor:'Valida viabilidade e propostas',designer:'Temas, telemóvel e PC',programador:'Código a partir do desenho',revisor:'Lê e procura erros',inspetor:'Criticidade, bugs e furos',qa:'Validação no artefacto',devops:'Deploy e versões',critico_externo:'Visão de fora · Não pertence à empresa',coordenador:'Chefe · Coordenação e integração',fundador:'Topo · Ideia, testes e GitHub'};
+const EST={aprovar:'APROVADO',revisao:'BLOQUEADO',rejeitar:'BLOQUEADO'},DITO={aprovar:'Aprovado por ti',revisao:'Pediste revisão',rejeitar:'Rejeitado por ti'};
+let E=null,T=[],todas=[],dec={},db=null,sel='polimata',aba='entrega',nota={},aviso='',tentou=false;
+const noArtefacto=!!window.claude?.use,noFicheiro=!!window.EMPRESA,local=!noArtefacto&&!noFicheiro;
+let tudoE=null,novo={txt:'',quem:'empresa',imgs:[]},avisoP='',aEnviar=false;
+// reduz a imagem no próprio aparelho antes de a guardar
+async function reduzir(f){const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/webp',.88)}
+const escolheImg=(id,fn)=>{const i=el('input',{type:'file',id,accept:'image/*',multiple:true,hidden:true});i.onchange=()=>fn([...i.files]);return i};
+const minis=(l)=>el('div',{className:'imgs'},...l.map((n)=>el('a',{href:'imagens/'+n,target:'_blank'},el('img',{src:'imagens/'+n,alt:'Imagem que juntaste',loading:'lazy'}))));
+async function darImagem(q,fs){aviso='A guardar…';pessoa();try{await guardar({ciclo:E.id,quem:q,acao:'imagem',imagens:await Promise.all(fs.slice(0,6).map(reduzir)),quando:new Date().toISOString()});aviso='Imagem entregue. Diz ao Claude: "vê a empresa".'}catch(e){aviso='Não ficou guardada: '+e.message+'.'}tudo()}
+const CH='empresa_decisoes';
+
+// decisão tomada aqui vale só para a entrega que se estava a ver (n); uma entrega nova volta a pedir validação
+const decisao=(q)=>{const d=dec[q];if(q==='projeto')return d||E.final;const a=E.agentes[q];return d&&d.n===a.n?d:{acao:a.decisao,nota:a.nota}};
+const estado=(q)=>q==='fundador'?'':EST[decisao(q).acao]||E.agentes[q].estado;
+const av=(q)=>{const s=el('span',{className:'av'});s.style.backgroundPosition=({fundador:1,coordenador:0}[q]??ORDEM.indexOf(q))*10+'% 0';return s};
+// texto do funcionário; os esboços entre ``` ficam em letra de largura fixa
+const texto=(t)=>el('div',{},...t.split(/^[ \t]*```\w*[ \t]*\n?/m).map((b,i)=>!b.trim()?'':i%2?el('pre',{className:'esboco',tabIndex:0},b.replace(/\s+$/,'')):el('p',{className:'txt'},b.trim())));
+const chip=(s)=>s?el('span',{className:'st','data-s':s},s):null;
+const prov=(a)=>(a.key_env||'').replace('_','_\u200b'); // deixa partir a linha nos cartões estreitos
+const cartao=(q)=>{const a=E.agentes[q];return el('button',{type:'button',className:'p'+(a?.fora?' fora-ciclo':''),on:q==='fundador'?()=>$('novo-pedido').focus():()=>{sel=q;aba='entrega';aviso='';pessoa();$('pessoa').scrollIntoView({behavior:'smooth',block:'nearest'})}},av(q),el('b',{},q==='fundador'?'Tu':q==='coordenador'?'Eu (Claude)':a.nome),el('small',{},FAZ[q]),chip(a?.fora?'':estado(q)),a?.pede_imagem?el('span',{className:'st','data-s':'A VALIDAR'},'PEDE IMAGEM'):null,a?el('small',{},(a.fora?'não entra neste ciclo':prov(a))+(a.simulado?' · simulado':'')):null)};
+
+function org(){
+ const teams=el('div',{className:'teams'},...EQ.map(([n,l])=>el('section',{className:'team'},el('h3',{},n),el('div',{},...l.map((q)=>{const c=cartao(q);if(q!=='critico_externo')return c;return el('div',{className:'fora'},c)})))));
+ $('tu').replaceChildren(el('div',{className:'top'},cartao('fundador')));
+ $('org').replaceChildren(el('div',{className:'top'},cartao('coordenador')),el('div',{className:'stem'}),teams);
+}
+function passos(){
+ $('passos').replaceChildren(...E.fluxo.map((f)=>{let s;if(f.id==='final')s=decisao('projeto').acao==='aprovar'||E.final.decisao==='aprovar'?'feito':'';else{const l=f.agentes.map(estado);s=l.includes('BLOQUEADO')?'parado':l.includes('A TRABALHAR')?'agora':f.agentes.every((q)=>E.agentes[q].entrega)?'feito':''}
+ return el('span',{'data-s':s},f.titulo)}));
+}
+function pessoa(){
+ const a=E.agentes[sel],d=decisao(sel),b=$('pessoa');
+ const T={entrega:'Entrega',recebeu:'O que recebeu',skill:'Perfil (SKILL.md)',log:'Registo dele'};
+ const f=(k,v)=>v?[el('dt',{},k),el('dd',{},v)]:[];
+ let corpo;
+ if(aba==='entrega')corpo=a.entrega?el('div',{},texto(a.entrega),el('h3',{},'Handoff'),el('p',{className:'txt'},a.handoff||'—'),a.parecer?el('div',{},el('h3',{},'Resposta do Coordenador'),el('p',{className:'txt'},a.parecer)):''):el('p',{},a.erro||'Ainda não entregou nada.');
+ else if(aba==='recebeu')corpo=el('div',{},el('p',{},a.recebeu?.length?'Só isto lhe foi dado, além do próprio perfil e das suas notas: '+a.recebeu.map((r)=>E.agentes[r]?.nome||r).join(', ')+'.':'Ainda não recebeu nada.'),a.entrada?el('p',{className:'txt long',tabIndex:0},a.entrada):null);
+ else if(aba==='skill')corpo=el('p',{className:'txt long',tabIndex:0},a.skill);
+ else corpo=el('ul',{className:'log'},...linhas((x)=>x.agente===sel));
+ const n=el('textarea',{id:'nota-pessoa',value:nota[sel]??'',placeholder:'O que deve mudar? (obrigatório para pedir revisão)'});n.oninput=()=>{nota[sel]=n.value};
+ const bt=(ac,t,c)=>el('button',{type:'button',className:c,disabled:!a.entrega,on:()=>decidir(sel,ac,n.value,n)},t);
+ b.replaceChildren(el('div',{className:'who'},av(sel),el('div',{},el('h2',{style:'margin:0'},a.nome),el('div',{},a.papel),chip(estado(sel)))),
+  a.simulado?el('p',{className:'sim'},'Simulado: nenhuma chave externa respondeu, por isso este texto foi escrito pelo Claude no papel deste funcionário.'):'',
+  el('dl',{className:'facts'},...f('Tipo de chave',a.key_source),...f('Chave usada',prov(a)),...f('Modelo',a.modelo||a.rota.join('  →  ')),...f('Veredito',a.veredito),...f('Tokens (estimativa)',a.tokens_in!=null?`${a.tokens_in} lidos, ${a.tokens_out} escritos`:''),...f('Entrega n.º',a.n&&String(a.n)),...f('Decisão',DITO[d.acao]&&DITO[d.acao]+(d.nota?': '+d.nota:''))),
+  el('div',{className:'tabs',role:'tablist'},...Object.entries(T).map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(aba===k),on:()=>{aba=k;pessoa()}},t))),corpo,
+  local&&!a.fora&&(a.pede_imagem||a.imagens?.length)?el('div',{},el('h3',{},a.pede_imagem?'Precisa de uma imagem tua':'Imagens que lhe deste'),a.pede_imagem?el('p',{},a.pede_imagem):'',a.imagens?.length?minis(a.imagens):''):'',
+  el('h3',{},'A tua validação'),el('label',{htmlFor:'nota-pessoa'},'Nota para '+a.nome,n),
+  el('div',{className:'act'},bt('aprovar','Aprovar','ok'),bt('revisao','Pedir revisão',''),bt('rejeitar','Rejeitar','no'),local&&!a.fora&&a.key_source!=='CLAUDE_API_KEY'?el('button',{type:'button',disabled:a.estado==='A TRABALHAR',on:()=>porATrabalhar(sel)},a.entrega?'Trabalhar outra vez':'Pôr a trabalhar'):'',local&&!a.fora?el('button',{type:'button',on:()=>$('img-pessoa').click()},'Dar imagem'):'',local?escolheImg('img-pessoa',(f)=>f.length&&darImagem(sel,f)):''),local&&a.key_source!=='CLAUDE_API_KEY'?el('p',{className:'msg'},'As imagens que deres a '+a.nome+' são enviadas para a IA que ele usa. Não juntes nada pessoal.'):'',el('p',{className:'msg',role:'status'},aviso));
+}
+const linhas=(fn)=>E.log.filter(fn).slice().reverse().map((x)=>el('li',{},el('b',{},x.agente==='fundador'?'Tu':E.agentes[x.agente]?.nome||x.agente),' ',x.texto,el('br'),el('small',{},[x.quando,x.skill,x.modelo,x.tokens&&x.tokens+' tokens',x.segundos&&x.segundos+' s',x.veredito&&x.veredito!=='—'&&'veredito '+x.veredito].filter(Boolean).join(' · '))));
+function projeto(){
+ const falta=Object.keys(E.agentes).filter((q)=>!E.agentes[q].fora&&estado(q)!=='APROVADO'),d=decisao('projeto');
+ const n=el('textarea',{id:'nota-projeto',value:nota.projeto??'',placeholder:'Nota sobre o projeto (opcional)'});n.oninput=()=>{nota.projeto=n.value};
+ const ac=d.acao||d.decisao;
+ $('projeto').replaceChildren(el('h2',{},'Projeto final'),el('p',{className:'txt'},E.sumario||'O resumo aparece quando o Coordenador fechar o ciclo.'),E.checklist?el('h3',{},'Checklist'):'',E.checklist?el('p',{className:'txt'},E.checklist.replace(/- \[x\]/g,'✓').replace(/- \[ \]/g,'○')):'',
+  el('h3',{},falta.length?`Faltam ${falta.length} aprovações`:'Todos aprovados'),falta.length?el('p',{},falta.map((q)=>E.agentes[q].nome).join(', ')):'',
+  el('label',{htmlFor:'nota-projeto'},'Nota',n),
+  el('div',{className:'act'},el('button',{type:'button',className:'ok',disabled:falta.length>0,on:()=>decidir('projeto','aprovar',n.value,n)},'Aprovar projeto'),el('button',{type:'button',on:()=>decidir('projeto','revisao',n.value,n)},'Pedir revisão'),el('button',{type:'button',className:'no',on:()=>decidir('projeto','rejeitar',n.value,n)},'Rejeitar')),
+  el('p',{className:'msg',role:'status',id:'msg-projeto'},ac?DITO[ac]+(d.nota?': '+d.nota:'')+(ac==='aprovar'&&E.fluxo.some((f)=>f.id==='entrega')?'. Para publicar, diz ao Claude "atualiza no github".':'. Diz ao Claude para continuar.'):''));
+}
+async function guardar(d){
+ const junta=()=>{todas=todas.filter((x)=>d.acao==='pedido'?x.id!==d.id:x.acao==='pedido'||x.ciclo!==d.ciclo||x.quem!==d.quem).concat(d)};
+ if(noFicheiro){junta();try{localStorage.setItem(CH,JSON.stringify(todas))}catch{throw new Error('este navegador não deixa guardar; copia já para o Claude')}return}
+ if(noArtefacto){if(!db)throw new Error(tentou?'este ecrã não consegue guardar. Abre-o em claude.ai com a tua conta':'ainda a ligar, tenta outra vez');await db.doc('decisoes/'+(d.acao==='pedido'?'pedido--'+d.id:d.ciclo+'--'+d.quem)).set(d);junta();return}
+ const r=await fetch('decisao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json();if(!r.ok)throw new Error(j.resultado||j.erro);await ler();
+}
+// o que o Claude ainda não recebeu: decisões diferentes das que já estão no estado, e pedidos novos
+const porEnviar=()=>todas.filter((d)=>{if(d.acao==='pedido')return!tudoE.pedidos.some((p)=>p.id===d.id);const c=T.find((x)=>x.id===d.ciclo);if(!c)return false;const a=d.quem==='projeto'?c.final:c.agentes[d.quem];return d.quem==='projeto'?(a.decidido||'')<d.quando:a.n===d.n&&(a.decidido||'')<d.quando});
+const horas=(q)=>{const d=new Date(q.endsWith('UTC')?q.replace(' UTC','Z').replace(' ','T'):q);return isNaN(d)?'':d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+const nomeDe=(q)=>q==='empresa'?'Toda a empresa':q==='projeto'?'Projeto':E.agentes[q].nome;
+function pedir(){
+ const p=porEnviar(),ped=[...tudoE.pedidos,...p.filter((d)=>d.acao==='pedido').map((d)=>({id:d.id,quem:d.quem,texto:d.nota,quando:d.quando,estado:noFicheiro?'por enviar':'por ler'}))];
+ const tx=el('textarea',{id:'novo-pedido',value:novo.txt,placeholder:'Escreve aqui o que queres. Eu divido o trabalho pela equipa.'});tx.oninput=()=>{novo.txt=tx.value};
+ const junta=async(fs)=>{try{novo.imgs.push(...await Promise.all(fs.map(reduzir)));novo.imgs=novo.imgs.slice(0,6);avisoP=''}catch{avisoP='Não consegui abrir essa imagem.'}pedir()};
+ tx.onpaste=(e)=>{const f=[...e.clipboardData.files].filter((x)=>x.type.startsWith('image/'));if(local&&f.length){e.preventDefault();junta(f)}};
+ const se=el('select',{id:'para-quem'},...['empresa',...ORDEM.slice(1)].map((q)=>el('option',{value:q,selected:q===novo.quem},nomeDe(q))));se.onchange=()=>{novo.quem=se.value};
+ const txt=()=>'EMPRESA STEELDECK: decisões do fundador\n'+p.map((d)=>'- '+(d.acao==='pedido'?'PEDIDO para '+nomeDe(d.quem)+': '+d.nota:nomeDe(d.quem)+' ('+T.find((c)=>c.id===d.ciclo).titulo+'): '+DITO[d.acao]+(d.nota?': '+d.nota:''))).join('\n')+'\nDADOS: '+JSON.stringify(p);
+ const lista=ped.length?el('ul',{className:'ped',tabIndex:0,'aria-label':'Conversa'},...ped.slice(-40).map((x)=>el('li',{className:x.de==='claude'?'c':''},el('b',{},x.de==='claude'?'Claude':'Tu'+(x.quem!=='empresa'?' para '+nomeDe(x.quem):'')),'\n'+x.texto,x.imagens?.length?minis(x.imagens):'',x.agentes?.length?el('small',{},'Trabalho dividido por: '+x.agentes.map(nomeDe).join(', ')):'',el('small',{},[horas(x.quando||''),x.de==='claude'?'':x.estado].filter(Boolean).join(' · '))))):'';
+ $('pedir').replaceChildren(lista,
+  el('div',{className:'linha'},el('label',{htmlFor:'novo-pedido'},'Nota para o Claude',tx),el('label',{htmlFor:'para-quem'},'Para quem',se)),
+  novo.imgs.length?el('div',{className:'imgs'},...novo.imgs.map((d,n)=>el('div',{},el('img',{src:d,alt:'Imagem '+(n+1)}),el('button',{type:'button',on:()=>{novo.imgs.splice(n,1);pedir()}},'Tirar')))):'',
+  el('div',{className:'act'},el('button',{type:'button',className:'ok',disabled:aEnviar,on:async()=>{const n=novo.txt.trim();if(!n){avisoP='Escreve primeiro a nota.';pedir();return}
+   aEnviar=true;try{await guardar({quem:novo.quem,acao:'pedido',nota:n,...(local?{imagens:novo.imgs}:{}),id:Date.now().toString(36),quando:new Date().toISOString()});novo.txt='';novo.imgs=[];avisoP='Nota guardada.'+(noFicheiro?' Falta enviá-la ao Claude.':' Diz no chat: "vê a empresa".')}catch(e){avisoP='Não ficou guardada: '+e.message+'.'}aEnviar=false;pedir()}},'Enviar'),
+   local?el('button',{type:'button',on:()=>$('img-nota').click()},'Juntar imagem'):'',local?escolheImg('img-nota',junta):'',
+   noFicheiro?el('button',{type:'button',disabled:!p.length,on:async()=>{try{await navigator.clipboard.writeText(txt());avisoP='Copiado. Cola no chat com o Claude.'}catch{const a=el('textarea',{value:txt()});document.body.append(a);a.select();avisoP=document.execCommand('copy')?'Copiado. Cola no chat com o Claude.':'Este navegador não deixou copiar.';a.remove()}pedir()}},p.length?`Copiar ${p.length} para o Claude`:'Nada por enviar'):''),
+  el('p',{className:'msg',role:'status'},avisoP));
+ if(lista)lista.scrollTop=lista.scrollHeight;
+}
+async function porATrabalhar(q){aviso='A chamar…';pessoa();try{const r=await fetch('correr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quem:q,ciclo:E.id})});const j=await r.json();aviso=r.ok?'Começou a trabalhar.':j.resultado||j.erro}catch(e){aviso='Não consegui: '+e.message}await ler().catch(()=>0);tudo()}
+async function decidir(q,acao,txt,campo){
+ const m=(t)=>{if(q==='projeto')$('msg-projeto').textContent=t;else{aviso=t;pessoa()}};
+ txt=txt.trim();if(acao==='revisao'&&!txt){m('Escreve primeiro o que deve mudar.');return}
+ m('A guardar…');
+ const d={ciclo:E.id,quem:q,acao,nota:txt,n:q==='projeto'?0:E.agentes[q].n,quando:new Date().toISOString()};
+ try{
+  await guardar(d);dec[q]=noArtefacto||noFicheiro?d:dec[q];
+  nota[q]='';aviso='';campo.value='';tudo();m(q==='projeto'?$('msg-projeto').textContent:DITO[acao]+'.'+(noFicheiro?' Falta enviar ao Claude, em cima.':' Diz ao Claude: "vê a empresa".'));
+ }catch(e){m('Não ficou guardado: '+e.message+'.')}
+}
+function escolher(e){E=e;dec={};for(const d of todas)if(d.acao!=='pedido'&&d.ciclo===E.id)dec[d.quem]=d;if(E.agentes[sel].fora)sel='polimata'}
+function tudo(){$('titulo').textContent=E.titulo;$('escolha').replaceChildren(...(T.length>1?T.map((c)=>el('button',{type:'button','aria-pressed':String(c===E),on:()=>{nota={};aviso='';escolher(c);tudo()}},c.titulo)):[]));org();passos();pedir();pessoa();projeto();$('registo').replaceChildren(...linhas(()=>true))}
+let antes='';
+async function ler(){if(noFicheiro){const v=!E;tudoE=window.EMPRESA;T=tudoE.ciclos;if(v)escolher(T[0]);return v}const r=await fetch('estado.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();if(t===antes)return false;antes=t;tudoE=JSON.parse(t);T=tudoE.ciclos;escolher(T.find((c)=>c.id===E?.id)||T[0]);return true}
+const aEscrever=()=>/TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+(async()=>{
+ try{await ler();if(E.agentes[sel]?.estado==='IDLE')sel='polimata';tudo()}catch(e){$('titulo').textContent='Não consegui carregar o ciclo ('+e.message+').';return}
+ if(noFicheiro){try{todas=JSON.parse(localStorage.getItem(CH))||[]}catch{todas=[]}escolher(E);tudo();return}
+ if(!noArtefacto){setInterval(async()=>{try{if(!aEscrever()&&await ler())tudo()}catch{/* servidor parado: tenta outra vez */}},2000);return}
+ db=await window.claude.use('db').catch(()=>null);tentou=true;if(!db)return;
+ db.collection('decisoes').onSnapshot((s)=>{todas=s.docs.map((x)=>x.data());escolher(E);if(!aEscrever())tudo()},()=>{});
+})();
+}
+</script>
+</body>
+</html>

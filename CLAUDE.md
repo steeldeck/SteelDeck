@@ -23,3 +23,15 @@ As skills do projeto estão em `.claude/skills/` (origem e commit de cada uma em
 - **`frontend-design`**: sempre a preservar a estética retro-terminal tática (variáveis `--c/--cd/--cb`, monoespaçada, rótulos em maiúsculas, temas verde/bege/preto). Nunca muda a identidade visual nem os nomes dos botões.
 - **`improve-codebase-architecture`**: correr antes de grandes otimizações de bundle, memória ou carregamento offline. As propostas seguem `steeldeck-optimizer` e não acrescentam dependências npm.
 - **`find-skills`**: só sugere skills; instalar apenas com confirmação minha.
+
+## Empresa virtual (`empresa/`, ler `empresa/README.md`)
+
+O Claude é o Coordenador (não há sub-chefe). O utilizador é o fundador: valida no painel e dá a ordem de publicar.
+
+- **Chaves:** só Coordenador e Programador usam o Claude. Polímata, Instrutor, Designer, Revisor, Inspetor, QA, DevOps e Crítico Externo correm com chaves de fora, por `empresa/empresa.py correr <id>`. Nunca os fazer com subagentes do Claude; se nenhuma chave responder, usar `--simulado` e dizê-lo.
+- **Isolamento:** cada um só recebe o seu perfil, as suas notas e o que o fluxo lhe destina. Não falar por eles nem corrigir em silêncio o que entregam: usar `devolver`.
+- **Programador:** subagente `programador` (`.claude/agents/`), numa cópia isolada (git worktree). O utilizador já autorizou.
+- **Quando:** pequeno (texto, estilo, erro localizado, ≤ ~3 ficheiros) sem empresa; médio, só a etapa `qualidade`; ecrã ou módulo novo, o ciclo completo.
+- **Painel:** app "Empresa SteelDeck" no PC, em `Desktop\para ia\Empresa SteelDeck` (é a cópia que vale depois de instalada). Quando o utilizador disser "vê a empresa": correr lá `empresa.py conversa`, ver as imagens, dividir o trabalho e responder com `responder`. O artefacto "Organigrama SteelDeck" (coleção `decisoes`, `importar`) é só reserva.
+- Confirmar no código o que os funcionários dizem antes de o repetir ao utilizador. Versão, artefacto, GitHub e PC são só do Coordenador, com as regras de sempre. Chaves nunca no chat, no código nem nos registos; nunca enviar para fora segredos, dados pessoais, nem nada do cofre ou do PC.
+- **Imagens:** o Gemini lê-as, mas gerar está fora da quota gratuita da chave (429). Entregar o prompt pronto ao utilizador, que a gera no Gemini dele. Se um dia for paga: dizer quantas antes de gerar mais do que uma.

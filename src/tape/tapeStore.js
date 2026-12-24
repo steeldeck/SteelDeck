@@ -5,7 +5,7 @@
 //   3. Browser     — sem servidor: voz do próprio aparelho (Web Speech API, pt-PT), 100% offline.
 import { useSyncExternalStore } from 'react';
 import { backendUrl, findHome } from '@/alloy/backend';
-import { saveBook, getAudio, savePos, persist } from './tapeDb';
+import { saveBook, listBooks, getAudio, savePos, persist } from './tapeDb';
 import { t } from '@/i18n';
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
@@ -115,7 +115,7 @@ function ensureAudio() {
   audio = new Audio(); audio.preload = 'auto'; audio.volume = state.vol / 100;
   audio.addEventListener('play', () => set({ isPlaying: true, src: 'audio' }));
   audio.addEventListener('pause', () => { set({ isPlaying: false }); storePos(); });
-  audio.addEventListener('ended', () => { const wasPrev = state.preview; set({ isPlaying: false, preview: false }); storePos(); if (wasPrev) nextSample(); });
+  audio.addEventListener('ended', () => { const wasPrev = state.preview; set({ isPlaying: false, preview: false }); storePos(); if (wasPrev) nextSample(); else nextPart(); });
   audio.addEventListener('error', () => { if (audio.src) { set({ isPlaying: false }); say(t('Não foi possível tocar este áudio.'), true); } });
   audio.addEventListener('timeupdate', () => {
     const b = state.book; const tt = audio.currentTime;
@@ -124,6 +124,12 @@ function ensureAudio() {
     if (Date.now() - posT > 5000) storePos();
   });
   return audio;
+}
+// livro grande em várias partes: ao acabar uma, continua na seguinte
+async function nextPart() {
+  const p = state.book?.part; if (!p) return;
+  const n = (await listBooks().catch(() => [])).find((b) => b.part?.key === p.key && b.part.i === p.i + 1);
+  if (n) { await openBook({ ...n, pos: { ch: 0, t: 0 } }); play(); } else if (state.job && p.i < p.n) { waiting = { key: p.key, i: p.i + 1 }; say(t('A próxima parte ainda está a converter. Começa sozinha quando estiver pronta.')); }
 }
 // analisador (onda CRT): ligado ao <audio> na primeira reprodução (precisa de um gesto do utilizador)
 export function getAnalyser() {
@@ -242,66 +248,113 @@ export function sampleVoices() { set({ sampleQ: ['male'] }); preview(SAMPLE_TEXT
 function nextSample() { const q = state.sampleQ; if (!q.length) return false; set({ sampleQ: q.slice(1) }); setTimeout(() => preview(SAMPLE_TEXT, q[0], true), 500); return true; }
 
 // ---------- conversão ----------
-let pollT = null;
+const PART = 100000; // letras por parte (~1h45 de áudio): livros grandes vão por partes, e cada parte pronta fica logo guardada
+export function splitParts(chapters, max = PART) {
+  const out = []; let cur = []; let n = 0;
+  const push = (c) => { if (cur.length && n + c.text.length > max) { out.push(cur); cur = []; n = 0; } cur.push(c); n += c.text.length; };
+  for (const c of chapters) {
+    let rest = c.text; let k = 1;
+    while (rest.length > max) { // capítulo maior do que uma parte: corta num parágrafo, numa frase ou, em último caso, num espaço
+      const cut = ['\n', '. ', ' '].map((x) => rest.lastIndexOf(x, max - 1) + 1).find((x) => x > max / 2) || max;
+      push({ title: `${c.title || ''} (${k++})`.trim(), text: rest.slice(0, cut) }); rest = rest.slice(cut);
+    }
+    if (rest.trim()) push(k > 1 ? { title: `${c.title || ''} (${k})`.trim(), text: rest } : c);
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+// impressão digital do texto: converter outra vez o mesmo livro só faz as partes que faltam
+const textKey = (chs) => { let h = 5381; for (const c of chs) for (let i = 0; i < c.text.length; i++) h = (h * 33 ^ c.text.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+let run = 0; // número da conversão atual: cancelar ou começar outra muda-o, e a anterior pára no próximo passo
+let waiting = null; // { key, i }: acabou de se ouvir uma parte e a seguinte ainda está a converter
+const dropJob = (j) => (j?.id && j.base ? fetch(`${j.base}/cancel/${j.id}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {}) : null);
+/** Uma tarefa no servidor, do pedido ao ficheiro: { blob, manifest }. label = progresso das partes ("Parte 2/8"); my = número da conversão */
+async function runJob(base, body, label, my) {
+  const check = () => { if (my !== run) throw new Error('cancel'); };
+  const r = await fetch(`${base}/tts/job`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (my !== run) { dropJob({ base, id: j.job_id }); check(); }
+  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `HTTP ${r.status}`);
+  save('tape_job', { base, id: j.job_id }); // se a app fechar a meio, a próxima conversão liberta o servidor
+  set({ job: { ...state.job, id: j.job_id } });
+  const s = await new Promise((res, rej) => {
+    const tick = async () => {
+      if (my !== run) { rej(new Error('cancel')); return; }
+      try {
+        const q = await fetch(`${base}/status/${j.job_id}`, { cache: 'no-store' });
+        const st = await q.json().catch(() => ({}));
+        if (my !== run) { rej(new Error('cancel')); return; }
+        if (q.status === 404) { rej(new Error(t('o servidor já não tem esta tarefa'))); return; }
+        if (st.status === 'error') { rej(new Error(st.error || 'erro')); return; }
+        if (q.ok) set({ job: { ...state.job, pct: label.from + (st.pct || 0) * label.share, phase: label.text + (st.phase || ''), detail: st.detail || '' } });
+        if (st.status === 'done') { res(st); return; }
+      } catch { /* rede a falhar: tenta outra vez */ }
+      setTimeout(tick, 1200);
+    };
+    tick();
+  });
+  set({ job: { ...state.job, phase: label.text + t('A descarregar…') } });
+  const d = await fetch(`${base}/download/${j.job_id}`); if (!d.ok) throw new Error(`HTTP ${d.status}`);
+  const blob = await d.blob(); check(); save('tape_job', null);
+  return { blob, manifest: s.manifest || {} };
+}
 export async function convert({ title, chapters }) {
   if (state.job) { say(t('Já há uma conversão em curso.')); return; }
   const chs = (chapters || []).filter((c) => c.text?.trim()); if (!chs.length) { say(t('Escreve um texto ou carrega um PDF primeiro.')); return; }
   stopAll(); persist();
   const name = (title || chs[0].title || 'Audiobook').slice(0, 120);
   const eng = await pickEngine(); set({ engine: eng.kind });
-  const voice = eng.voiceId || state.voice;
-  const id = `b${Date.now().toString(36)}`;
+  const voice = eng.voiceId || state.voice; const created = Date.now();
+  const id = `b${created.toString(36)}`;
+  const saveForDevice = () => saveBook({ id, title: name, created, kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
   if (eng.kind === 'browser') { // sem servidor: guarda o texto e lê com a voz do aparelho
-    const book = await saveBook({ id, title: name, created: Date.now(), kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
+    const book = await saveForDevice();
     led('synth', 'done'); led('ready', 'done'); say(t('Guardado na audioteca. Vai ser lido pela voz do aparelho (offline).'));
     await openBook(book); return;
   }
   led('synth', 'on'); led('ready', 'off');
+  const parts = splitParts(chs); const many = parts.length > 1;
+  const key = many ? [textKey(chs), voice, state.format, state.quality, state.stereo ? 2 : 1].join('-') : '';
+  const my = ++run; waiting = null;
+  set({ job: { id: '', base: eng.base, pct: 0, phase: t('A preparar…'), title: name, chapters: chs } });
+  let saved = 0;
   try {
-    const body = { title: name, voice: eng.voiceId, speed: NARRATION_SPEED, read_titles: true, format: state.format, bitrate: state.quality === 'hq' ? 128 : 64, channels: state.stereo ? 2 : 1, chapters: chs };
-    const r = await fetch(`${eng.base}/tts/job`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.detail || `HTTP ${r.status}`);
-    set({ job: { id: j.job_id, base: eng.base, pct: 0, phase: t('A preparar…'), title: name, chapters: chs } });
-    await new Promise((res, rej) => {
-      const tick = async () => {
-        if (!state.job) { rej(new Error('cancel')); return; }
-        try {
-          const s = await (await fetch(`${eng.base}/status/${j.job_id}`, { cache: 'no-store' })).json();
-          if (s.status === 'error') { rej(new Error(s.error || 'erro')); return; }
-          set({ job: { ...state.job, pct: s.pct || 0, phase: s.phase || '', detail: s.detail || '' } });
-          if (s.status === 'done') { res(s); return; }
-        } catch { /* rede a falhar: tenta outra vez */ }
-        pollT = setTimeout(tick, 1200);
-      };
-      tick();
-    }).then(async (s) => {
-      set({ job: { ...state.job, pct: 99, phase: t('A descarregar…') } });
-      const blob = await (await fetch(`${eng.base}/download/${j.job_id}`)).blob();
-      const m = s.manifest || {};
-      const book = await saveBook({ id, title: name, created: Date.now(), kind: 'audio', engine: eng.kind, voice, format: m.format || state.format,
-        chapters: m.chapters || [{ title: name, start: 0 }], duration: m.duration || 0, size: blob.size, pos: { ch: 0, t: 0 } }, blob);
-      set({ job: null }); led('synth', 'done'); led('ready', 'done'); say(t('Audiobook pronto e guardado na audioteca.'));
-      await openBook(book);
-    });
+    await dropJob(load('tape_job', null)); save('tape_job', null);
+    if (my !== run) throw new Error('cancel');
+    const have = many ? (await listBooks()).filter((b) => b.part?.key === key).map((b) => b.part.i) : [];
+    for (const [k, part] of parts.entries()) {
+      const i = k + 1; if (have.includes(i)) { saved++; continue; }
+      const full = many ? `${name} · ${i}/${parts.length}` : name;
+      const { blob, manifest: m } = await runJob(eng.base, { title: full, voice: eng.voiceId, speed: NARRATION_SPEED, read_titles: true, format: state.format, bitrate: state.quality === 'hq' ? 128 : 64, channels: state.stereo ? 2 : 1, chapters: part },
+        { text: many ? `${t('Parte')} ${i}/${parts.length} · ` : '', from: (k / parts.length) * 100, share: 1 / parts.length }, my);
+      // created decrescente: a parte 1 fica em cima na audioteca
+      const book = await saveBook({ id: many ? `${id}-${i}` : id, title: full, created: created - k, kind: 'audio', engine: eng.kind, voice, format: m.format || state.format, ...(many ? { part: { key, i, n: parts.length } } : {}),
+        chapters: m.chapters || [{ title: full, start: 0 }], duration: m.duration || 0, size: blob.size, pos: { ch: 0, t: 0 } }, blob);
+      const resume = waiting?.key === key && waiting.i === i && !state.isPlaying; saved++;
+      if (resume) { waiting = null; await openBook(book); play(); } else if (saved === 1 && !state.isPlaying) { led('ready', 'done'); if (i < parts.length) say(t('A parte 1 já pode ser ouvida. O resto continua a converter.')); await openBook(book); } // sem interromper o que estiver a tocar
+    }
+    set({ job: null }); led('synth', 'done'); led('ready', 'done'); say(t('Audiobook pronto e guardado na audioteca.'));
   } catch (e) {
-    clearTimeout(pollT); const was = state.job; set({ job: null });
-    if (e.message === 'cancel') { led('synth', 'off'); return; }
-    led('synth', 'error'); say(`${t('Conversão falhou')}: ${e.message}`, true);
-    if (!was) { // o servidor recusou logo: guarda para a voz do aparelho
-      const book = await saveBook({ id, title: name, created: Date.now(), kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
-      say(t('Servidor indisponível: guardado para ler com a voz do aparelho.'), true); led('ready', 'done'); await openBook(book);
+    if (my !== run) return; // cancelada: o ecrã já foi tratado
+    const started = state.job?.id; set({ job: null }); waiting = null;
+    led('synth', 'error'); const why = e.message.replace(/\.$/, '');
+    if (saved) say(t('Parou na parte {i} de {n}: {e}. As partes prontas estão na audioteca; converte outra vez para continuar.', { i: saved + 1, n: parts.length, e: why }), true);
+    else if (started) say(`${t('Conversão falhou')}: ${e.message}`, true);
+    else { // o servidor recusou logo: guarda para a voz do aparelho
+      const book = await saveForDevice();
+      led('ready', 'done'); await openBook(book); say(t('O servidor não converteu ({e}). Guardado para ler com a voz do aparelho.', { e: why }), true);
     }
   }
 }
 export async function cancelJob() {
-  const j = state.job; if (!j) return; clearTimeout(pollT); set({ job: null }); led('synth', 'off');
-  try { await fetch(`${j.base}/cancel/${j.id}`, { method: 'POST' }); } catch { /* */ }
+  const j = state.job; if (!j) return; run++; waiting = null; save('tape_job', null); set({ job: null }); led('synth', 'off');
+  await dropJob(j);
   say(t('Conversão cancelada.'));
 }
 export const setLed = led;
 export const openLib = (v = true) => set({ lib: v });
 
 // ---------- ao sair do ecrã ----------
-export function teardown() { stopAll(); clearTimeout(pollT); try { window.dispatchEvent(new CustomEvent('pb-now-playing', { detail: { kind: 'tape', clear: true } })); } catch { /* */ } }
+export function teardown() { stopAll(); try { window.dispatchEvent(new CustomEvent('pb-now-playing', { detail: { kind: 'tape', clear: true } })); } catch { /* */ } }
 // pausa em segundo plano? Não: o leitor continua (é um audiobook). Só os efeitos visuais param (ver TapeFx).

@@ -5,7 +5,7 @@ import { getBindings, CONTROLS_CHANGED } from '@/game/roms/bindings';
 import { getGame } from '@/game/gameRemote';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, Menu } from 'lucide-react';
+import { X, Menu, LifeBuoy } from 'lucide-react';
 import { usePipBoySound } from '@/usePipBoySound';
 import { useRadioRemote } from '@/audio/radioRemote';
 import { t } from '@/i18n';
@@ -42,13 +42,15 @@ function useFabSlot() {
   return pos;
 }
 
+// Fichas de emergência: sempre no topo da navegação, por cima do Painel (abre o Manual já nas fichas)
+const CAMPO = { id: 'campo', label: 'CAMPO RÁPIDO', icon: LifeBuoy, run: (_c, api) => api.navigate('/manual', { state: { campo: 1 } }) };
 // Abas sem ferramentas (ex.: Painel): o menu ≡ navega entre os separadores visíveis
-const navItems = (tabs, activeId) => tabs.map((tab) => ({
+const navItems = (tabs, activeId) => [CAMPO, ...tabs.map((tab) => ({
   id: tab.id, label: tab.label, icon: tab.icon,
   isActive: () => tab.id === activeId,
   dot: () => !!tab.alert,
   run: (_c, api) => api.navigate(tab.path),
-}));
+}))];
 
 // Montado de novo em cada aba (key = id): o hook de estado da aba corre só enquanto ela está ativa
 function TabScope({ config, open, onToggle, api, tabs, globalAlert }) {

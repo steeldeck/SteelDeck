@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { importFile, requestOpen } from '@/lib/kb';
 import { BookOpen, ArrowLeft, Upload } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-const covPdf = './alloy/covers/pdf.webp'; const covMp3 = './alloy/covers/mp3.webp'; const covMp4 = './alloy/covers/mp4.webp'; const covMorse = './alloy/covers/morse.webp'; const covTape = './alloy/covers/tape.webp'; const covImg = './alloy/covers/imgpdf.webp';
+const covPdf = './alloy/covers/pdf.webp'; const covMp3 = './alloy/covers/mp3.webp'; const covMp4 = './alloy/covers/mp4.webp'; const covMorse = './alloy/covers/morse.webp'; const covTape = './alloy/covers/tape.webp'; const covImg = './alloy/covers/imgpdf.webp'; const covCalc = './alloy/covers/calc.webp';
 
 const GOLD = '#D4AF37'; const GOLD2 = '#C89B3C';
 const card = { background: 'rgb(var(--cd) / 0.55)', border: '1px solid rgb(var(--c) / 0.18)' };
@@ -128,6 +128,7 @@ const SparkM = React.lazy(() => import('@/alloy/SparkM'));
 const SteelAcademic = React.lazy(() => import('@/alloy/SteelAcademic'));
 const TapePB = React.lazy(() => import('@/tape/TapePB'));
 const ImgPdf = React.lazy(() => import('@/alloy/ImgPdf')); // Imagem para PDF // Tape-pB (PDF & texto → audiobook): chunk próprio
+const Calculadoras = React.lazy(() => import('@/alloy/calc/Calculadoras')); // Calculadoras de campo
 let morseMod = null; const morse = () => (morseMod ||= import('@/alloy/morseStore').catch((e) => { morseMod = null; throw e; }));
 const Loading = () => <p className="p-6 text-center text-[11px] uppercase tracking-widest animate-pulse" style={{ color: 'rgb(var(--c))' }}>{t('A carregar…')}</p>;
 
@@ -210,6 +211,7 @@ const MODULES = [
   { id: 'mp4', cover: covMp4, tag: 'Conversor de vídeo', title: 'URL to MP4', sub: 'EXTRAÇÃO DE VÍDEO • MP4 HD • 1080P', desc: 'Baixa e converte links de vídeo da web em arquivos MP4 compactados para visualização offline.', ver: 'v1.1', act: 'Converter' },
   { id: 'morse', cover: covMorse, tag: 'Código Morse & sinais', title: 'Text in Morse', sub: 'SPARK-M ENGINE • SINAL S.O.S • TELEGRAFIA', desc: 'Codifica texto corrido em Código Morse. Integração com manipulador manual, emissor de luz e áudio de emergência.', ver: 'v2.0', act: 'Transmitir' },
   { id: 'tape', cover: covTape, tag: 'Conversor de audiobook', title: 'Tape-pB', sub: 'PDF & TEXTO → AUDIOBOOK • MODO BUNKER • OFFLINE', desc: 'Transforma PDF e texto em audiobooks com voz PT-PT. Funciona no PC de casa, no servidor ou só no aparelho, sem internet.', ver: 'v1.0', act: 'Converter' },
+  { id: 'calc', cover: covCalc, tag: 'Calculadora tática', title: 'Calculadoras de campo', sub: 'ÁGUA • BATERIA • RAÇÃO • RÁDIO • OFFLINE', desc: 'Doses para tratar água, autonomia de baterias, rações, conversão de unidades e alcance de rádio, com a fórmula à vista.', ver: 'v1.0', act: 'Calcular' },
 ];
 const MOD_DATE = '15/12/2026';
 const RIVET = { width: 7, height: 7, borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #9a9a9a, #3a3a3a 70%)', boxShadow: '0 0 0 1px #00000088' };
@@ -262,8 +264,8 @@ function Hub({ open }) {
               <img src={m.cover} alt="" width={240} height={240} className="shrink-0 rounded-sm self-center" style={{ width: 'clamp(92px, 26vw, 150px)', height: 'auto', aspectRatio: '1', boxShadow: '0 4px 12px rgb(0 0 0 / 0.5)' }} />
               <span className="flex-1 min-w-0 flex flex-col">
                 <span className="self-start text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 mb-1 rounded-sm" style={{ background: 'rgb(var(--c))', color: 'rgb(var(--cb))' }}>{t(m.tag)}</span>
-                <span className="ttl text-lg font-bold leading-tight" style={{ color: 'rgb(var(--c))' }}>{m.title}</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider truncate">{m.sub}</span>
+                <span className="ttl text-lg font-bold leading-tight" style={{ color: 'rgb(var(--c))' }}>{t(m.title)}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider truncate">{t(m.sub)}</span>
                 <span className="text-[11px] mt-1 leading-snug" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t(m.desc)}</span>
                 <span className="mt-auto pt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-wider">
                   <span className="opacity-70">{m.ver}</span><span>•</span><span className="font-bold">{t('Pronto')}</span><span>•</span>
@@ -284,7 +286,7 @@ export default function AlloyTab() {
   const go = useNavigate();
   const loc = useLocation();
   const m = new URLSearchParams(loc.search).get('m');
-  const mod = ['pdf', 'mp3', 'mp4', 'morse', 'academy', 'tape', 'img'].includes(m) ? m : null;
+  const mod = ['pdf', 'mp3', 'mp4', 'morse', 'academy', 'tape', 'img', 'calc'].includes(m) ? m : null;
   const inMorse = mod === 'morse' || mod === 'academy';
   // ao sair do Spark-M/Academia: lanterna, câmara, som e emissões desligam-se
   useEffect(() => (inMorse ? () => { morse().then((x) => x.stopAll()).catch(() => {}); } : undefined), [inMorse]);
@@ -307,6 +309,8 @@ export default function AlloyTab() {
         <React.Suspense fallback={<Loading />}><TapePB onBack={back} /></React.Suspense>
       ) : mod === 'img' ? (
         <React.Suspense fallback={<Loading />}><ImgPdf onBack={back} /></React.Suspense>
+      ) : mod === 'calc' ? (
+        <React.Suspense fallback={<Loading />}><Calculadoras onBack={back} /></React.Suspense>
       ) : <Converter key={mod} initFormat={mod} initFile={picked} onBack={back} />}
       <input ref={videoRef} type="file" accept="video/*,.mkv,.mov,.mp4,.webm" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) extractAudio(x); }} />
       <input ref={studioRef} type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) setStudio(fs); }} />

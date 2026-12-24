@@ -435,6 +435,7 @@ export async function fetchDashboard() {
   ].sort((a, b) => b.severity - a.severity).slice(0, 5);
   const when = n?.generated ? new Date(n.generated).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
   return {
+    generated: n?.generated || null, // hora a que as notícias foram recolhidas (null: notícias indisponíveis)
     war_risk, geopolitical_tension, natural_disaster_risk, economic_instability, cyber_risk, strike_index, global_threat_level, critical_events,
     daily: dailyItems({ n, cat, wx, noticias, strikes: n?.strikes ? cleanStrikes(n.strikes, n.lang) : null }), // resumo diário por aba (filtrado por hoje no ecrã)
     summary: `${tr('Índices calculados automaticamente, não são uma avaliação oficial.')} ${n ? tr('Baseados em {t} notícias de jornais portugueses ({w} sobre conflitos, {e} sobre economia, {c} sobre ciberataques), recolhidas em {when}', { t: c.total, w: c.war, e: c.econ, c: cyberRisk ? cyberRisk.n7 : c.cyber, when }) : tr('Notícias indisponíveis')}${cat ? tr(', e em {n} alertas do GDACS e do USGS.', { n: cats.length }) : '.'}`,

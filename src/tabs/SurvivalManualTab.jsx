@@ -1,6 +1,7 @@
 import React from 'react';
 import { Shield } from 'lucide-react';
 import DocLibrary from '../pipboy/DocLibrary';
+import CampoRapido from '../campo/CampoRapido';
 import { t } from '@/i18n';
 import { useCountry } from '@/geo/country';
 import { emergencyNumber } from '@/geo/emergency';
@@ -15,6 +16,8 @@ export default function SurvivalManualTab() {
           {t('Manual de Sobrevivência Tático')}
         </h2>
       </div>
+
+      <CampoRapido />
 
       <div className="p-3 rounded-sm mb-4" style={{ background: '#ffaa0011', border: '1px solid #ffaa0033' }}>
         <p className="text-[10px] uppercase tracking-wider" style={{ color: '#ffaa0099' }}>

@@ -120,9 +120,10 @@ export function detectCountry({ askGps = false } = {}) {
     }
     // 2) IP
     try { const r = await ipCountry(); commit({ ...r, source: 'ip' }); return state; } catch { /* sem rede ou serviço em baixo */ }
-    // 3) idioma do sistema (mantém o país já conhecido se for o mesmo, para não perder as coordenadas)
+    // 3) idioma do sistema, só se o país nunca foi detetado por GPS ou IP: sem rede, um telemóvel em inglês
+    //    não pode trocar Portugal por EUA (e o 112 por 911)
     const lc = localeCountry();
-    if (state.code && (!lc || lc === state.code)) { set({ status: 'ready' }); return state; }
+    if (state.code && (state.source !== 'locale' || !lc || lc === state.code)) { set({ status: 'ready' }); return state; }
     if (lc) { commit({ code: lc, city: '', lat: null, lon: null, source: 'locale' }); return state; }
     set({ status: 'ready', error: 'Não foi possível saber o país (sem GPS, sem rede e sem região no telemóvel).' });
     return state;

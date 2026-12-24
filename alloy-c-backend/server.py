@@ -686,7 +686,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-24.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-24.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1425,6 +1425,7 @@ class TtsPreviewReq(BaseModel):
 async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
     job = JOBS[job_id]
     d = job["dir"]
+    tasks: dict = {}
     try:
         chapters = [c for c in req.chapters if c.text.strip()]
         plans = []
@@ -1440,6 +1441,9 @@ async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
         pp = max(0.0, min(3.0, req.pause_paragraph)); pc = max(0.0, min(6.0, req.pause_chapter))
         raw_path = os.path.join(d, "livro.raw")
         sr_all = None; frames = 0; ch_meta = []
+        # vozes online: pede 4 blocos de cada vez (a espera é da internet, não do processador); as locais, um de cada vez
+        flat = [(txt, os.path.join(d, f"b{ci:03d}_{bi:04d}")) for ci, plan in enumerate(plans) for bi, (_, txt) in enumerate(plan)]
+        ahead = 4 if voice["engine"] == "edge" else 1
         with open(raw_path, "wb") as fo:
             for ci, (c, plan) in enumerate(zip(chapters, plans)):
                 start = frames
@@ -1447,7 +1451,10 @@ async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
                     if job.get("cancel"):
                         return
                     setp(job, 2 + done / total * 86, f"Síntese capítulo {ci + 1}/{len(chapters)}", c.title or "")
-                    f = await synth_block(job, voice, txt, os.path.join(d, f"b{ci:03d}_{bi:04d}"), req.speed)
+                    for k in range(done, min(done + ahead, len(flat))):
+                        if k not in tasks:
+                            tasks[k] = asyncio.create_task(synth_block(job, voice, *flat[k], req.speed))
+                    f = await tasks.pop(done)
                     a, sr = await to_pcm(job, f); os.remove(f)
                     sr_all = sr_all or sr
                     a = fade(trim(a, sr), sr)
@@ -1494,6 +1501,9 @@ async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
     except Exception as e:  # noqa: BLE001
         job.update(status="error", error=str(e) or "Falha na síntese.", done_at=time.time())
     finally:
+        for x in tasks.values():
+            x.cancel()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
         if TTS_ACTIVE.get(job.get("ip")) == job_id:
             TTS_ACTIVE.pop(job.get("ip"), None)
 

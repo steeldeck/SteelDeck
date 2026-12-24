@@ -9,7 +9,7 @@ export function createHotbarApi({ setOpen, navigate, playSelect }) {
     close,
     later,
     playSelect,
-    navigate: (path) => { close(); navigate(path); },
+    navigate: (path, opts) => { close(); navigate(path, opts); },
     focus: (id, ms = 150) => later(() => focusCard(id), ms),
     goSection: (id) => { close(); later(() => focusCard(id), 150); },
     scrollTo: (elementId) => later(() => document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150),

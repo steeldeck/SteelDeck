@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
+import { base44, IS_ARTIFACT } from '@/api/base44Client';
 import { motion } from 'framer-motion';
 import { Loader2, Shield, Skull, AlertTriangle, Globe, TrendingUp } from 'lucide-react';
 import PipBoyHero from '../pipboy/PipBoyHero';
 import { alpha } from '../theme';
-import { t, locale } from '@/i18n';
+import { t } from '@/i18n';
 import { useVisibleTabs } from '@/components/HotBar/config/tabs';
 import { pickToday } from '@/api/dailySummary';
 import { setTabAlert } from '@/tabAlerts';
@@ -16,6 +16,7 @@ export default function DashboardTab({ onThreatLevelChange }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [failed, setFailed] = useState(false); // a última atualização falhou
 
   const fetchOverview = async () => {
     try {
@@ -32,7 +33,7 @@ export default function DashboardTab({ onThreatLevelChange }) {
 
       setLoading(true);
       setError(null);
-      const result = await base44.integrations.Core.InvokeLLM({
+      let result = await base44.integrations.Core.InvokeLLM({
         prompt: `Analisa a situação global atual e fornece indicadores de ameaça. Data: ${new Date().toISOString().split('T')[0]}.
 
 Avalia de 1-10:
@@ -71,17 +72,21 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
         }
       });
       
+      if (IS_ARTIFACT) result = { ...result, generated: new Date().toISOString() }; // simulação feita agora
+      // sem as notícias os índices saem a zero: fica o que estava guardado
+      if (!result.generated && localStorage.getItem('dashboard_cache')) throw new Error(t('Erro ao carregar dados'));
       setData(result);
       if (onThreatLevelChange) onThreatLevelChange(result.global_threat_level || 0);
       
       // Cache the data
-      localStorage.setItem('dashboard_cache', JSON.stringify({
+      if (result.generated) localStorage.setItem('dashboard_cache', JSON.stringify({
         data: result,
         timestamp: Date.now()
       }));
       
       setLoading(false);
       setIsOffline(false);
+      setFailed(!result.generated);
     } catch (err) {
       // Try to load from cache on error
       const cached = localStorage.getItem('dashboard_cache');
@@ -89,7 +94,8 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
         const cachedData = JSON.parse(cached);
         setData(cachedData.data);
         if (onThreatLevelChange) onThreatLevelChange(cachedData.data.global_threat_level || 0);
-        setIsOffline(true);
+        setIsOffline(!navigator.onLine);
+        setFailed(true);
       } else {
         setError(err.message || t('Erro ao carregar dados'));
       }
@@ -176,20 +182,8 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
 
   return (
     <div className="p-4">
-      {/* Offline Indicator */}
-      {isOffline && (
-        <div className="mb-4 p-3 rounded-sm flex items-center gap-2" style={{ 
-          background: '#ff660022', 
-          border: '1px solid #ff660044' 
-        }}>
-          <AlertTriangle size={14} style={{ color: '#ff6600' }} />
-          <span className="text-xs" style={{ color: '#ff6600cc' }}>
-            {t('Modo Offline - Dados em cache do')}{' '}{data && localStorage.getItem('dashboard_cache') ? 
-              new Date(JSON.parse(localStorage.getItem('dashboard_cache')).timestamp).toLocaleString(locale()) : t('último carregamento')}
-          </span>
-        </div>
-      )}
-      
+      <DataAge generated={data?.generated} offline={isOffline} failed={failed} />
+
       <PipBoyHero data={data} />
 
       {/* A Instabilidade Económica passou para o seu próprio separador; aqui fica só o resumo */}
@@ -231,6 +225,33 @@ Inclui também os 5 eventos/ameaças mais críticos no momento.`,
         </div>
       )}
     </div>
+  );
+}
+
+// IDADE DOS DADOS: conta desde que foram gerados (campo generated do news.json), não desde que chegaram ao telemóvel.
+function ago(min) {
+  if (min < 60) return t('há {n} min', { n: Math.max(1, Math.floor(min)) });
+  if (min <= 1440) return t('há {n} h', { n: Math.floor(min / 60) });
+  const n = Math.floor(min / 1440);
+  return n === 1 ? t('há 1 dia') : t('há {n} dias', { n });
+}
+function DataAge({ generated, offline, failed }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(id); }, []);
+  const min = (Date.now() - Date.parse(generated)) / 60000; // NaN: dados guardados por versões sem hora de geração
+  const age = Number.isNaN(min) ? '' : ago(min);
+  const problem = offline ? t('Sem internet') : failed ? t('Erro ao atualizar') : null;
+  if (!problem && !age) return null; // rede acabada de voltar, com dados sem hora: espera pela resposta
+  const dot = offline ? 'bg-[#888888]'
+    : failed || min > 1440 ? 'bg-[#ff6600]'
+    : min > 90 ? 'bg-[#888888]'
+    : 'bg-[rgb(var(--c))] animate-pulse motion-reduce:animate-none';
+  // cores por classe: em style, os temas (themeDark/themeLight.css) trocam-nas por outras
+  return (
+    <p className="flex items-center gap-2 py-3 text-sm font-normal uppercase text-[rgb(var(--c))]">
+      <span aria-hidden="true" className={`shrink-0 w-2 h-2 rounded-full ${dot}`} />
+      <span>{problem ? `${problem}${age && ` (${age})`}` : t('Atualizado {x}', { x: age })}</span>
+    </p>
   );
 }
 

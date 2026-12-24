@@ -1,0 +1,3 @@
+# Notas de Instrutor
+
+Só este funcionário lê este ficheiro. O fundador e o Coordenador podem escrever aqui.
