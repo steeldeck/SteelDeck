@@ -1,4 +1,4 @@
-// SteelCine+ — vídeos guardados no PC de casa (alloy-c-backend/local). A sessão fica só em memória: ao fechar a app sai.
+// VaultCine — vídeos guardados no PC de casa (alloy-c-backend/local). A sessão fica só em memória: ao fechar a app sai.
 // Nome e senha são confirmados no PC; aqui não se guarda nenhum dos dois.
 import { findHome } from '@/alloy/backend';
 import { IS_ARTIFACT } from '@/api/base44Client';
@@ -37,6 +37,8 @@ export async function login(name, password) {
 export async function setAccess(name, password, current = '') { const r = await call('/cine/access', { name, password, current }); token = r.token; return r; }
 export async function logout() { const had = token; if (had) await call('/cine/logout', {}).catch(() => {}); token = ''; }
 export const listVideos = (refresh = false) => call(`/cine/list${refresh ? '?refresh=true' : ''}`);
+/** Endereço da capa de um vídeo (já vem assinado na lista); '' sem capa. */
+export const coverUrl = (path) => (path && base ? base + path : '');
 export async function streamUrl(id) { if (DEMO) return './demo/steelcine.webm'; const r = await call(`/cine/link/${id}`); return base + r.path; }
 
 /** Legendas de um vídeo: ficheiros ao lado dele e as que vêm dentro do próprio vídeo (português primeiro). */
@@ -60,6 +62,17 @@ export function savePos(id, pos, dur) {
 
 // ---------- simulação (só no claude.ai; esquece tudo ao recarregar) ----------
 let acc = null;
+const demoVideos = () => {
+  const many = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
+  const F = {
+    'Disney Collection 1937-2008': many(126, (i) => `Clássico ${i}.mp4`),
+    'Five Nights at Freddy\'s': ['Five Nights at Freddy\'s (2023).mp4', 'Five Nights at Freddy\'s 2 (2025).mp4'],
+    'Fallout.2024.S01': many(8, (i) => `Fallout.2024.S01E0${i}.mkv`), 'Fallout.S02': many(8, (i) => `Fallout - S02E0${i}.mp4`),
+    'Harry Potter All Movies Collection (2001-2011)': many(8, (i) => `${i}. Harry Potter.mkv`),
+    'The Last of Us - Temporada 1': many(10, (i) => `The Last of Us - S01E${String(i - 1).padStart(2, '0')}.mp4`), 'The Last of Us - Temporada 2': many(7, (i) => `The Last of Us - S02E0${i}.mp4`),
+  };
+  return Object.entries(F).flatMap(([folder, names], a) => names.map((name, b) => ({ id: `demo${a}-${b}`, name, folder, size: 1.4e9, subs: [] })));
+};
 async function demo(path, b) {
   await new Promise((r) => setTimeout(r, 250));
   const same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
@@ -74,7 +87,7 @@ async function demo(path, b) {
     if (/admin/i.test(b.password) || same(b.password, b.name)) throw err(t('Escolhe outra senha: não pode ter «admin» nem ser igual ao nome.'), 400);
     acc = { name: b.name, password: b.password }; return { token: 'demo', name: b.name };
   }
-  if (path.startsWith('/cine/list')) return { name: acc?.name, missing: [], videos: ['Exemplo 01.mp4', 'Exemplo 02.mp4'].map((name, i) => ({ id: `demo${i}`, name, folder: 'Exemplos', size: 1.4e9, subs: [] })) };
+  if (path.startsWith('/cine/list')) return { name: acc?.name, missing: [], videos: demoVideos() };
   if (path.startsWith('/cine/tracks')) return { hash: '', tracks: [{ index: 1, lang: 'pt-PT', label: 'Português (Portugal)' }, { index: 2, lang: 'pt-BR', label: 'Português (Brasil)' }, { index: 3, lang: 'en', label: 'Inglês' }] };
   if (path.startsWith('/cine/track/')) return `WEBVTT\n\n00:00.500 --> 00:30.000\n${['Legenda de teste em português de Portugal', 'Legenda de teste em português do Brasil', 'Test subtitles in English'][path.slice(-1) - 1]}\n`;
   if (path === '/cine/logout') return {};

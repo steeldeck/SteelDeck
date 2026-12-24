@@ -686,7 +686,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-22.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-24.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1684,6 +1684,8 @@ CINE_FIRST = ("Mr.Steel", "admin")
 CINE_EXT = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
             ".mov": "video/quicktime", ".ogv": "video/ogg", ".avi": "video/x-msvideo", ".ts": "video/mp2t", ".3gp": "video/3gpp"}
 CINE_SUBS = (".srt", ".vtt", ".ass", ".ssa")
+CINE_IMG = (".jpg", ".jpeg", ".png", ".webp")
+CINE_COVER = ("capa", "cover", "poster", "folder")
 CINE_SESSION = 30 * 86400   # sessão
 CINE_LINK = 12 * 3600       # link de um vídeo
 CINE_LOCK = threading.Lock()
@@ -1852,6 +1854,9 @@ def _cine_scan(force: bool = False) -> dict:
         for cur, dirs, files in os.walk(base):
             dirs[:] = [d for d in dirs if not d.startswith((".", "$"))]
             subs = [f for f in files if f.lower().endswith(CINE_SUBS)]
+            imgs = {os.path.splitext(f)[0].lower(): os.path.join(cur, f) for f in sorted(files, reverse=True) if f.lower().endswith(CINE_IMG) and not f.startswith(".")}
+            # capa da pasta: capa/cover/poster/folder; senão a primeira imagem (na pasta principal não: pode ter cartazes soltos)
+            cover = next((imgs[n] for n in CINE_COVER if n in imgs), None) or (imgs[min(imgs)] if imgs and cur != base else None)
             for f in files:
                 stem, ext = os.path.splitext(f)
                 path = os.path.join(cur, f)
@@ -1870,7 +1875,8 @@ def _cine_scan(force: bool = False) -> dict:
                 folder = os.path.dirname(rel).replace(os.sep, " / ") or os.path.basename(base) or base
                 mine = sorted(s for s in subs if os.path.splitext(s)[0].lower() == stem.lower() or s.lower().startswith(stem.lower() + "."))
                 items[hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:20]] = {
-                    "path": path, "name": f, "folder": folder, "size": size, "type": CINE_EXT[ext.lower()], "subs": mine}
+                    "path": path, "name": f, "folder": folder, "size": size, "type": CINE_EXT[ext.lower()], "subs": mine,
+                    "cover": imgs.get(stem.lower()) or cover, "own": stem.lower() in imgs}
     _cine_cache.update(at=time.time(), items=items)
     return items
 
@@ -1891,8 +1897,43 @@ def cine_list(request: Request, refresh: bool = False):
     st = _cine_auth(request)
     items = _cine_scan(refresh)
     missing = [os.path.basename(d.rstrip("\\/")) or d for d in CINE_DIRS if not os.path.isdir(d)]
+    exp = (int(time.time()) // 86400 + 2) * 86400   # o mesmo endereço o dia todo: o browser não volta a descarregar as capas
     return {"name": st["name"], "missing": missing,
-            "videos": [{"id": k, "name": v["name"], "folder": v["folder"], "size": v["size"], "subs": v["subs"]} for k, v in items.items()]}
+            "videos": [{"id": k, "name": v["name"], "folder": v["folder"], "size": v["size"], "subs": v["subs"],
+                        **({"cover": f"/cine/cover/{k}/{exp}/{_cine_sig(st, 'capa:' + k, exp)}", "own": v["own"]} if v["cover"] else {})} for k, v in items.items()]}
+
+
+_cine_cover_cache: dict = {}   # imagem+data -> jpeg pequeno
+
+
+@app.get("/cine/cover/{vid}/{exp}/{sig}")
+def cine_cover(vid: str, exp: int, sig: str):
+    """Capa reduzida (300 px de largura). Endereço assinado: o <img> não consegue enviar a sessão."""
+    _cine_on()
+    st = _cine_load()
+    if not st or exp < time.time() or not _cine_same(sig, _cine_sig(st, "capa:" + vid, exp)):
+        raise HTTPException(403, "Link expirado.")
+    path = _cine_item(vid)["cover"]
+    try:
+        key = (path, os.path.getmtime(path)) if path else None
+    except OSError:
+        key = None
+    if not key:
+        raise HTTPException(404, "Sem capa.")
+    jpg = _cine_cover_cache.get(key)
+    if jpg is None:
+        try:
+            with _cine_ff:
+                jpg = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-vf", "scale='min(300,iw)':-2", "-frames:v", "1",
+                                      "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-"], capture_output=True, timeout=20, **NO_WINDOW).stdout
+        except (OSError, subprocess.SubprocessError):
+            jpg = b""
+        if not jpg:
+            raise HTTPException(404, "Sem capa.")
+        while len(_cine_cover_cache) >= 200:
+            _cine_cover_cache.pop(next(iter(_cine_cover_cache)), None)
+        _cine_cover_cache[key] = jpg
+    return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
 @app.get("/cine/link/{vid}")

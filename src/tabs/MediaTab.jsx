@@ -2,7 +2,7 @@
 // Estado: src/media/library.js (MP4), src/media/iptv.js (M3U), src/media/mediaUi.js (ecrã e ferramentas, partilhado com o menu ≡).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Link2, FolderOpen, MoreVertical, Play, ArrowLeft, Image as ImageIcon, Pencil, FolderPlus, Trash2, Search, Globe, RefreshCw, Check, X, Film, Loader2 } from 'lucide-react';
-import { useLib, loadLibrary, sortedFolders, folderVideos, addFiles, addFolderFromDirectory, canPickDir, renameFolder, removeFolder, setCategory, removeVideo, setCover, clearCover, saveProgress, videoUrl, fmtTime, fmtSize, durMin, mediaToast } from '@/media/library';
+import { useLib, loadLibrary, sortedFolders, folderVideos, addFiles, addFolderFromDirectory, canPickDir, renameFolder, removeFolder, setCategory, removeVideo, setCover, clearCover, saveProgress, videoUrl, fmtTime, fmtSize, durMin, mediaToast, MOBILE } from '@/media/library';
 import { useIptv, loadIptv, setM3uUrl, forgetLink, groupByKey, channelByKey, featuredGroups, markChannel, channelSources, IPTV_DEFAULT_URL } from '@/media/iptv';
 import { splitTitle } from '@/media/m3u';
 import { useUi, getUi, setUi, goHome, goBack, openFolder, playVideo, openCountries, openCountry, playChannel } from '@/media/mediaUi';
@@ -26,12 +26,15 @@ const listName = (u) => { const h = hostOf(u); if (/iptv-org/.test(h)) return 'I
 // seletor de ficheiros (tem de abrir no gesto do utilizador)
 export function pickVideos(folderId = null) {
   const i = document.createElement('input');
-  i.type = 'file'; i.multiple = true; i.accept = 'video/*,.mkv,.avi,.ts,.m4v,.mov';
-  i.onchange = () => { if (i.files?.length) addFiles(i.files, folderId).then((f) => { mediaToast(t('{n} vídeo(s) adicionados a {f}.', { n: i.files.length, f: f.name })); }).catch((e) => mediaToast(e.message, true)); };
+  i.type = 'file'; i.multiple = true; i.accept = 'video/*,image/*,.mkv,.avi,.ts,.m4v,.mov';
+  i.onchange = () => { if (i.files?.length) addFiles(i.files, folderId).then((r) => mediaToast(addedText(r))).catch((e) => mediaToast(e.message, true)); };
   i.click();
 }
+const addedText = ({ added, videos }) => (added.length === 1 ? t('Pasta {f} adicionada.', { f: added[0].name })
+  : added.length ? t('{n} pastas adicionadas.', { n: added.length })
+    : videos ? t('{n} vídeo(s) novos nas pastas que já tinhas.', { n: videos }) : t('Já tinhas estas pastas: nada de novo.'));
 export function addMp4Folder() {
-  if (canPickDir()) addFolderFromDirectory().then((f) => f && mediaToast(t('Pasta {f} adicionada.', { f: f.name }))).catch((e) => mediaToast(e.message, true));
+  if (canPickDir()) addFolderFromDirectory().then((r) => r && mediaToast(addedText(r))).catch((e) => mediaToast(e.message, true));
   else pickVideos(null);
 }
 function pickCover(folderId) {
@@ -126,7 +129,8 @@ function Home() {
               <FolderPlus size={34} /> {t('Adicionar pasta SteelCine+')}
             </button>
           </div>
-          {!canPickDir() && folders.length === 0 && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Escolhe os vídeos de uma série/pasta: são copiados para a app e ficam disponíveis offline.')}</p>}
+          {MOBILE && canPickDir() && <button type="button" onClick={() => pickVideos(null)} className="block text-left text-[11px] mt-2 py-2 underline decoration-dotted" style={{ color: 'rgb(var(--c) / 0.8)' }}>{t('A pasta não abre? Escolhe os vídeos e as capas (são copiados para a app)')}</button>}
+          {!canPickDir() && folders.length === 0 && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Escolhe os vídeos e as capas: são copiados para a app, separados por filme ou série, e ficam disponíveis offline.')}</p>}
           {cat !== 'all' && folders.length > 0 && !shown.length && <p className="text-[10px] mt-2" style={{ color: 'rgb(var(--c) / 0.7)' }}>{t('Nenhuma pasta nesta categoria. Usa ⋮ > Categoria numa pasta.')}</p>}
         </section>
       )}

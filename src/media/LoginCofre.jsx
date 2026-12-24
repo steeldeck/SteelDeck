@@ -1,4 +1,4 @@
-// SteelCine+ — entrada do cofre: a imagem inteira com os campos Id/Key por cima da claquete.
+// VaultCine — entrada do cofre: a imagem inteira com os campos Id/Key por cima da claquete.
 // As medidas do CSS estão em píxeis da imagem original e são multiplicadas por --u (escala no ecrã).
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '@/i18n';
@@ -35,7 +35,7 @@ export default function LoginCofre({ onLogin, onClose, error = '' }) {
       <img className="lc-fundo" src={img} alt="" />
       <div className="lc-principal">
         <div className="lc-cena">
-          <img className="lc-img" src={img} alt="SteelCine+" draggable="false" />
+          <img className="lc-img" src={img} alt="VaultCine" draggable="false" />
           <img className="lc-img lc-escuro" src={sombra} alt="" draggable="false" />
           <form className="lc-form" onSubmit={submit} onFocus={(e) => { if (e.target.matches('input')) setPerto(true); }} aria-busy={busy} autoComplete="off" noValidate>
             {/* ao alto, tocar em qualquer ponto da claquete aproxima e abre o teclado */}

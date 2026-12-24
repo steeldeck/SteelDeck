@@ -4,6 +4,7 @@
 //  - restantes (telemóvel): copia os vídeos para o armazenamento da app (IndexedDB), confirmando o espaço livre antes.
 import { useSyncExternalStore } from 'react';
 import { dbAll, dbGet, dbPut, dbDel } from './mediaDb';
+import { groupNames, parseName, sameKey } from './titles';
 import { t } from '@/i18n';
 
 export const VIDEO_RE = /\.(mp4|m4v|webm|mkv|mov|ogv|avi|ts|3gp)$/i;
@@ -44,76 +45,141 @@ export function setSort(sort) { try { localStorage.setItem(SORT_KEY, sort); } ca
 export const folderVideos = (folderId, s = state) => s.videos.filter((v) => v.folderId === folderId).sort((a, b) => collator.compare(a.name, b.name));
 
 // ---------- adicionar ----------
-// Pasta ligada só no PC. No telemóvel (Android) o seletor de pastas não abre pastas da nuvem (Google Drive, etc.)
-// e os ficheiros podem nem estar no aparelho; lá usa-se o seletor de ficheiros, que copia os vídeos (inclui o Drive).
-const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-export const canPickDir = () => typeof window !== 'undefined' && !MOBILE && 'showDirectoryPicker' in window && window.self === window.top;
+// Pasta ligada (não copia nada) onde o browser deixa: PC e Android recentes. Pastas da nuvem (Google Drive, etc.) não abrem
+// assim no telemóvel; para essas, e nos outros browsers, há o seletor de ficheiros, que copia os vídeos para a app.
+export const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+export const canPickDir = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && window.self === window.top;
 
-// Pasta inteira (PC): fica ligada à pasta original
+// Pasta inteira: fica ligada à pasta original. Dá um cartão por filme, série ou coleção (ver titles.js);
+// as que já existem não se repetem, só recebem os vídeos novos. Devolve { added: pastas, videos: n.º de vídeos novos nas que já existiam }
 let picking = false; // o seletor de pastas já está aberto (dois toques seguidos no botão)
 export async function addFolderFromDirectory() {
   if (picking) return null;
   picking = true;
-  let dir;
-  try { dir = await window.showDirectoryPicker({ id: 'steeldeck-mp4', mode: 'read' }); } catch (e) {
+  let root;
+  try { root = await window.showDirectoryPicker({ id: 'steeldeck-mp4', mode: 'read' }); } catch (e) {
     if (e?.name === 'AbortError' || /already active/i.test(e?.message || '')) return null; // cancelado ou já aberto: não é erro
     throw new Error(t('Não foi possível abrir a pasta.'));
   } finally { picking = false; }
-  const entries = []; const images = [];
-  await walk(dir, '', entries, 0, images);
-  if (!entries.length) throw new Error(t('A pasta não tem vídeos.'));
-  const folder = { id: uid(), name: dir.name, cover: null, createdAt: Date.now(), lastAt: 0, lastVideoId: null, kind: 'handle', dir };
-  await dbPut('folders', folder);
-  const vids = entries.map(({ handle, path }) => ({ id: uid(), folderId: folder.id, name: path, title: cleanTitle(handle.name), src: 'handle', handle, size: 0, duration: 0, thumb: null, pos: 0 }));
-  for (const v of vids) await dbPut('videos', v);
-  // capa automática: imagem dentro da pasta (se estiver estragada, fica sem capa como dantes)
-  const cover = images.find((h) => COVER_RE.test(h.name)) || images.sort((a, b) => collator.compare(a.name, b.name))[0];
-  if (cover) { try { await setCover(folder.id, await cover.getFile()); } catch { /* sem capa */ } }
-  await loadLibrary();
-  processMeta(vids.map((v) => v.id));
-  return folder;
-}
-async function walk(dir, prefix, out, depth, images) {
-  for await (const [name, h] of dir.entries()) {
-    if (h.kind === 'file' && VIDEO_RE.test(name)) out.push({ handle: h, path: prefix + name });
-    else if (h.kind === 'file' && !depth && IMAGE_RE.test(name) && !name.startsWith('.')) images.push(h);
-    else if (h.kind === 'directory' && depth < 2) await walk(h, `${prefix}${name}/`, out, depth + 1, images);
-  }
-}
-
-// Ficheiros escolhidos (telemóvel e todos os browsers): copiados para a app
-export async function addFiles(files, folderId = null, name = null) {
-  const list = [...files].filter((f) => VIDEO_RE.test(f.name) || f.type.startsWith('video/'));
-  if (!list.length) throw new Error(t('Nenhum vídeo nos ficheiros escolhidos.'));
-  const total = list.reduce((s, f) => s + f.size, 0);
-  const est = await navigator.storage?.estimate?.().catch(() => null);
-  if (est?.quota && est.quota - est.usage < total * 1.05) throw new Error(t('Sem espaço: precisas de {n} livres.', { n: fmtSize(total) }));
-  try { await navigator.storage?.persist?.(); } catch { /* opcional */ }
-  let folder = folderId ? state.folders.find((f) => f.id === folderId) : null;
-  if (!folder) {
-    const guess = name || commonName(list) || `${t('Pasta')} ${state.folders.length + 1}`;
-    folder = { id: uid(), name: guess, cover: null, createdAt: Date.now(), lastAt: 0, lastVideoId: null, kind: 'copy' };
-    await dbPut('folders', folder);
-  }
-  const ids = [];
-  set({ busy: { text: t('A copiar vídeos…'), pct: 0 } });
+  const busy = (pct) => set({ busy: { text: t('A organizar as pastas…'), pct } });
+  const added = []; const ids = []; let videos = 0;
+  busy(0);
   try {
-    let done = 0;
-    for (const f of list) {
-      const id = uid();
-      try { await dbPut('blobs', { id, blob: f }); } catch (e) { throw new Error(e?.name === 'QuotaExceededError' ? t('Sem espaço suficiente no dispositivo.') : t('Não foi possível guardar {f}.', { f: f.name })); }
-      await dbPut('videos', { id, folderId: folder.id, name: f.name, title: cleanTitle(f.name), src: 'blob', size: f.size, type: f.type, duration: 0, thumb: null, pos: 0 });
-      ids.push(id); done += f.size;
-      set({ busy: { text: t('A copiar vídeos…'), pct: Math.round((done / total) * 100) } });
+    const groups = (await split(root, root.name, 0)).sort((a, b) => collator.compare(a.name, b.name));
+    if (!groups.length) throw new Error(t('A pasta não tem vídeos.'));
+    const now = Date.now();
+    for (const [i, g] of groups.entries()) {
+      const cards = await sameFolder(g.dir); // cartões já feitos desta pasta (vários, se tem vários filmes)
+      const has = new Set(cards.flatMap((f) => folderVideos(f.id).map((v) => v.name)));
+      const fresh = g.videos.filter((v) => !has.has(v.path));
+      const old = cards.find((f) => (f.part || '') === g.part) || (fresh.length < g.videos.length ? cards[0] : null);
+      if (old && !fresh.length && (old.cover || (old.part || '') !== g.part)) continue;
+      const folder = old ? { ...old } : { id: uid(), name: g.name, cover: null, createdAt: now - i, lastAt: 0, lastVideoId: null, kind: 'handle', dir: g.dir, root, part: g.part };
+      if (!folder.cover) folder.cover = await firstCover(g.images);
+      if (!old || folder.cover !== old.cover) await dbPut('folders', folder);
+      for (const { handle, path } of fresh) {
+        const id = uid(); ids.push(id);
+        await dbPut('videos', { id, folderId: folder.id, name: path, title: cleanTitle(handle.name), src: 'handle', handle, size: 0, duration: 0, thumb: null, pos: 0 });
+      }
+      if (old) videos += fresh.length; else added.push(folder);
+      busy(Math.round(((i + 1) / groups.length) * 100));
     }
   } finally { set({ busy: null }); await loadLibrary(); }
   processMeta(ids);
-  return folder;
+  return { added, videos };
+}
+async function sameFolder(dir) {
+  const out = [];
+  for (const f of state.folders) { try { if (f.dir && await f.dir.isSameEntry(dir)) out.push(f); } catch { /* ligação antiga estragada */ } }
+  return out;
+}
+const PART_RE = /^(extras?|b[oó]nus|featurettes?|behind the scenes|trailers?|samples?|subs?|legendas|(cd|dis[ck]o?|dvd)[ ._-]*\d+)$/i; // fazem parte do filme onde estão
+const SEASON_RE = /^(temporada|season|s)[ ._-]*\d+$/i; // "Temporada 1" sozinho não diz a série: junta-se o nome da pasta de cima
+async function split(dir, name, depth) {
+  const own = { dir, name, videos: [], images: [] }; const groups = []; const extras = [];
+  for await (const [n, h] of dir.entries()) {
+    if (/^[.$]/.test(n)) continue;
+    if (h.kind === 'file') { if (VIDEO_RE.test(n)) own.videos.push({ handle: h, path: n }); else if (IMAGE_RE.test(n)) own.images.push(h); }
+    else if (PART_RE.test(n)) await walk(h, `${n}/`, extras, 1);
+    else if (depth < 3) groups.push(...await split(h, SEASON_RE.test(n) ? `${name} - ${n}` : n, depth + 1));
+  }
+  if (own.videos.length || (extras.length && !groups.length)) {
+    const parts = separate(own); parts[0].videos.push(...extras);
+    return [...parts, ...groups];
+  }
+  const shared = own.images.filter((h) => COVER_RE.test(h.name)); // capa da série serve às temporadas sem capa
+  return groups.map((g) => (g.images.length ? g : { ...g, images: shared }));
+}
+// vídeos soltos na mesma pasta: um cartão por filme ou série. part distingue os cartões da mesma pasta ('' = pasta inteira)
+function separate({ name, videos, images, ...g }) {
+  const parts = groupNames(name, videos.map((v) => v.path || v.name));
+  if (parts.length < 2) return [{ ...g, name, videos, images, part: '' }];
+  return parts.map((p) => {
+    const title = cardName(p) || name; const vs = p.idx.map((i) => videos[i]);
+    return { ...g, name: title, videos: vs, images: coversOf(images, p.title, vs, sameKey(parseName(name).title) === sameKey(p.title)), part: `${p.type}:${sameKey(title)}` };
+  });
+}
+const cardName = (p) => (p.season === null ? p.title : `${p.title} - ${t('Temporada {n}', { n: p.season })}`);
+// imagem com o nome do filme ou de um dos vídeos; a capa geral (capa.jpg…) só serve ao título que dá nome à pasta
+function coversOf(images, title, videos, general) {
+  const stems = new Set([sameKey(title), ...videos.map((v) => sameKey((v.path || v.name).replace(/\.[^.]+$/, '')))]);
+  const own = images.filter((h) => stems.has(sameKey(h.name.replace(/\.[^.]+$/, ''))) || stems.has(sameKey(parseName(h.name).title)));
+  return own.length ? own : general ? images.filter((h) => COVER_RE.test(h.name)) : [];
+}
+async function walk(dir, prefix, out, depth) {
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind === 'file' && VIDEO_RE.test(name)) out.push({ handle: h, path: prefix + name });
+    else if (h.kind === 'directory' && depth < 2) await walk(h, `${prefix}${name}/`, out, depth + 1);
+  }
+}
+// capa automática: imagem dentro da pasta (se estiver estragada, fica sem capa)
+async function firstCover(images) {
+  const h = images.find((x) => COVER_RE.test(x.name)) || [...images].sort((a, b) => collator.compare(a.name, b.name))[0];
+  try { return h ? await coverData(h.getFile ? await h.getFile() : h) : null; } catch { return null; }
+}
+
+// Ficheiros escolhidos (todos os browsers): copiados para a app. Sem pasta indicada, separa-os em cartões como nas pastas;
+// as imagens escolhidas ao mesmo tempo servem de capa. Devolve { added: pastas novas, videos: n.º juntos às que já existiam }
+export async function addFiles(files, folderId = null) {
+  const all = [...files]; const isImage = (f) => IMAGE_RE.test(f.name) || f.type.startsWith('image/');
+  const list = all.filter((f) => !isImage(f) && (VIDEO_RE.test(f.name) || f.type.startsWith('video/')));
+  if (!list.length) throw new Error(t('Nenhum vídeo nos ficheiros escolhidos.'));
+  const target = folderId ? state.folders.find((f) => f.id === folderId) : null;
+  const images = all.filter(isImage);
+  const parts = target ? [{ videos: list, images, folder: target }] : groupNames('', list.map((f) => f.name)).map((p, _, ps) => {
+    const videos = p.idx.map((i) => list[i]);
+    const name = cardName(p) || commonName(videos) || `${t('Pasta')} ${state.folders.length + 1}`;
+    // o mesmo filme ou série escolhido outra vez: junta-se ao cartão que já existe
+    return { name, videos, images: ps.length > 1 ? coversOf(images, p.title, videos, false) : images, folder: state.folders.find((f) => f.kind === 'copy' && sameKey(f.name) === sameKey(name) && sameKey(name)) };
+  });
+  for (const p of parts) if (p.folder && !target) { const has = new Set(folderVideos(p.folder.id).map((v) => `${v.name}|${v.size}`)); p.videos = p.videos.filter((f) => !has.has(`${f.name}|${f.size}`)); }
+  const total = parts.reduce((s, p) => s + p.videos.reduce((n, f) => n + f.size, 0), 0);
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  if (est?.quota && est.quota - est.usage < total * 1.05) throw new Error(t('Sem espaço: precisas de {n} livres.', { n: fmtSize(total) }));
+  try { await navigator.storage?.persist?.(); } catch { /* opcional */ }
+  const ids = []; const added = []; let videos = 0; let done = 0; const now = Date.now();
+  set({ busy: { text: t('A copiar vídeos…'), pct: 0 } });
+  try {
+    for (const [i, p] of parts.entries()) {
+      const folder = p.folder ? { ...p.folder } : { id: uid(), name: p.name, cover: null, createdAt: now - i, lastAt: 0, lastVideoId: null, kind: 'copy' };
+      if (!folder.cover) folder.cover = await firstCover(p.images);
+      if (!p.folder || folder.cover !== p.folder.cover) await dbPut('folders', folder);
+      if (p.folder) videos += p.videos.length; else added.push(folder);
+      for (const f of p.videos) {
+        const id = uid();
+        try { await dbPut('blobs', { id, blob: f }); } catch (e) { throw new Error(e?.name === 'QuotaExceededError' ? t('Sem espaço suficiente no dispositivo.') : t('Não foi possível guardar {f}.', { f: f.name })); }
+        await dbPut('videos', { id, folderId: folder.id, name: f.name, title: cleanTitle(f.name), src: 'blob', size: f.size, type: f.type, duration: 0, thumb: null, pos: 0 });
+        ids.push(id); done += f.size;
+        set({ busy: { text: t('A copiar vídeos…'), pct: total ? Math.round((done / total) * 100) : 100 } });
+      }
+    }
+  } finally { set({ busy: null }); await loadLibrary(); }
+  processMeta(ids);
+  return { added, videos };
 }
 function commonName(list) {
-  if (list.length < 2) return cleanTitle(list[0]?.name || '').replace(/\s*[-–]?\s*(s\d+\s*)?e\d+.*$/i, '').trim() || '';
   const names = list.map((f) => cleanTitle(f.name));
-  let p = names[0];
+  let p = names[0] || '';
   for (const n of names) while (p && !n.startsWith(p)) p = p.slice(0, -1);
   return p.replace(/[\s\-–:(\[]*(s\d*|e\d*|ep\d*|\d+)?$/i, '').trim();
 }
@@ -131,17 +197,21 @@ export async function removeFolder(id) {
 }
 export async function removeVideo(id) { const v = state.videos.find((x) => x.id === id); if (!v) return; if (v.src === 'blob') await dbDel('blobs', id); await dbDel('videos', id); await loadLibrary(); }
 
-// capa: imagem da galeria reduzida a 400x600 (2:3) e guardada como JPEG
-export async function setCover(id, file) {
+// capa: imagem reduzida a 400x600 (2:3) e guardada como JPEG
+async function coverData(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(t('Imagem inválida.'))); i.src = url; });
     const W = 400; const H = 600; const c = document.createElement('canvas'); c.width = W; c.height = H;
     const s = Math.max(W / img.width, H / img.height); const w = img.width * s; const h = img.height * s;
     c.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-    const f = await dbGet('folders', id); if (!f) return;
-    await dbPut('folders', { ...f, cover: c.toDataURL('image/jpeg', 0.8) }); await loadLibrary();
+    return c.toDataURL('image/jpeg', 0.8);
   } finally { URL.revokeObjectURL(url); }
+}
+export async function setCover(id, file) {
+  const cover = await coverData(file);
+  const f = await dbGet('folders', id); if (!f) return;
+  await dbPut('folders', { ...f, cover }); await loadLibrary();
 }
 export async function clearCover(id) { const f = await dbGet('folders', id); if (f) { await dbPut('folders', { ...f, cover: null }); await loadLibrary(); } }
 
@@ -156,7 +226,8 @@ export async function videoUrl(v) {
   const h = v.handle;
   if (h.queryPermission && (await h.queryPermission({ mode: 'read' })) !== 'granted') {
     const folder = state.folders.find((f) => f.id === v.folderId);
-    const target = folder?.dir || h;
+    // pede pela pasta escolhida: uma autorização serve a todos os cartões que vieram dela
+    const target = folder?.root || folder?.dir || h;
     if ((await target.requestPermission({ mode: 'read' })) !== 'granted') throw new Error(t('Sem autorização para ler a pasta.'));
   }
   try { return URL.createObjectURL(await h.getFile()); } catch { throw new Error(t('O ficheiro foi movido ou apagado.')); }
