@@ -5,42 +5,42 @@
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-01.mp3",
-   "duration": 227
+   "duration": 226
   },
   {
    "title": "Anos 50 nº 2",
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-02.mp3",
-   "duration": 789
+   "duration": 788
   },
   {
    "title": "Anos 50 nº 3",
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-03.mp3",
-   "duration": 151
+   "duration": 150
   },
   {
    "title": "Anos 50 nº 4",
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-04.mp3",
-   "duration": 183
+   "duration": 182
   },
   {
    "title": "Anos 50 nº 5",
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-05.mp3",
-   "duration": 583
+   "duration": 582
   },
   {
    "title": "Anos 50 nº 6",
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-06.mp3",
-   "duration": 231
+   "duration": 230
   },
   {
    "title": "Anos 50 nº 7",
@@ -54,7 +54,7 @@
    "artist": "Lofimantic",
    "category": "Anos 50",
    "src": "audio/ironwave/musica/anos50-08.mp3",
-   "duration": 465
+   "duration": 464
   },
   {
    "title": "Anos 50 nº 9",
@@ -200,27 +200,27 @@
    "title": "Lareira de Natal",
    "artist": "IronWave",
    "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-1.mp3",
-   "duration": 338,
-   "serie": "lareira",
-   "ate": "2026-12-26T00:00:00Z"
-  },
-  {
-   "title": "Lareira de Natal",
-   "artist": "IronWave",
-   "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-2.mp3",
+   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-01.mp3",
    "duration": 190,
-   "serie": "lareira",
+   "serie": "35566710",
    "ate": "2026-12-26T00:00:00Z"
   },
   {
    "title": "Lareira de Natal",
    "artist": "IronWave",
    "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-3.mp3",
-   "duration": 215,
-   "serie": "lareira",
+   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-02.mp3",
+   "duration": 214,
+   "serie": "35566710",
+   "ate": "2026-12-26T00:00:00Z"
+  },
+  {
+   "title": "Lareira de Natal",
+   "artist": "IronWave",
+   "category": "Natal",
+   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-03.mp3",
+   "duration": 338,
+   "serie": "35566710",
    "ate": "2026-12-26T00:00:00Z"
   }
  ]
