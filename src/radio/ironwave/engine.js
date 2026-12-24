@@ -107,10 +107,18 @@ export function createIronWave(ctx, dest, opts = {}) {
   let lastTr = null;
   function shuffled() {
     const g = {}; faixas().forEach((x) => { (g[x.category] ||= []).push(x); });
-    const grupos = Object.values(g); const voltas = Math.max(...grupos.map((l) => l.length));
+    // pasta com música a prazo ("ate", ex.: Natal) tem prioridade enquanto durar: duas dela por cada uma das outras, e abre a emissão
+    const todos = Object.values(g); const esp = todos.filter((l) => l.some((x) => x.ate)).flat();
+    const grupos = esp.length < faixas().length ? todos.filter((l) => !esp.includes(l[0])) : todos; const voltas = Math.max(...grupos.map((l) => l.length));
     const filas = grupos.map((l) => { const f = []; while (f.length < voltas) f.push(...porOrdem(baralha(l))); return f; });
     const a = [];
     for (let i = 0; i < voltas; i++) for (const f of baralha(filas)) if (!a.length || a[a.length - 1].src !== f[i].src || !f[i].src) a.push(f[i]);
+    if (esp.length && grupos !== todos) {
+      const f = []; while (f.length < a.length * 2) f.push(...porOrdem(baralha(esp)));
+      const m = [];
+      for (const x of a) { for (const y of f.splice(0, 2)) if (!m.length || m[m.length - 1].src !== y.src) m.push(y); m.push(x); }
+      a.splice(0, a.length, ...m);
+    }
     if (a.length > 1 && lastTr && a[0].src === lastTr.src) a.push(a.shift());
     lastTr = a[a.length - 1];
     return a;

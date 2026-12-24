@@ -45,3 +45,4 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - `scripts/radio_sync.py` corre no PC e vigia `RadiowavMusic/OnMusic`: converte, escreve a lista e envia só `public/audio/ironwave/`. O utilizador autorizou este envio automático (24/12/2026); tudo o resto continua a precisar de "atualiza no github".
 - Não mexer à mão em `public/audio/ironwave/musica/` nem em `lista.json`: a pasta do PC repõe. Antes de um push, fazer `git pull --rebase`, porque o PC também envia.
 - `[ate 2026-12-26 00h00]` no nome do ficheiro ou da pasta dá data para sair, mesmo com o PC desligado.
+- Enquanto houver músicas com data, a pasta delas tem prioridade: duas por cada uma das outras, e abre a emissão (v273).
