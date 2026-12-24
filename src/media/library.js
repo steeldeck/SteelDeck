@@ -7,6 +7,8 @@ import { dbAll, dbGet, dbPut, dbDel } from './mediaDb';
 import { t } from '@/i18n';
 
 export const VIDEO_RE = /\.(mp4|m4v|webm|mkv|mov|ogv|avi|ts|3gp)$/i;
+const IMAGE_RE = /\.(jpe?g|png|webp|avif)$/i;
+const COVER_RE = /^(capa|cover|poster|folder)\./i; // tem prioridade sobre outras imagens da pasta
 const SORT_KEY = 'media_sort';
 
 let state = { folders: [], videos: [], loaded: false, busy: null, sort: readSort(), toast: null };
@@ -57,21 +59,25 @@ export async function addFolderFromDirectory() {
     if (e?.name === 'AbortError' || /already active/i.test(e?.message || '')) return null; // cancelado ou já aberto: não é erro
     throw new Error(t('Não foi possível abrir a pasta.'));
   } finally { picking = false; }
-  const entries = [];
-  await walk(dir, '', entries, 0);
+  const entries = []; const images = [];
+  await walk(dir, '', entries, 0, images);
   if (!entries.length) throw new Error(t('A pasta não tem vídeos.'));
   const folder = { id: uid(), name: dir.name, cover: null, createdAt: Date.now(), lastAt: 0, lastVideoId: null, kind: 'handle', dir };
   await dbPut('folders', folder);
   const vids = entries.map(({ handle, path }) => ({ id: uid(), folderId: folder.id, name: path, title: cleanTitle(handle.name), src: 'handle', handle, size: 0, duration: 0, thumb: null, pos: 0 }));
   for (const v of vids) await dbPut('videos', v);
+  // capa automática: imagem dentro da pasta (se estiver estragada, fica sem capa como dantes)
+  const cover = images.find((h) => COVER_RE.test(h.name)) || images.sort((a, b) => collator.compare(a.name, b.name))[0];
+  if (cover) { try { await setCover(folder.id, await cover.getFile()); } catch { /* sem capa */ } }
   await loadLibrary();
   processMeta(vids.map((v) => v.id));
   return folder;
 }
-async function walk(dir, prefix, out, depth) {
+async function walk(dir, prefix, out, depth, images) {
   for await (const [name, h] of dir.entries()) {
     if (h.kind === 'file' && VIDEO_RE.test(name)) out.push({ handle: h, path: prefix + name });
-    else if (h.kind === 'directory' && depth < 2) await walk(h, `${prefix}${name}/`, out, depth + 1);
+    else if (h.kind === 'file' && !depth && IMAGE_RE.test(name) && !name.startsWith('.')) images.push(h);
+    else if (h.kind === 'directory' && depth < 2) await walk(h, `${prefix}${name}/`, out, depth + 1, images);
   }
 }
 
