@@ -195,41 +195,6 @@
    "category": "Country",
    "src": "audio/ironwave/musica/country-18.mp3",
    "duration": 207
-  },
-  {
-   "title": "Lareira de Natal",
-   "artist": "IronWave",
-   "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-01.mp3",
-   "duration": 190,
-   "serie": "35566710",
-   "ate": "2026-12-26T00:00:00Z"
-  },
-  {
-   "title": "Lareira de Natal",
-   "artist": "IronWave",
-   "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-02.mp3",
-   "duration": 214,
-   "serie": "35566710",
-   "ate": "2026-12-26T00:00:00Z"
-  },
-  {
-   "title": "Lareira de Natal",
-   "artist": "IronWave",
-   "category": "Natal",
-   "src": "audio/ironwave/musica/lareira-de-natal-2517d8b2-03.mp3",
-   "duration": 338,
-   "serie": "35566710",
-   "ate": "2026-12-26T00:00:00Z"
-  },
-  {
-   "title": "Mensagem de Natal",
-   "artist": "IronWave",
-   "category": "Natal",
-   "src": "audio/ironwave/musica/mensagem-de-natal-a4674de8.mp3",
-   "duration": 19,
-   "ate": "2026-12-26T00:00:00Z"
   }
  ]
 }
