@@ -46,3 +46,9 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - Não mexer à mão em `public/audio/ironwave/musica/` nem em `lista.json`: a pasta do PC repõe. Antes de um push, fazer `git pull --rebase`, porque o PC também envia.
 - `[ate 2026-12-26 00h00]` no nome do ficheiro ou da pasta dá data para sair, mesmo com o PC desligado.
 - Enquanto houver músicas com data, a pasta delas tem prioridade: duas por cada uma das outras, e abre a emissão (v273).
+
+## Legendas: acerto pelo som (v274)
+- `src/media/subSync.js` compara os tempos da legenda com a voz do filme (energia 300–3000 Hz, 10 valores/s): acha o desvio, o ritmo (23,976/25) e cortes a meio (versões diferentes do filme). Legenda que não bate certo não é mexida.
+- Corre sozinho ao escolher ou ligar uma legenda da internet; na automática, ou no botão "Acertar com o som", se não bater certo experimenta até 3 outras.
+- Vídeo do aparelho: só MP4 com AAC (o browser não lê o som do MKV). Vídeo do PC: `/cine/som/{id}` no servidor, com ffmpeg.
+- Medido com filmes reais: 12–35 s o filme inteiro no browser. Um corte só é aceite se provar muito mais do que um acerto único (`+500` em `fitSub`).

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 // screen: 'home' | 'folder' | 'countries' | 'country' | 'video' | 'live'
 const initial = { screen: 'home', folderId: null, videoId: null, groupKey: null, channelKey: null, startAt: 0,
-  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, tracks: [], stats: null, linkEdit: false, cat: 'all', cinema: null, vault: false, menu: { episodes: true, channels: true, sort: false } };
+  speed: 1, locked: false, full: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, sync: '', tracks: [], stats: null, linkEdit: false, cat: 'all', cinema: null, vault: false, menu: { episodes: true, channels: true, sort: false } };
 let state = { ...initial };
 const subsSet = new Set();
 const set = (p) => { state = { ...state, ...p }; subsSet.forEach((f) => f()); };
@@ -13,10 +13,10 @@ export const setUi = set;
 // funções do leitor ativo (o menu ≡ muda faixas de áudio/legendas por aqui)
 export const playerCtl = { setAudio: () => {}, setSubIdx: () => {}, pickTrack: () => {} }; // pickTrack: legendas guardadas no PC (ui.tracks)
 
-const resetPlayer = { speed: 1, locked: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null };
+const resetPlayer = { speed: 1, locked: false, panel: false, audio: { list: [], idx: 0 }, subs: { list: [], idx: -1 }, sub: null, sync: '' };
 export const goHome = () => set({ screen: 'home', folderId: null, videoId: null, groupKey: null, channelKey: null, full: false, ...resetPlayer });
 export const openFolder = (folderId) => set({ screen: 'folder', folderId, videoId: null, full: false, ...resetPlayer });
-export const playVideo = (folderId, videoId, startAt = 0) => set({ screen: 'video', folderId, videoId, startAt, panel: false, sub: null, subs: { list: [], idx: -1 }, audio: { list: [], idx: 0 } });
+export const playVideo = (folderId, videoId, startAt = 0) => set({ screen: 'video', folderId, videoId, startAt, panel: false, sub: null, sync: '', subs: { list: [], idx: -1 }, audio: { list: [], idx: 0 } });
 export const openCountries = () => set({ screen: 'countries', groupKey: null, full: false });
 export const openCountry = (groupKey) => set({ screen: 'country', groupKey, channelKey: null, full: false, ...resetPlayer });
 export const playChannel = (groupKey, channelKey) => set({ screen: 'live', groupKey, channelKey, panel: false, audio: { list: [], idx: 0 } });
@@ -48,7 +48,7 @@ export function setSubText(vtt, name, offset = 0, rate = 1) {
   const shifted = offset || rate !== 1 ? shiftVtt(vtt, offset, rate) : vtt;
   const url = URL.createObjectURL(new Blob([shifted], { type: 'text/vtt' }));
   if (state.sub?.url) URL.revokeObjectURL(state.sub.url);
-  set({ sub: { url, name, vtt, offset, rate } });
+  set({ sub: { url, name, vtt, offset, rate }, sync: '' });
 }
 export const nudgeSub = (d) => { const s = state.sub; if (s?.vtt) setSubText(s.vtt, s.name, Math.round(((s.offset || 0) + d) * 10) / 10, s.rate || 1); };
 export const RATES = [1, 23.976 / 25, 25 / 23.976];

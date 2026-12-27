@@ -9,7 +9,7 @@ import { useSettings } from '@/theme';
 import { fmtTime, mediaToast } from './library';
 import { AMBER } from './Lists';
 import { t } from '@/i18n';
-import { searchSubs, applyOnlineSub, guessFor, subsCache, subsPicked } from './subsOnline';
+import { searchSubs, applyOnlineSub, guessFor, subsCache, subsPicked, syncSub } from './subsOnline';
 import { nudgeSub, cycleSubRate } from './mediaUi';
 
 const RED = '#EF4444'; const GREEN = '#22C55E';
@@ -613,12 +613,16 @@ export function AvPicker({ ui, setAudio, setSubIdx, live }) {
 
 // legendas em português da internet (OpenSubtitles, pelo servidor): procura ao abrir, PT-PT primeiro; um toque liga-a ao filme.
 // O nome procurado pode ser corrigido; a legenda ligada pode ser acertada no tempo (±) e no ritmo (23,976 ↔ 25 fps).
+const SYNC_MSG = {
+  ok: 'Acertada com o som do vídeo.', swap: 'A outra não batia certo: troquei por uma que acerta com o som.',
+  no: 'Nenhuma legenda bate certo com o som. Experimenta outra da lista.', nosound: 'Não consigo ler o som deste vídeo para acertar a legenda.',
+};
 function OnlineSubs({ videoId, current }) {
   const ui = useUi();
   const [q, setQ] = useState(() => { const g = guessFor(videoId); return { q: g.q, year: g.year || '', season: g.season, episode: g.episode }; });
   const [st, setSt] = useState(() => subsCache.get(videoId) || { loading: true, results: [], error: '' });
   const [busy, setBusy] = useState(null);
-  const [picked, setPicked] = useState(() => subsPicked.get(videoId) || null);
+  const picked = subsPicked.get(videoId) || null; // o acerto pelo som pode trocá-la
   const run = useCallback((override) => {
     setSt({ loading: true, results: [], error: '' });
     return searchSubs(videoId, override).then((r) => { const v = { loading: false, results: r.results, error: '' }; subsCache.set(videoId, v); setSt(v); })
@@ -630,8 +634,8 @@ function OnlineSubs({ videoId, current }) {
     setBusy(it.file_id);
     try {
       await applyOnlineSub(it);
-      subsPicked.set(videoId, it.file_id); setPicked(it.file_id);
-      mediaToast(t('Legenda ligada.'));
+      subsPicked.set(videoId, it.file_id);
+      mediaToast(t('Legenda ligada.')); syncSub(videoId);
     } catch (e) { window.dispatchEvent(new CustomEvent('steeldeck:media-toast', { detail: e.message })); }
     setBusy(null);
   };
@@ -649,6 +653,10 @@ function OnlineSubs({ videoId, current }) {
             ))}
             <button type="button" onClick={cycleSubRate} className="px-1.5 py-0.5 rounded-sm" style={field}>{t('ritmo')} ⟳</button>
           </div>
+          <button type="button" disabled={ui.sync === 'run'} onClick={() => syncSub(videoId, true)} className="mt-1.5 w-full py-1.5 rounded-sm font-bold flex items-center justify-center gap-1.5" style={{ background: AMBER, color: '#000' }}>
+            {ui.sync === 'run' && <Loader2 size={12} className="animate-spin" />}{ui.sync === 'run' ? t('A comparar com o som…') : t('Acertar com o som')}
+          </button>
+          {SYNC_MSG[ui.sync] && <p role="status" className="mt-1" style={{ color: ui.sync === 'ok' || ui.sync === 'swap' ? GREEN : '#fbbf24' }}>{t(SYNC_MSG[ui.sync])}</p>}
           <p className="mt-1 text-[10px] opacity-60">{t('Legenda adiantada: carrega em +. Atrasada: em −. Se se vai desacertando ao longo do filme, muda o ritmo.')}</p>
         </div>
       )}

@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -686,7 +687,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-24.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-27.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -2058,6 +2059,46 @@ def cine_tracks(vid: str, request: Request):
     except OSError:
         h = ""
     return {"hash": h, "tracks": [{k: x[k] for k in ("index", "lang", "label", "forced")} for x in _cine_tracks(it)]}
+
+
+# Volume da fala ao longo do vídeo (10 valores por segundo): a app usa-o para acertar as legendas pelo som.
+_cine_som: dict = {}   # caminho+tamanho -> None (a medir) ou texto (um carácter por valor)
+
+
+def _cine_som_job(key: tuple):
+    out = ""
+    try:
+        with _cine_ff:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", key[0], "-map", "0:a:0", "-ac", "1", "-af",
+                                "highpass=f=300,lowpass=f=3000,aresample=8000:async=1:first_pts=0,asetnsamples=800,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,"
+                                "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-", "-f", "null", "-"], capture_output=True, timeout=600, **NO_WINDOW)
+        vals = [float(x) for x in re.findall(rb"RMS_level=(-?[\d.]+|-inf)", r.stdout)]
+        out = "".join(chr(35 + min(80, max(0, round((math.log(10 ** (v / 20) * 32768 + 20) - 3) * 10)))) for v in vals)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    if out:
+        _cine_som[key] = out
+    else:
+        _cine_som.pop(key, None)
+
+
+@app.get("/cine/som/{vid}")
+def cine_som(vid: str, request: Request):
+    _cine_auth(request)
+    it = _cine_item(vid)
+    key = (it["path"], it["size"])
+    if key not in _cine_som:
+        while len(_cine_som) >= 40:
+            _cine_som.pop(next(iter(_cine_som)), None)
+        _cine_som[key] = None
+        threading.Thread(target=_cine_som_job, args=(key,), daemon=True).start()
+    for _ in range(90):  # filmes grandes demoram: responde "..." ao fim de 45 s e a app volta a pedir
+        if _cine_som.get(key) or key not in _cine_som:
+            break
+        time.sleep(0.5)
+    if key not in _cine_som:
+        raise HTTPException(502, "Não foi possível ler o som do vídeo.")
+    return Response(_cine_som[key] or "...", media_type="text/plain; charset=utf-8", headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/cine/track/{vid}/{index}")

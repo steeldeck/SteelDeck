@@ -95,7 +95,7 @@ export default function HomeCine({ onClose }) {
     flush(); setUi(cur && v ? { ...VIDEO_RESET, videoId: v.id } : { ...PLAYER_RESET, videoId: v?.id || null });
     curRef.current = v?.id || null; setCur(v); setPos(readPos());
     if (!v) { setAv(false); return; }
-    registerVideo({ id: v.id, name: v.name });
+    registerVideo({ id: v.id, name: v.name, pc: true });
     videoTracks(v).then(({ hash, tracks }) => {
       if (curRef.current !== v.id) return;
       if (hash) registerVideo({ id: v.id, hash });

@@ -50,6 +50,15 @@ export async function videoTracks(v) {
   return { hash: r.hash, tracks: [...files, ...inside] };
 }
 export const trackText = (x) => call(x.path, null, true, 95000);
+/** Volume da fala ao longo do vídeo (10 valores por segundo), medido no PC. null: servidor antigo ou sem ffmpeg. */
+export async function pcSound(id) {
+  for (let i = 0; i < 6; i++) {
+    const x = await call(`/cine/som/${id}`, null, true, 60000).catch(() => '');
+    if (!x) return null;
+    if (x !== '...') return Float32Array.from(x, (c) => 3 + (c.charCodeAt(0) - 35) / 10);
+  }
+  return null;
+}
 
 // onde ficou cada vídeo: { id: [posição, duração] } (os ids não revelam nomes)
 const KEY = 'sc_pos';

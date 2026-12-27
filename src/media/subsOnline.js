@@ -3,8 +3,10 @@
 import { backendUrl } from '@/alloy/backend';
 import { getLib } from './library';
 import { dbGet } from './mediaDb';
-import { setSubText } from './mediaUi';
+import { setSubText, setUi, getUi } from './mediaUi';
 import { t } from '@/i18n';
+import { pcSound } from './pcVideos';
+import { envFromFile, fitSub, readCues, retime, speech } from './subSync';
 
 const JUNK = /\b(1080p|720p|480p|2160p|4k|uhd|hdr|x26[45]|h\.?26[45]|hevc|web-?dl|web-?rip|webrip|bluray|blu-ray|brrip|bdrip|dvdrip|hdtv|hdrip|aac\d?(\.\d)?|ac3|dts|ddp?5\.?1|5\.1|10bit|yify|yts|rarbg|proper|repack|extended|dublado|legendado|dual|audio|multi|pt-?br|pt-?pt|eng?)\b.*$/i;
 
@@ -15,9 +17,11 @@ export function parseName(name) {
   s = s.replace(/^\d{1,2}\s*(?:\.(?=[^.]*$)|\s-\s|\))\s*(?=[A-Za-z])/, '');
   s = s.replace(/[._]+/g, ' ');
   let season = 0; let episode = 0; let year = 0;
+  const y0 = s.match(/^((?:19|20)\d\d) - (?=\S)/); // "1955 - Lady and the Tramp": o ano vem à frente
+  if (y0) { year = +y0[1]; s = s.slice(y0[0].length); }
   const se = s.match(/\bS(\d{1,2})\s?E(\d{1,3})\b/i) || s.match(/\b(\d{1,2})x(\d{2,3})\b/i);
   if (se) { season = +se[1]; episode = +se[2]; s = s.slice(0, se.index); }
-  const y = s.match(/[([ ]((?:19|20)\d\d)[)\] ]?/);
+  const y = !year && s.match(/[([ ]((?:19|20)\d\d)[)\] ]?/);
   if (y) { year = +y[1]; s = s.slice(0, y.index); }
   s = s.replace(JUNK, '').replace(/[[\](){}-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return { q: s, year, season, episode };
@@ -94,10 +98,13 @@ export async function searchSubs(videoId, override = null) {
   return { query: n, results: list.slice(0, 12) };
 }
 
+async function fetchSub(item) {
+  const vtt = await (await api(`/subs/file/${item.file_id}`)).text();
+  return { vtt, name: `${item.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'} · ${item.release || item.title}`.slice(0, 80) };
+}
 /** Descarrega a legenda escolhida e liga-a ao vídeo. */
 export async function applyOnlineSub(item, still = () => true) {
-  const vtt = await (await api(`/subs/file/${item.file_id}`)).text();
-  const name = `${item.lang === 'pt-PT' ? 'PT-PT' : 'PT-BR'} · ${item.release || item.title}`.slice(0, 80);
+  const { vtt, name } = await fetchSub(item);
   if (still()) setSubText(vtt, name);
 }
 
@@ -113,5 +120,52 @@ export async function autoOnlineSub(videoId, still) {
   if (!it || it.unsure || !still()) return false;
   await applyOnlineSub(it, still);
   subsPicked.set(videoId, it.file_id);
-  return still();
+  if (!getUi().sub) return false;
+  syncSub(videoId, true);
+  return true;
+}
+
+// ---------- acertar pelo som do vídeo ----------
+let sound = { id: null, env: null }; let job = 0;
+/**
+ * Acerta a legenda ligada com o som do vídeo. Com others, se esta não bater certo experimenta mais 3 das encontradas.
+ * ui.sync: 'run' (a comparar) · 'ok' · 'swap' (trocou por outra que acerta) · 'no' (nenhuma acerta) · 'nosound' (não dá para ler o som).
+ */
+export async function syncSub(videoId, others = false) {
+  const me = ++job; let mine = getUi().sub; if (!mine?.vtt) return;
+  // para se o utilizador mudar de vídeo, trocar de legenda ou acertar à mão entretanto
+  const still = () => me === job && getUi().sub === mine;
+  const apply = (vtt, name, fit, sync) => {
+    if (fit.offs) setSubText(retime(vtt, fit), name); else setSubText(vtt, name, Math.round(fit.offset * 10) / 10, fit.rate);
+    mine = getUi().sub; setUi({ sync });
+  };
+  const { vtt, name } = mine; const cues = readCues(vtt);
+  setUi({ sync: 'run' });
+  try {
+    if (sound.id !== videoId) {
+      const v = findVideo(videoId); let env = null;
+      if (v?.pc) env = await pcSound(videoId);
+      else {
+        const file = v && await videoFile(v);
+        // ao fim de 25% já costuma dar: acerta logo e confirma com o filme inteiro
+        if (file) env = await envFromFile(file, still, (part) => { const f = fitSub(speech(part), cues, false); if (f && still()) apply(vtt, name, f, 'run'); });
+      }
+      if (!still()) return;
+      if (!env) { setUi({ sync: 'nosound' }); return; }
+      sound = { id: videoId, env };
+    }
+    const s = speech(sound.env); const fit = fitSub(s, cues, true);
+    if (fit) { apply(vtt, name, fit, 'ok'); return; }
+    let best = null;
+    const list = others ? (subsCache.get(videoId)?.results || []).filter((r) => !r.unsure && r.file_id !== subsPicked.get(videoId)).slice(0, 3) : [];
+    for (const it of list) {
+      try {
+        const o = await fetchSub(it); const f = fitSub(s, readCues(o.vtt), true);
+        if (f && (!best || f.score > best.f.score)) best = { ...o, f, it };
+        if (f && !f.offs) break; // acerta do princípio ao fim: não gasta mais descargas
+      } catch { /* esta não veio: passa à seguinte */ }
+      if (!still()) return;
+    }
+    if (best) { apply(best.vtt, best.name, best.f, 'swap'); subsPicked.set(videoId, best.it.file_id); } else setUi({ sync: 'no' });
+  } catch { if (still()) setUi({ sync: 'nosound' }); }
 }
