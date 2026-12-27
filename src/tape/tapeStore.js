@@ -98,15 +98,14 @@ function announce() {
     ms.playbackState = state.isPlaying ? 'playing' : 'paused';
   } catch { /* browsers sem MediaMetadata */ }
 }
-let msReady = false;
 function mediaSessionHandlers() {
-  const ms = navigator.mediaSession; if (!ms || msReady) return; msReady = true;
+  const ms = navigator.mediaSession; if (!ms) return; // repõe sempre: a Música pode ter ficado com os controlos
   const h = { play: () => play(), pause: () => pause(), stop: () => pause(), seekbackward: () => seek(-15), seekforward: () => seek(30), previoustrack: () => prev(), nexttrack: () => next() };
   Object.entries(h).forEach(([k, f]) => { try { ms.setActionHandler(k, f); } catch { /* ação não suportada */ } });
 }
 if (typeof window !== 'undefined') window.addEventListener('steeldeck:tape-cmd', (e) => { if (e.detail === 'toggle') toggle(); });
 let lastPlaying = null;
-subs.add(() => { if (state.isPlaying !== lastPlaying) { lastPlaying = state.isPlaying; if (state.book || state.preview) { mediaSessionHandlers(); announce(); } } });
+subs.add(() => { if (state.isPlaying !== lastPlaying) { lastPlaying = state.isPlaying; if (state.book || state.preview) { if (state.isPlaying) mediaSessionHandlers(); announce(); } } });
 
 // ---------- leitor: <audio> (livros com áudio, pré-escuta do servidor) ----------
 let audio = null; let actx = null; let analyser = null; let posT = 0;

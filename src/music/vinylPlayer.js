@@ -128,7 +128,7 @@ export function mountVinylPlayer(root) {
 
   function renderState() {
     const on = playing();
-    report();
+    report(); msUpdate();
     root.classList.toggle('vp-playing', on);
     el.play.classList.toggle('act', on);
     el.pause.classList.toggle('act', !on && current >= 0 && audio.currentTime > 0);
@@ -165,8 +165,11 @@ export function mountVinylPlayer(root) {
     if (autoplay) play(); else renderState();
   }
   // o rádio começou a tocar: pôr a música em pausa
-  const onOtherAudio = (e) => { if (e.detail !== 'music' && !audio.paused) pause(); };
+  const onOtherAudio = (e) => { if (e.detail === 'music') return; if (!audio.paused) pause(); msRelease(); };
   window.addEventListener('pb-audio-start', onOtherAudio);
+  // o Tape-pB regista os seus próprios controlos: deixa de mexer nos do sistema
+  const onTape = (e) => { if (e.detail?.kind === 'tape' && e.detail.playing) msMine = false; };
+  window.addEventListener('pb-now-playing', onTape);
 
   function play() {
     window.dispatchEvent(new CustomEvent('pb-audio-start', { detail: 'music' })); // o rádio desliga-se
@@ -176,6 +179,28 @@ export function mountVinylPlayer(root) {
     audio.play().catch(() => { say(tr('Não foi possível tocar esta faixa.')); renderState(); });
   }
   function pause() { audio.pause(); }
+
+  // ---- Controlos do sistema (ecrã bloqueado, auscultadores, relógio): play/pausa/anterior/seguinte ----
+  // Sem isto o "play" do relógio só mexe no <audio> e a cadeia de EQ pode ficar suspensa (faixa anda, mas sem som).
+  const ms = navigator.mediaSession;
+  const msActions = { play, pause, stop, previoustrack: prev, nexttrack: () => next() };
+  let msMine = false;
+  const msSet = (k, f) => { try { ms.setActionHandler(k, f); } catch (e) { /* ação não suportada */ } };
+  function msTake() { if (!ms) return; msMine = true; Object.entries(msActions).forEach(([k, f]) => msSet(k, f)); }
+  function msRelease() {
+    if (!ms || !msMine) return; msMine = false;
+    Object.keys(msActions).forEach((k) => msSet(k, null));
+    try { ms.metadata = null; ms.playbackState = 'none'; } catch (e) { /* */ }
+  }
+  let msName = null;
+  function msUpdate() {
+    if (!ms || !msMine) return;
+    try {
+      const name = tracks[current]?.name || '';
+      if (name !== msName || !ms.metadata) { msName = name; ms.metadata = new window.MediaMetadata({ title: name || 'SteelDeck', artist: 'SteelDeck' }); }
+      ms.playbackState = playing() ? 'playing' : 'paused';
+    } catch (e) { /* browsers sem MediaMetadata */ }
+  }
   function stop() { audio.pause(); try { audio.currentTime = 0; } catch (e) { /* sem faixa */ } renderState(); }
   // Histórico das faixas tocadas: no modo aleatório, "anterior" volta à que tocou antes (e não a uma ao acaso)
   const history = [];
@@ -200,7 +225,7 @@ export function mountVinylPlayer(root) {
   // ---- Cadeia de áudio: EQ de 5 bandas + Bass Boost + Loudness (Web Audio, criada no 1.º play) ----
   let fx = null;
   function ensureFx() {
-    if (fx !== null) { if (fx && fx.ctx.state === 'suspended') fx.ctx.resume(); return; }
+    if (fx !== null) { if (fx && fx.ctx.state !== 'running') fx.ctx.resume().catch(() => {}); return; }
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       const ctx = new Ctx();
@@ -299,6 +324,7 @@ export function mountVinylPlayer(root) {
   on(el.next, 'click', () => next());
   on(el.prev, 'click', prev);
   for (const ev of ['play', 'playing', 'pause', 'loadedmetadata', 'emptied']) on(audio, ev, renderState);
+  on(audio, 'play', () => { msTake(); msUpdate(); ensureFx(); }); // também quando é o sistema a mandar tocar
   on(audio, 'timeupdate', renderProgress);
   on(audio, 'ended', () => { if (tracks.length > 1) next(true); else stop(); });
   on(audio, 'error', () => { if (current >= 0 && audio.getAttribute('src')) { say(tr('Este ficheiro não pôde ser lido pelo browser.')); renderState(); } });
@@ -346,6 +372,7 @@ export function mountVinylPlayer(root) {
     if (fx) fx.ctx.close().catch(() => {});
     clearInterval(clockTimer);
     window.removeEventListener('pb-audio-start', onOtherAudio);
+    window.removeEventListener('pb-now-playing', onTape); msRelease();
     offs.forEach((f) => f());
     audio.pause(); audio.removeAttribute('src'); audio.load();
     tracks.forEach((t) => URL.revokeObjectURL(t.url));
