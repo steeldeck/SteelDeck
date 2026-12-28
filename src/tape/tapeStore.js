@@ -59,14 +59,15 @@ export const setToken = (v) => save('tape_token', String(v || '').trim());
 const hdrs = () => ({ 'content-type': 'application/json', ...(token() ? { 'X-Api-Token': token() } : {}) });
 
 // ---------- motores ----------
-async function ttsHealth(base) {
-  try { const r = await fetch(`${base}/tts/health`, { cache: 'no-store', signal: AbortSignal.timeout(7000) }); return r.ok ? await r.json() : null; } catch { return null; }
+async function ttsHealth(base, ms = 7000) {
+  try { const r = await fetch(`${base}/tts/health`, { cache: 'no-store', signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json() : null; } catch { return null; }
 }
+// um servidor sem vozes instaladas (o PC, por exemplo) não conta: senão tapava o Render e a app desistia sem o acordar
 export async function probeServers() {
   set({ servers: { ...state.servers, checking: true } });
-  const [home, rh] = await Promise.all([findHome().catch(() => ''), backendUrl() ? ttsHealth(backendUrl()) : null]);
-  const ph = home ? await ttsHealth(home) : null;
-  set({ servers: { pc: ph ? { url: home, health: ph } : null, render: rh ? { url: backendUrl(), health: rh } : null, checking: false } });
+  const ask = async (k, url) => { const h = url ? await ttsHealth(url) : null; set({ servers: { ...state.servers, [k]: h?.voices?.length ? { url, health: h } : null } }); };
+  await Promise.all([ask('render', backendUrl()), findHome().catch(() => '').then((u) => ask('pc', u))]);
+  set({ servers: { ...state.servers, checking: false } });
   return state.servers;
 }
 /** Motor e voz real para o papel atual: { kind: 'pc'|'render'|'browser', base?, voiceId? } (sem rede → browser) */
@@ -80,7 +81,7 @@ export function resolveSync(st = state, role = st.voice) {
   return { kind: 'browser' };
 }
 export async function pickEngine(role = state.voice) {
-  if (state.mode !== 'browser' && navigator.onLine && !state.servers.pc && !state.servers.render) await probeServers();
+  if (state.mode !== 'browser' && navigator.onLine && resolveSync(state, role).kind === 'browser') await probeServers();
   return resolveSync(state, role);
 }
 export const engineLabel = (k) => ({ pc: t('PC local'), render: 'Render', browser: t('Browser offline') }[k] || '—');
@@ -312,7 +313,8 @@ async function runJob(base, body, label, my) {
 async function wakeServer(my) {
   const end = Date.now() + 90000;
   while (my === run && navigator.onLine && Date.now() < end) {
-    const s = await probeServers(); if (s.render || s.pc) return;
+    const h = await ttsHealth(backendUrl(), 20000);
+    if (h) { set({ servers: { ...state.servers, render: h.voices?.length ? { url: backendUrl(), health: h } : null } }); return; }
     await new Promise((r) => { setTimeout(r, 2000); });
   }
 }
@@ -325,13 +327,18 @@ export async function convert({ title, chapters, from = null }) {
   const my = ++run; waiting = null;
   set({ job: { id: '', pct: 0, phase: t('A preparar…'), title: name, chapters: chs } });
   let eng = await pickEngine();
-  if (eng.kind === 'browser' && /auto|render/.test(state.mode) && navigator.onLine && !state.servers.render && !state.servers.pc) {
+  if (eng.kind === 'browser' && (from || (state.voice !== 'tugao' && /auto|render/.test(state.mode))) && navigator.onLine && backendUrl() && !state.servers.render) {
     set({ job: { ...state.job, phase: t('A acordar o servidor de voz…') } });
     await wakeServer(my); eng = resolveSync();
   }
   if (my !== run) return; // cancelada
+  if (eng.kind === 'browser' && from && navigator.onLine) { // pediu áudio mas a voz escolhida (Tugão) ou o motor do menu não o fazem agora
+    const alt = resolveSync({ ...state, mode: 'auto' }, state.voice === 'tugao' ? 'male' : state.voice);
+    if (alt.voiceId && window.confirm(t('A voz escolhida não está disponível em áudio. Usar a voz {v}?', { v: VOICE_INFO[alt.voiceId].label }) + (isOnlineVoice(alt.voiceId) ? ` ${t('O texto é enviado para a internet.')}` : ''))) eng = alt;
+    else if (alt.voiceId) { set({ job: null }); return; }
+  }
   set({ job: null, engine: eng.kind });
-  if (eng.kind === 'browser' && from) { await openBook(from); say(t('Sem servidor de voz agora. Tenta mais tarde ou escolhe outra voz.'), true); return; }
+  if (eng.kind === 'browser' && from) { await openBook(from); say(t('O servidor de voz não respondeu. Verifica a internet e tenta outra vez.'), true); return; }
   const voice = eng.voiceId || state.voice; const created = Date.now();
   const id = `b${created.toString(36)}`;
   const saveForDevice = async () => from || (await listBooks()).find((b) => b.kind === 'voz' && textKey(b.chapters) === textKey(chs)) || saveBook({ id, title: name, created, kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
