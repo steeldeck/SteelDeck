@@ -44,7 +44,7 @@ export function temaDe(n) {
 
 // não são notícias para ler na rádio: opinião, programas, diretos, truques, sorteios, apostas, guias de TV
 const LIXO_URL = /\/(opiniao|programas?|podcasts?|videos?|fotogalerias?|horoscopo|passatempos|publireportagem|conteudo-patrocinado|branded|colunistas?|cronicas?)\//i;
-const LIXO = /(^as noticias d|noticiario|ouca aqui|podcast|horoscopo|euromilhoes|milhao saiu|m1lhao|totoloto|truques|saiba (como|quais|o que)|como (evitar|resolver|poupar)|onze provavel|onde (assistir|ver)|horarios? e onde|jogos de hoje|palpite|prognostico|resumos? ::|na tv\b|revista de imprensa|capas? dos jornais|receita d|fact.?check|promoc(ao|oes) |\bsaldos\b|black friday|estado do tempo|\d ?ºc|opiniao|revista do ano|em revista|^portugal em 20)/;
+const LIXO = /(^as noticias d|noticiario|ouca aqui|podcast|horoscopo|euromilhoes|milhao saiu|m1lhao|totoloto|truques|saiba (como|quais|o que)|como (evitar|resolver|poupar)|onze provavel|onde (assistir|ver)|horarios? e onde|jogos de hoje|palpite|prognostico|resumos? ::|na tv\b|revista de imprensa|capas? dos jornais|receita d|fact.?check|promoc(ao|oes) |\bsaldos\b|black friday|estado do tempo|\d ?ºc|opiniao|revista do ano|edicao especial|magazine|em revista|^portugal em 20)/;
 
 const pontua = (x) => x.replace(/[\s,;:–—-]+$/, '').replace(/([^.!?…])$/, '$1.').replace(/…$/, '.');
 const frases = (t) => String(t).match(/[^.!?…]+(?:[.!?…](?!\s|$)[^.!?…]*)*[.!?…]*/g)?.map((x) => x.trim()).filter(Boolean) || [];

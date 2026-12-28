@@ -66,8 +66,10 @@ async function gravaTudo(falas, feitas, vivo) {
   const um = async () => {
     while (i < falta.length && vivo()) {
       const f = falta[i++];
-      for (let k = 0; k < 2 && vivo(); k++) {
-        const b = await pede(`${SERVIDOR}/radio/voz`, 45000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: f.text, voz: f.voz, ritmo: f.ritmo }) });
+      // se a voz pedida falhar duas vezes, lê a outra: antes duas falas seguidas com a mesma voz do que perder a notícia
+      for (const voz of [f.voz, f.voz, f.voz === 'raquel' ? 'duarte' : 'raquel']) {
+        if (!vivo()) return;
+        const b = await pede(`${SERVIDOR}/radio/voz`, 45000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: f.text, voz, ritmo: f.ritmo }) });
         if (b) { feitas.set(`${f.voz}|${f.text}`, b); break; }
       }
     }

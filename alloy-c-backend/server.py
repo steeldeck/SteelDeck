@@ -693,7 +693,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-28.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-28.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1683,6 +1683,34 @@ _radio_voz_sem = asyncio.Semaphore(4)
 _radio_voz_locks: dict[str, asyncio.Lock] = {}
 
 
+async def _edge_corrida(text: str, model: str, base: str, ritmo: float) -> str:
+    """A voz online às vezes emperra: se não acabar em 5 s, parte outro pedido ao lado e vale o primeiro que chegar (até 4)."""
+    import edge_tts  # noqa: PLC0415
+    rate, espera, falha = f"{round((ritmo - 1) * 100):+d}%", set(), None
+
+    async def um(k: int) -> str:
+        f = f"{base}-{k}.mp3"
+        await edge_tts.Communicate(text, model, rate=rate).save(f)
+        if not os.path.getsize(f):
+            raise RuntimeError("sem áudio")
+        return f
+
+    try:
+        for k in range(4):
+            espera.add(asyncio.create_task(um(k)))
+            fim = time.monotonic() + (5 if k < 3 else 20)
+            while espera and time.monotonic() < fim:
+                feitas, espera = await asyncio.wait(espera, timeout=fim - time.monotonic(), return_when=asyncio.FIRST_COMPLETED)
+                for t in feitas:
+                    if not t.exception():
+                        return t.result()
+                    falha = t.exception()
+        raise falha or RuntimeError("A voz não respondeu a tempo.")
+    finally:
+        for t in espera:
+            t.cancel()
+
+
 @app.post("/radio/voz")
 async def radio_voz(req: RadioVozReq):
     """Uma fala do noticiário, inteira. A mesma fala pedida por vários ouvintes só é gravada uma vez (guardada 3 h)."""
@@ -1700,7 +1728,7 @@ async def radio_voz(req: RadioVozReq):
                     os.remove(f.path)
             try:
                 async with _radio_voz_sem:
-                    tmp = await synth_block(None, voice, text, out[:-4] + "-novo", ritmo)
+                    tmp = await _edge_corrida(text, voice["model_voice"], out[:-4], ritmo)
                 os.replace(tmp, out)
             except Exception as e:  # noqa: BLE001
                 raise HTTPException(502, "A voz não respondeu.") from e
