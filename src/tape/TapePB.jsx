@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Radio, FileText, Headphones, Download, Trash2, Play, Pause, RotateCcw, RotateCw, X, Loader2 } from 'lucide-react';
 import { Art, at, SANS, CREAM, BRASS, Sheet } from '@/alloy/MorseParts';
 import {
-  useTape, getTape, probeServers, convert, cancelJob, preview, toggle, play, pause, prev, next, seek, goChapter, openBook,
+  useTape, getTape, probeServers, convert, cancelJob, toggle, play, pause, prev, next, seek, goChapter, openBook,
   setSpeed, setVol, setVoice, setAccent, setQuality, setFormat, setStereo, SPEEDS, VOICES, VOICE_INFO, voiceName, isOnlineVoice, resolveSync, sampleVoices, engineLabel, setLed, say, teardown, openLib,
 } from './tapeStore';
 import { Reels, Particles, Crt, Counter, hms } from './TapeFx';
@@ -156,6 +156,12 @@ function Player() {
             <button type="button" onClick={() => seek(30)} className="flex items-center gap-1 px-2.5 h-10 rounded-md text-[11px] font-bold" style={{ border: '1.5px solid #8a6d3a', color: CREAM }}>30s <RotateCw size={14} /></button>
             <span className="text-[11px] font-bold tabular-nums px-1" style={{ color: AMBER }}>{s.speed}x</span>
           </div>
+          {b.kind === 'voz' && !s.job && (
+            <div className="flex items-center gap-2 mt-3 p-2 rounded-md text-[11px]" style={{ border: '1px dashed #8a6d3a', color: '#d9cba4' }}>
+              <span className="flex-1">{t('A voz do aparelho pára com o ecrã desligado. Em áudio continua a tocar.')}</span>
+              <button type="button" onClick={() => convert({ title: b.title, chapters: b.chapters, from: b })} className="shrink-0 px-2.5 h-10 rounded-md font-bold uppercase" style={{ border: '1.5px solid #8a6d3a', color: CREAM }}>{t('Passar a áudio')}</button>
+            </div>
+          )}
           <button type="button" onClick={() => setOpen((o) => !o)} className="mt-2 text-[11px] uppercase tracking-wider underline underline-offset-4" style={{ color: '#cdbb92' }}>{open ? t('Esconder capítulos') : t('Ver capítulos')} ({b.chapters.length})</button>
           {open && (
             <ol className="mt-2 max-h-[40vh] overflow-auto grid gap-1">
@@ -204,7 +210,7 @@ export default function TapePB({ onBack }) {
     const clean = cleanText(text); return clean ? splitChapters(clean, title || clean.split(/\s+/).slice(0, 6).join(' ')) : [];
   };
   const doConvert = () => convert({ title: title || src?.title || text.trim().split(/\s+/).slice(0, 6).join(' '), chapters: chaptersNow() });
-  const doPreview = () => preview(src ? src.chapters[0]?.text : cleanText(text));
+  const clear = () => { setText(''); setSrc(null); setTitle(''); setLed('extract', 'off'); };
   const btn = { fontFamily: SANS, fontWeight: 700, color: CREAM, letterSpacing: '0.02em' };
 
   return (
@@ -277,7 +283,7 @@ export default function TapePB({ onBack }) {
           )}
         </div>
         <button type="button" onClick={doConvert} disabled={!!s.job} aria-label={t('Converter para áudio')} className="rounded-lg active:brightness-125 disabled:opacity-60" style={at(1510, 582, [1107, 123, 1427, 260])} />
-        <button type="button" onClick={doPreview} aria-label={t('Ouvir pré-escuta')} className="rounded-lg active:brightness-125" style={at(1510, 582, [1107, 293, 1427, 430])} />
+        <button type="button" onClick={clear} aria-label={t('Limpar texto')} className="rounded-lg active:brightness-125" style={at(1510, 582, [1107, 293, 1427, 430])} />
         <p className="flex flex-col items-center justify-center text-center" style={{ ...at(1510, 582, [1110, 446, 1424, 532]), ...btn, fontWeight: 500, fontSize: '1.95cqw', lineHeight: 1.15, color: '#d9cba4', whiteSpace: 'nowrap' }}>
           <span>{t('MODO')}:</span><span>{s.quality === 'hq' ? t('QUALIDADE (128 kbps)') : t('BUNKER (64 kbps)')}</span>
         </p>

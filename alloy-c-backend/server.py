@@ -693,7 +693,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-28.2"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-28.3"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1357,19 +1357,7 @@ async def synth_block(job, voice: dict, text: str, out_base: str, speed: float =
         out = out_base + ".wav"
         await _proc(job, piper_cmd() + ["-m", PIPER_MODEL_PATH, "-f", out, "--length-scale", f"{1 / max(0.5, speed):.3f}"], stdin=text.encode("utf-8"))
         return out
-    import edge_tts  # noqa: PLC0415
-    out = out_base + ".mp3"
-    rate = f"{round((speed - 1) * 100):+d}%"
-    for attempt in range(3):  # o serviço às vezes fecha a ligação sem áudio (1006): tenta até 3 vezes
-        try:
-            await asyncio.wait_for(edge_tts.Communicate(text, voice["model_voice"], rate=rate).save(out), 300)
-            if os.path.getsize(out) > 0:
-                return out
-        except Exception:  # noqa: BLE001
-            if attempt == 2:
-                raise
-        await asyncio.sleep(1.5 * (attempt + 1))
-    raise RuntimeError("A voz online não respondeu. Tenta outra voz ou mais tarde.")
+    return await _edge_corrida(text, voice["model_voice"], out_base, speed)
 
 
 # ---------- montagem do áudio (pausas, micro-fades) ----------
@@ -1429,10 +1417,14 @@ class TtsPreviewReq(BaseModel):
     speed: float = 1.0
 
 
-async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
+OUTRA_VOZ = {"raquel": "duarte", "duarte": "raquel"}
+
+
+async def tts_worker(job_id: str, req: TtsJobReq, voice: dict, reserva: bool = False):
     job = JOBS[job_id]
     d = job["dir"]
     tasks: dict = {}
+    trocar = ""
     try:
         chapters = [c for c in req.chapters if c.text.strip()]
         plans = []
@@ -1506,13 +1498,19 @@ async def tts_worker(job_id: str, req: TtsJobReq, voice: dict):
     except asyncio.CancelledError:
         raise
     except Exception as e:  # noqa: BLE001
-        job.update(status="error", error=str(e) or "Falha na síntese.", done_at=time.time())
+        outra = None if reserva or job.get("cancel") else OUTRA_VOZ.get(req.voice.lower())
+        if outra and voice["engine"] == "edge" and job.get("pct", 0) < 90:
+            trocar = outra  # a voz pedida não responde: faz o livro todo com a outra, para não mudar de voz a meio
+        else:
+            job.update(status="error", error="A voz online não respondeu. Tenta mais tarde." if voice["engine"] == "edge" and job.get("pct", 0) < 90 else str(e) or "Falha na síntese.", done_at=time.time())
     finally:
         for x in tasks.values():
             x.cancel()
         await asyncio.gather(*tasks.values(), return_exceptions=True)
-        if TTS_ACTIVE.get(job.get("ip")) == job_id:
+        if not trocar and TTS_ACTIVE.get(job.get("ip")) == job_id:
             TTS_ACTIVE.pop(job.get("ip"), None)
+    if trocar:
+        await tts_worker(job_id, req.model_copy(update={"voice": trocar}), VOICES[trocar], True)
 
 
 def _meta_escape(v: str) -> str:
@@ -1684,9 +1682,9 @@ _radio_voz_locks: dict[str, asyncio.Lock] = {}
 
 
 async def _edge_corrida(text: str, model: str, base: str, ritmo: float) -> str:
-    """A voz online às vezes emperra: se não acabar em 5 s, parte outro pedido ao lado e vale o primeiro que chegar (até 4)."""
+    """A voz online às vezes emperra: se não acabar a tempo (5 s; mais nos textos longos), parte outro pedido ao lado e vale o primeiro que chegar (até 4)."""
     import edge_tts  # noqa: PLC0415
-    rate, espera, falha = f"{round((ritmo - 1) * 100):+d}%", set(), None
+    rate, espera, falha, prazo = f"{round((ritmo - 1) * 100):+d}%", set(), None, max(5, len(text) / 80)
 
     async def um(k: int) -> str:
         f = f"{base}-{k}.mp3"
@@ -1698,7 +1696,7 @@ async def _edge_corrida(text: str, model: str, base: str, ritmo: float) -> str:
     try:
         for k in range(4):
             espera.add(asyncio.create_task(um(k)))
-            fim = time.monotonic() + (5 if k < 3 else 20)
+            fim = time.monotonic() + prazo * (1 if k < 3 else 4)
             while espera and time.monotonic() < fim:
                 feitas, espera = await asyncio.wait(espera, timeout=fim - time.monotonic(), return_when=asyncio.FIRST_COMPLETED)
                 for t in feitas:

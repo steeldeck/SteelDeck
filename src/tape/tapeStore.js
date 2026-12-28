@@ -5,7 +5,7 @@
 //   3. Browser     — sem servidor: voz do próprio aparelho (Web Speech API, pt-PT), 100% offline.
 import { useSyncExternalStore } from 'react';
 import { backendUrl, findHome } from '@/alloy/backend';
-import { saveBook, listBooks, getAudio, savePos, persist } from './tapeDb';
+import { saveBook, listBooks, getAudio, savePos, deleteBook, persist } from './tapeDb';
 import { t } from '@/i18n';
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
@@ -169,7 +169,8 @@ const speech = {
       const u = new SpeechSynthesisUtterance(this.sents[this.sent]);
       u.lang = 'pt-PT'; u.rate = state.speed; u.volume = state.vol / 100; const v = this.voice(); if (v) u.voice = v;
       u.onend = () => { if (g !== this.gen) return; this.sent++; storePos(); next(); };
-      u.onerror = (e) => { if (g !== this.gen || e.error === 'interrupted' || e.error === 'canceled') return; this.sent++; next(); };
+      u.onerror = (e) => { if (document.hidden) return; // ecrã desligado: fica nesta frase e retoma ao voltar
+        if (g !== this.gen || e.error === 'interrupted' || e.error === 'canceled') return; this.sent++; next(); };
       speechSynthesis.speak(u);
     };
     this.startedAt = performance.now(); set({ isPlaying: true, src: 'speech' }); clock(true); next();
@@ -183,6 +184,15 @@ const speech = {
     if (state.ch + 1 < b.chapters.length) { set({ ch: state.ch + 1 }); this.load(b.chapters[state.ch].text, 0); this.play(); }
   },
 };
+// o Android cala a voz do aparelho com o ecrã desligado e nem sempre avisa: ao voltar, repete a frase onde parou
+if (typeof document !== 'undefined') {
+  let hid = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hid = { at: Date.now(), sent: speech.sent }; return; }
+    if (speech.active && hid && (!speechSynthesis.speaking || (speech.sent === hid.sent && Date.now() - hid.at > 20000))) speech.play();
+    hid = null;
+  });
+}
 // contador do modo voz (o Web Speech não diz o tempo: soma-se enquanto fala; o relógio só corre a tocar)
 let clockT = 0;
 const clock = (on) => { clearInterval(clockT); clockT = on ? setInterval(() => { if (speech.active && state.isPlaying) set({ time: state.time + 0.25 }); }, 250) : 0; };
@@ -298,26 +308,43 @@ async function runJob(base, body, label, my) {
   const blob = await d.blob(); check(); save('tape_job', null);
   return { blob, manifest: s.manifest || {} };
 }
-export async function convert({ title, chapters }) {
+// o servidor gratuito adormece e demora cerca de um minuto a acordar: espera por ele em vez de cair logo na voz do aparelho
+async function wakeServer(my) {
+  const end = Date.now() + 90000;
+  while (my === run && navigator.onLine && Date.now() < end) {
+    const s = await probeServers(); if (s.render || s.pc) return;
+    await new Promise((r) => { setTimeout(r, 2000); });
+  }
+}
+/** from = livro da voz do aparelho que passa a áudio (é substituído quando o áudio ficar pronto) */
+export async function convert({ title, chapters, from = null }) {
   if (state.job) { say(t('Já há uma conversão em curso.')); return; }
   const chs = (chapters || []).filter((c) => c.text?.trim()); if (!chs.length) { say(t('Escreve um texto ou carrega um PDF primeiro.')); return; }
   stopAll(); persist();
   const name = (title || chs[0].title || 'Audiobook').slice(0, 120);
-  const eng = await pickEngine(); set({ engine: eng.kind });
+  const my = ++run; waiting = null;
+  set({ job: { id: '', pct: 0, phase: t('A preparar…'), title: name, chapters: chs } });
+  let eng = await pickEngine();
+  if (eng.kind === 'browser' && /auto|render/.test(state.mode) && navigator.onLine && !state.servers.render && !state.servers.pc) {
+    set({ job: { ...state.job, phase: t('A acordar o servidor de voz…') } });
+    await wakeServer(my); eng = resolveSync();
+  }
+  if (my !== run) return; // cancelada
+  set({ job: null, engine: eng.kind });
+  if (eng.kind === 'browser' && from) { await openBook(from); say(t('Sem servidor de voz agora. Tenta mais tarde ou escolhe outra voz.'), true); return; }
   const voice = eng.voiceId || state.voice; const created = Date.now();
   const id = `b${created.toString(36)}`;
-  const saveForDevice = () => saveBook({ id, title: name, created, kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
+  const saveForDevice = async () => from || (await listBooks()).find((b) => b.kind === 'voz' && textKey(b.chapters) === textKey(chs)) || saveBook({ id, title: name, created, kind: 'voz', engine: 'browser', voice, chapters: chs, pos: { ch: 0, sent: 0 } });
   if (eng.kind === 'browser') { // sem servidor: guarda o texto e lê com a voz do aparelho
     const book = await saveForDevice();
-    led('synth', 'done'); led('ready', 'done'); say(t('Guardado na audioteca. Vai ser lido pela voz do aparelho (offline).'));
+    led('synth', 'done'); led('ready', 'done'); say(t('Guardado na audioteca. Vai ser lido pela voz do aparelho, que pára com o ecrã desligado.'));
     await openBook(book); return;
   }
   led('synth', 'on'); led('ready', 'off');
   const parts = splitParts(chs); const many = parts.length > 1;
   const key = many ? [textKey(chs), voice, state.format, state.quality, state.stereo ? 2 : 1].join('-') : '';
-  const my = ++run; waiting = null;
   set({ job: { id: '', base: eng.base, pct: 0, phase: t('A preparar…'), title: name, chapters: chs } });
-  let saved = 0;
+  let saved = 0; let other = '';
   try {
     await dropJob(load('tape_job', null)); save('tape_job', null);
     if (my !== run) throw new Error('cancel');
@@ -327,13 +354,15 @@ export async function convert({ title, chapters }) {
       const full = many ? `${name} · ${i}/${parts.length}` : name;
       const { blob, manifest: m } = await runJob(eng.base, { title: full, voice: eng.voiceId, speed: NARRATION_SPEED, read_titles: true, format: state.format, bitrate: state.quality === 'hq' ? 128 : 64, channels: state.stereo ? 2 : 1, chapters: part },
         { text: many ? `${t('Parte')} ${i}/${parts.length} · ` : '', from: (k / parts.length) * 100, share: 1 / parts.length }, my);
+      if (m.voice && m.voice !== voice) other = m.voice;
       // created decrescente: a parte 1 fica em cima na audioteca
-      const book = await saveBook({ id: many ? `${id}-${i}` : id, title: full, created: created - k, kind: 'audio', engine: eng.kind, voice, format: m.format || state.format, ...(many ? { part: { key, i, n: parts.length } } : {}),
+      const book = await saveBook({ id: many ? `${id}-${i}` : id, title: full, created: created - k, kind: 'audio', engine: eng.kind, voice: m.voice || voice, format: m.format || state.format, ...(many ? { part: { key, i, n: parts.length } } : {}),
         chapters: m.chapters || [{ title: full, start: 0 }], duration: m.duration || 0, size: blob.size, pos: { ch: 0, t: 0 } }, blob);
       const resume = waiting?.key === key && waiting.i === i && !state.isPlaying; saved++;
       if (resume) { waiting = null; await openBook(book); play(); } else if (saved === 1 && !state.isPlaying) { led('ready', 'done'); if (i < parts.length) say(t('A parte 1 já pode ser ouvida. O resto continua a converter.')); await openBook(book); } // sem interromper o que estiver a tocar
     }
-    set({ job: null }); led('synth', 'done'); led('ready', 'done'); say(t('Audiobook pronto e guardado na audioteca.'));
+    set({ job: null }); led('synth', 'done'); led('ready', 'done'); if (from) await deleteBook(from.id).catch(() => {});
+    say(other ? t('A voz {a} não respondeu: o audiobook foi feito com a voz {b}.', { a: VOICE_INFO[voice]?.label || voice, b: VOICE_INFO[other]?.label || other }) : t('Audiobook pronto e guardado na audioteca.'));
   } catch (e) {
     if (my !== run) return; // cancelada: o ecrã já foi tratado
     const started = state.job?.id; set({ job: null }); waiting = null;

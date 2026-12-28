@@ -59,3 +59,9 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - `engine.js` começa a preparar aos :53 (o servidor gratuito demora cerca de um minuto a acordar). `horaDita` guarda quando se ouviram as horas: a IA só as diz se passaram mais de 10 min.
 - A IA do Assistente (opcional) só reescreve notícias, uma a uma, e o texto é recusado se trouxer números novos ou horas.
 - O boletim do GitHub Actions (`gerar_boletim.mjs`) saiu: o agendamento do GitHub só corria cerca de 5 vezes por dia.
+
+## Tape-pB: ecrã desligado e voz de reserva (v278)
+- Livro `kind: 'voz'` = lido pela voz do aparelho; o Android cala-a com o ecrã desligado. Só `kind: 'audio'` continua a tocar. Botão "Passar a áudio" converte um no outro.
+- `convert()` espera até 90 s que o servidor acorde (`wakeServer`) antes de cair na voz do aparelho.
+- Servidor: se a voz edge falhar, `tts_worker` refaz o livro todo com a outra (Raquel/Duarte); `manifest.voice` diz qual foi usada.
+- O botão "Ouvir pré-escuta" passou a "Limpar texto" (texto desenhado em `tp-conv.webp`).
