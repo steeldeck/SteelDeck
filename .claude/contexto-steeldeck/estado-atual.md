@@ -52,3 +52,10 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - Corre sozinho ao escolher ou ligar uma legenda da internet; na automática, ou no botão "Acertar com o som", se não bater certo experimenta até 3 outras.
 - Vídeo do aparelho: só MP4 com AAC (o browser não lê o som do MKV). Vídeo do PC: `/cine/som/{id}` no servidor, com ffmpeg.
 - Medido com filmes reais: 12–35 s o filme inteiro no browser. Um corte só é aceite se provar muito mais do que um acerto único (`+500` em `fitSub`).
+
+## IronWave: noticiário a duas vozes (v276)
+- Regras (ordem, temas, última hora, filtros, horas, vozes alternadas) em `src/radio/ironwave/noticiario.js`, sem rede nem áudio. Testes: `node scripts/testar-noticiario.mjs`.
+- `news.js` recolhe em `/radio/noticias` (RSS ao minuto no servidor; recurso: `data/noticias.json`) e grava todas as falas em `/radio/voz` antes de haver edição. Sem notícias ou sem voz, não vai nada para o ar.
+- `engine.js` começa a preparar aos :53 (o servidor gratuito demora cerca de um minuto a acordar). `horaDita` guarda quando se ouviram as horas: a IA só as diz se passaram mais de 10 min.
+- A IA do Assistente (opcional) só reescreve notícias, uma a uma, e o texto é recusado se trouxer números novos ou horas.
+- O boletim do GitHub Actions (`gerar_boletim.mjs`) saiu: o agendamento do GitHub só corria cerca de 5 vezes por dia.

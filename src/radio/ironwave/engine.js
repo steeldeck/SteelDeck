@@ -5,13 +5,14 @@
 //  · estática procedural opcional: chiado, estalidos e assobios de interferência
 //  · vinheta a cada 3 faixas: música mais baixa, estática curta e anúncio da estação
 //  · locutor pt-PT (Web Speech API ou ficheiros gravados) com "ducking" da música
-//  · sinal horário (Europe/Lisbon) e comunicados de alerta com bip
+//  · sinal horário (Europe/Lisbon), noticiário a duas vozes (noticiario.js) e comunicados de alerta com bip
 // O AudioContext vem do sintonizador, que só o cria depois de um toque (regras de autoplay).
 import { createSynth } from './synth';
 import { MUSIC_CACHE } from './offline';
 import { faixas, atualizaLista, IRONWAVE_VIGNETTES } from './playlist';
 import VOZ from './voz.json';
-import { buildNewscast } from './news';
+import { preparaEdicao, marcaLida } from './news';
+import { dizHoras, horaFalada } from './noticiario';
 
 const DUCK = 0.07; // volume da música enquanto o locutor fala (7%: só de fundo)
 const XF = 4; // segundos de crossfade entre faixas
@@ -32,11 +33,12 @@ const lisbonHour = () => {
   return { hh: p.find((x) => x.type === 'hour').value, mm: p.find((x) => x.type === 'minute').value };
 };
 
-// voz pt-PT, de preferência masculina/grave
-function pickVoice() {
+// voz pt-PT do aparelho: masculina/grave por omissão, feminina para as falas da Raquel
+function pickVoice(voz = 'duarte') {
   const ss = window.speechSynthesis; if (!ss) return null;
   const vs = ss.getVoices() || [];
-  const male = (l) => l.find((v) => /duarte|joaquim|antonio|antónio|male|homem|masculin/i.test(v.name)) || l[0] || null;
+  const quer = voz === 'raquel' ? /raquel|joana|fernanda|catarina|maria|\bfemale|mulher|feminin/i : /duarte|joaquim|antonio|antónio|\bmale|homem|masculin/i;
+  const male = (l) => l.find((v) => quer.test(v.name)) || l[0] || null;
   return male(vs.filter((v) => /^pt[-_]PT/i.test(v.lang))) || male(vs.filter((v) => /^pt[-_]BR/i.test(v.lang))) || male(vs.filter((v) => /^pt/i.test(v.lang)));
 }
 if (typeof window !== 'undefined' && window.speechSynthesis) { try { window.speechSynthesis.getVoices(); } catch (e) { /* carrega a lista */ } }
@@ -124,6 +126,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     return a;
   }
   let hourTimer = null; let lastHour = null; let vol = 0;
+  let horaDita = null; // quando se ouviram as horas pela última vez (sinal gravado ou IA)
 
   // ---------- Ducking ----------
   let ducks = 0;
@@ -164,7 +167,7 @@ export function createIronWave(ctx, dest, opts = {}) {
       s2.start();
     });
   }
-  function speak(text) {
+  function speak(text, voz, ritmo = 1) {
     return new Promise((resolve) => {
       const ss = window.speechSynthesis;
       if (!ss || !window.SpeechSynthesisUtterance) { setTimeout(resolve, 800); return; }
@@ -173,21 +176,22 @@ export function createIronWave(ctx, dest, opts = {}) {
       try {
         if (ss.paused) ss.resume();
         const u = new SpeechSynthesisUtterance(text);
-        const v = pickVoice(); if (v) u.voice = v;
-        u.lang = v ? v.lang : 'pt-PT'; u.rate = 0.95; u.pitch = 0.85; u.volume = 1;
+        const v = pickVoice(voz); if (v) u.voice = v;
+        u.lang = v ? v.lang : 'pt-PT'; u.rate = 0.95 * ritmo; u.pitch = voz === 'raquel' ? 1 : 0.85; u.volume = 1;
         u.onend = fin; u.onerror = fin;
         ss.speak(u);
       } catch (e) { fin(); }
     });
   }
   /** Uma frase: ficheiro gravado (voz.json) → voz Duarte do servidor → voz do aparelho (pt-PT/pt-BR). */
-  /** Carrega o áudio de uma peça { text, file, nocache }: ficheiro → frase gravada (voz.json) → voz Duarte do servidor. */
+  /** Carrega o áudio de uma peça { text, file, audio }: já gravada → ficheiro → frase gravada (voz.json) → voz Duarte do servidor. */
   async function loadPart(part) {
     const p = typeof part === 'string' ? { text: part } : part;
+    if (p.audio) return ctx.decodeAudioData(p.audio.slice(0)).catch(() => null); // já gravada
     const file = p.file || VOZ.frases[p.text];
     let buf = null;
-    if (file) buf = p.nocache ? await fetch(file).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => (ab ? ctx.decodeAudioData(ab) : null)).catch(() => null) : await fileBuffer(file);
-    if (!buf && running && p.text) buf = await serverBuffer(p.text);
+    if (file) buf = await fileBuffer(file);
+    if (!buf && running && p.text && !p.voz) buf = await serverBuffer(p.text);
     return buf;
   }
   // texto livre → peças (texto inteiro gravado? senão, frase a frase)
@@ -209,7 +213,10 @@ export function createIronWave(ctx, dest, opts = {}) {
         next = i + 1 < parts.length ? loadPart(parts[i + 1]) : null;
         if (!running) break;
         const p = typeof parts[i] === 'string' ? { text: parts[i] } : parts[i];
-        if (buf) await playBuffer(buf); else if (p.text && !p.file) await speak(p.text);
+        if (p.hora && (buf || window.speechSynthesis)) horaDita = Date.now();
+        if (buf) await playBuffer(buf); else if (p.text && (!p.file || p.hora)) await speak(p.text, p.voz, p.ritmo);
+        if (running && p.feita) p.feita();
+        if (running && p.pausa) await new Promise((r) => setTimeout(r, p.pausa));
       }
       speaking = false; if (opts.onSay) opts.onSay(null);
       await new Promise((r) => setTimeout(r, 250));
@@ -332,13 +339,15 @@ export function createIronWave(ctx, dest, opts = {}) {
   function checkHour() {
     if (!running) return;
     const { hh, mm } = lisbonHour();
+    // a edição fica pronta antes da hora: o servidor de voz pode demorar um minuto a acordar
+    if (Number(mm) >= 53) edicaoPara(String((Number(hh) + 1) % 24).padStart(2, '0'));
     if (mm !== '00' || hh === lastHour) return;
     lastHour = hh;
     announceHour(hh);
-    newsSummary(); // resumo das notícias de Portugal a seguir ao sinal horário
+    newsSummary({ hh });
   }
   function announceHour(hh = lisbonHour().hh) {
-    return say([{ text: `São ${hh}:00 em Portugal. Estás a ouvir a IronWave.`, file: VOZ.horas[hh] }], { before: () => pip() });
+    return say([{ text: `São ${hh}:00 em Portugal. Estás a ouvir a IronWave.`, file: VOZ.horas[hh], hora: true }], { before: () => pip() });
   }
   // sinal horário: três pips curtos e um longo
   function pip() {
@@ -411,37 +420,40 @@ export function createIronWave(ctx, dest, opts = {}) {
   }
 
   // ---------- Noticiário de hora a hora (a seguir ao sinal horário) ----------
-  // 1.º o boletim feito no servidor (scripts/gerar_boletim.mjs, GitHub Actions): texto + áudio da voz Duarte, desta hora;
-  // se não houver, um noticiário feito aqui (news.js: IA do Assistente, se configurada, ou títulos e resumos).
-  let newsBusy = false;
-  const PLAYED = 'iw_boletim_ouvido';
-  async function siteBulletin() {
-    let b = null;
-    try { b = await fetch(`data/boletim.json?t=${Math.floor(Date.now() / 60000)}`).then((r) => (r.ok ? r.json() : null)); } catch { b = null; }
-    const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    if (!b || !b.script || b.slot !== `${ymd} ${lisbonHour().hh}:00`) return null; // só o boletim desta hora
-    try { if (localStorage.getItem(PLAYED) === b.slot) return 'ouvido'; } catch { /* sem armazenamento */ }
-    return b;
+  // As falas chegam todas gravadas (news.js). Sem notícias ou sem voz, a música segue como se nada fosse.
+  let edicao = null; let newsBusy = false; let ligacao = 0;
+  // a voz do aparelho só serve com a app à vista: em segundo plano muitos telemóveis calam-na
+  const vozDoAparelho = () => document.visibilityState === 'visible' && !!window.speechSynthesis && (window.speechSynthesis.getVoices() || []).some((v) => /^pt/i.test(v.lang));
+  function edicaoPara(hh, ia = true) {
+    if (edicao?.hh === hh) return edicao.pronta;
+    const l = ligacao;
+    edicao = { hh, pronta: preparaEdicao({ hh, ia, vivo: () => running && l === ligacao, aparelho: vozDoAparelho }).catch(() => null) };
+    return edicao.pronta;
   }
-  async function newsSummary() {
+  const mostra = (text, ms) => { if (!opts.onSay || speaking) return; opts.onSay(text); if (ms) setTimeout(() => { if (!speaking) opts.onSay(null); }, ms); };
+  /** Edição à hora certa ({ hh }) ou pedida no botão (sem hh). */
+  async function newsSummary({ hh = null } = {}) {
     if (!running || newsBusy) return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return false; // sem internet: só música, horas e vinhetas
-    newsBusy = true;
+    newsBusy = true; const l = ligacao; const pedida = Date.now();
     try {
-      const b = await siteBulletin();
-      if (b === 'ouvido') return false;
-      if (b) {
-        const hh = (b.slot || '').slice(11, 13);
-        const parts = b.audio ? [{ text: `Boletim de notícias das ${Number(hh)} horas.`, file: b.audio, nocache: true }] : sentences(b.script).map((t) => ({ text: t }));
-        await say(parts, { before: () => burst() });
-        try { localStorage.setItem(PLAYED, b.slot); } catch { /* sem armazenamento */ }
-        return true;
-      }
-      const nc = await buildNewscast();
-      if (!running || !nc) return false;
-      await say(sentences(nc.text).map((t) => ({ text: t })), { before: () => burst() });
+      if (!hh) mostra('A preparar as notícias…');
+      const e = await edicaoPara(hh || lisbonHour().hh, !!hh);
+      edicao = null;
+      if (!running || l !== ligacao) return false;
+      if (!e || (hh && Date.now() - pedida > 10 * 60000)) { if (!hh) mostra('Sem notícias novas por agora.', 4000); return false; }
+      // a hora só entra se ninguém a disse há pouco; decide-se quando chega a vez de falar
+      const falas = e.falas.map((f) => ({ ...f, feita: f.noticia ? () => marcaLida(f.noticia.id) : null }));
+      await say(falas, { before: async () => { if (dizHoras(horaDita)) await dizHora(); await burst(); } });
       return true;
     } finally { newsBusy = false; }
+  }
+  async function dizHora() { // voz do Duarte: a edição abre com a Raquel
+    const { hh, mm } = lisbonHour(); const text = horaFalada(hh, mm);
+    const buf = await serverBuffer(text);
+    if (!running) return;
+    horaDita = Date.now();
+    if (buf) await playBuffer(buf); else if (vozDoAparelho()) await speak(text);
   }
 
   // ---------- Boletins: notificações da app lidas em antena (sem spam) ----------
@@ -486,7 +498,7 @@ export function createIronWave(ctx, dest, opts = {}) {
   return {
     start() {
       if (running) return;
-      running = true; ducks = 0; duck.gain.value = 1;
+      running = true; ligacao++; edicao = null; horaDita = null; ducks = 0; duck.gain.value = 1;
       lastHour = lisbonHour().mm === '00' ? lisbonHour().hh : null;
       hourTimer = setInterval(checkHour, 10000);
       clearTimeout(whistleTimer); whistleTimer = setTimeout(whistle, 6000);

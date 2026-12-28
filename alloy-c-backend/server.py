@@ -7,6 +7,8 @@ import asyncio
 import glob
 import hashlib
 import hmac
+import html
+import http.client
 import ipaddress
 import json
 import math
@@ -23,7 +25,11 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import quote, urlparse
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -687,7 +693,7 @@ VISIBLE_JS = """() => {
   }).length;
   return (document.body.innerText || '').trim().length + media * 50;
 }"""
-SERVER_VERSION = "2026-12-27.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
+SERVER_VERSION = "2026-12-28.1"  # muda sempre que alteras este ficheiro (o deploy automático confirma por aqui)
 BLOCK_TITLES = ("just a moment", "attention required", "access denied", "are you a robot", "verify you are human", "um momento")
 CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1572,6 +1578,136 @@ async def tts_preview(req: TtsPreviewReq, request: Request):
         raise HTTPException(500, str(e) or "Falha na pré-escuta.")
     return FileResponse(f, media_type="audio/mpeg" if f.endswith(".mp3") else "audio/wav",
                         background=BackgroundTask(shutil.rmtree, d, True))
+
+
+# ================= IronWave: notícias ao minuto e locução =================
+# O GitHub só recolhe notícias algumas vezes por dia; a rádio precisa delas à hora certa, por isso lê aqui os RSS (cache de 8 min).
+_RN = "https://www.noticiasaominuto.com/rss/"
+_RT = "https://www.rtp.pt/noticias/rss/"
+RADIO_FEEDS = [  # (jornal, endereço, tema; "" = a app escolhe o tema pelo texto)
+    ("RTP", _RT + "pais", ""), ("Notícias ao Minuto", _RN + "pais", ""), ("Notícias ao Minuto", _RN + "ultima-hora", ""),
+    ("RTP", _RT + "mundo", "internacional"), ("RTP", _RT + "politica", "politica"), ("Notícias ao Minuto", _RN + "politica", "politica"),
+    ("RTP", _RT + "economia", "economia"), ("ECO", "https://eco.sapo.pt/feed/", "economia"),
+    ("RTP", _RT + "desporto", "desporto"), ("Notícias ao Minuto", _RN + "desporto", "desporto"),
+    ("RTP", _RT + "cultura", "cultura"), ("Notícias ao Minuto", _RN + "cultura", "cultura"),
+    ("SAPO Tek", "https://tek.sapo.pt/rss", "ciencia"), ("Notícias ao Minuto", _RN + "tech", "ciencia"),
+]
+_feed_cache: dict = {}  # endereço -> (hora, notícias)
+_RTAG = re.compile(r"<[^>]+>")
+
+
+_SEC = {"mundo": "internacional", "politica": "politica", "economia": "economia", "desporto": "desporto", "cultura": "cultura", "tech": "ciencia"}
+
+
+def _limpa(t: str) -> str:
+    t = re.sub(r"\s+", " ", _RTAG.sub(" ", html.unescape(html.unescape(t)))).strip()
+    return re.sub(r"\s*(O conteúdo .* aparece primeiro em|The post .* appeared first on).*$", "", t).strip()  # rodapé do WordPress
+
+
+def _rss_text(item: str, name: str) -> str:
+    m = re.search(rf"<{name}[^>]*>(.*?)</{name}>", item, re.S | re.I)
+    t = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", m.group(1), flags=re.S) if m else ""
+    return _limpa(t)
+
+
+def _rss_date(s: str) -> float:
+    try:
+        return parsedate_to_datetime(s).timestamp()
+    except (TypeError, ValueError, IndexError):
+        pass
+    try:  # Notícias ao Minuto: "2026-12-28 09:41:29", hora de Lisboa
+        d = datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return 0
+    try:
+        return d.replace(tzinfo=ZoneInfo("Europe/Lisbon")).timestamp()
+    except Exception:  # noqa: BLE001 (sistema sem fusos horários)
+        return d.replace(tzinfo=timezone.utc).timestamp()
+
+
+def _rss(fonte: str, url: str, tema: str = "", local: bool = False) -> list[dict]:
+    hit = _feed_cache.get(url)
+    if hit and time.time() - hit[0] < 480:
+        return hit[1]
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; rss-reader)"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            raw = r.read(3_000_000)
+    except (OSError, ValueError, http.client.HTTPException):
+        return hit[1] if hit and time.time() - hit[0] < 3600 else []
+    enc = "latin-1" if re.search(rb"encoding=[\"'](iso-8859|latin|windows-1252)", raw[:200], re.I) else "utf-8"
+    out, now = [], time.time()
+    for it in re.findall(r"<item[\s>].*?</item>", raw.decode(enc, "replace"), re.S | re.I)[:40]:
+        titulo, quem = _rss_text(it, "title"), _rss_text(it, "source")
+        google = "news.google.com" in url
+        if google and quem and titulo.endswith(" - " + quem):
+            titulo = titulo[:-len(quem) - 3]
+        data, link = _rss_date(_rss_text(it, "pubDate") or _rss_text(it, "dc:date")), _rss_text(it, "link")
+        resumo = "" if google else _rss_text(it, "description")
+        if not google and len(resumo) < 40:  # sem resumo: o 1.º parágrafo do texto
+            resumo = next((t for t in map(_limpa, re.findall(r"<p[^>]*>(.*?)</p>", it, re.S | re.I)[:4]) if len(t) > 60), resumo)
+        sec = re.match(r"https?://[^/]*noticiasaominuto\.com/([a-z-]+)/", link)
+        if sec and sec.group(1) in ("fama", "lifestyle", "casa", "auto"):
+            continue
+        if titulo and link.startswith("http") and now - 12 * 3600 < data < now + 600:
+            out.append({"title": titulo[:220], "summary": resumo[:700], "url": link, "date": int(data * 1000),
+                        "source": quem if google and quem else fonte, "tema": (_SEC.get(sec.group(1), tema) if sec else tema), "local": local})
+    if len(_feed_cache) > 120:
+        _feed_cache.pop(next(iter(_feed_cache)))
+    _feed_cache[url] = (now, out)
+    return out
+
+
+@app.get("/radio/noticias")
+def radio_noticias(cidade: str = "", area: str = ""):
+    """Notícias das últimas 12 h para o noticiário da IronWave: nacionais por tema e as da cidade do ouvinte."""
+    nome = re.sub(r"[^\w\s'-]", "", cidade).strip()[:40]
+    feeds = [(f, u, t, False) for f, u, t in RADIO_FEEDS]
+    if nome:
+        feeds.append(("Google News", "https://news.google.com/rss/search?q=" + quote(f'"{nome}" when:12h') + "&hl=pt-PT&gl=PT&ceid=PT:pt-150", "", True))
+    if area in ("BRG", "VCT"):
+        feeds.append(("O Minho", "https://ominho.pt/feed/", "", True))
+    with ThreadPoolExecutor(8) as ex:
+        itens = [n for lista in ex.map(lambda f: _rss(*f), feeds) for n in lista]
+    return {"generated": int(time.time() * 1000), "itens": itens}
+
+
+class RadioVozReq(BaseModel):
+    text: str
+    voz: str = "duarte"
+    ritmo: float = 1.0
+
+
+RADIO_VOZ_DIR = os.path.join(TMP, "radio-voz")
+_radio_voz_sem = asyncio.Semaphore(4)
+_radio_voz_locks: dict[str, asyncio.Lock] = {}
+
+
+@app.post("/radio/voz")
+async def radio_voz(req: RadioVozReq):
+    """Uma fala do noticiário, inteira. A mesma fala pedida por vários ouvintes só é gravada uma vez (guardada 3 h)."""
+    text = re.sub(r"\s+", " ", req.text).strip()
+    if not 2 <= len(text) <= 900 or req.voz not in ("raquel", "duarte"):
+        raise HTTPException(400, "Fala inválida.")
+    voice, ritmo = tts_voice(req.voz), max(0.85, min(1.15, req.ritmo))
+    key = hashlib.sha256(f"{req.voz}|{ritmo:.2f}|{text}".encode()).hexdigest()[:32]
+    out = os.path.join(RADIO_VOZ_DIR, key + ".mp3")
+    async with _radio_voz_locks.setdefault(key, asyncio.Lock()):
+        if not os.path.isfile(out):
+            os.makedirs(RADIO_VOZ_DIR, exist_ok=True)
+            for f in os.scandir(RADIO_VOZ_DIR):
+                if time.time() - f.stat().st_mtime > 3 * 3600:
+                    os.remove(f.path)
+            try:
+                async with _radio_voz_sem:
+                    tmp = await synth_block(None, voice, text, out[:-4] + "-novo", ritmo)
+                os.replace(tmp, out)
+            except Exception as e:  # noqa: BLE001
+                raise HTTPException(502, "A voz não respondeu.") from e
+    if len(_radio_voz_locks) > 500:
+        _radio_voz_locks.clear()
+    with open(out, "rb") as fh:
+        return Response(fh.read(), media_type="audio/mpeg")
 
 
 @app.post("/tts/job")
