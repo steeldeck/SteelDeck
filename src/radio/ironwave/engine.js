@@ -13,6 +13,7 @@ import { faixas, atualizaLista, IRONWAVE_VIGNETTES } from './playlist';
 import VOZ from './voz.json';
 import { preparaEdicao, marcaLida } from './news';
 import { dizHoras, horaFalada } from './noticiario';
+import { proximo, inicio, ocupado, festa, vespera, acertaRelogio, MOMENTOS } from './anoNovo';
 
 const DUCK = 0.07; // volume da música enquanto o locutor fala (7%: só de fundo)
 const XF = 4; // segundos de crossfade entre faixas
@@ -202,6 +203,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     const all = parts.map((p) => p.text).filter(Boolean).join(' ');
     const shown = all.length > 260 ? `${all.slice(0, 250).replace(/\s+\S*$/, '')}…` : all; // no ecrã só o início
     const job = queue.then(async () => {
+      for (let w = ocupado(agora()); running && w; w = ocupado(agora())) await new Promise((r) => { setTimeout(r, Math.min(w, 5) * 1000); }); // passagem de ano em antena
       if (!running) return;
       speaking = true; duckDown(); if (opts.onSay) opts.onSay(shown);
       await new Promise((r) => setTimeout(r, 450));
@@ -211,7 +213,7 @@ export function createIronWave(ctx, dest, opts = {}) {
       for (let i = 0; i < parts.length; i++) {
         const buf = await next;
         next = i + 1 < parts.length ? loadPart(parts[i + 1]) : null;
-        if (!running) break;
+        if (!running || noAr) break;
         const p = typeof parts[i] === 'string' ? { text: parts[i] } : parts[i];
         if (p.hora && (buf || window.speechSynthesis)) horaDita = Date.now();
         if (buf) await playBuffer(buf); else if (p.text && (!p.file || p.hora)) await speak(p.text, p.voz, p.ritmo);
@@ -335,14 +337,47 @@ export function createIronWave(ctx, dest, opts = {}) {
     return new Promise((r) => setTimeout(r, 750));
   }
 
+  // ---------- Passagem de ano (anoNovo.js) ----------
+  // A gravação é marcada no relógio do áudio com antecedência: sai ao segundo mesmo que os temporizadores do telemóvel se atrasem.
+  let desvio = 0; let acertado = 0; let hora = null; const agora = () => Date.now() + desvio; // hora real (servidor), não a do aparelho
+  function acerta() {
+    if (!vespera(agora()) || Date.now() - acertado < 4 * 60000) return;
+    acertado = Date.now(); hora = acertaRelogio().then((d) => { if (d !== null) desvio = d; if (running) passagemDeAno(); });
+  }
+  let feitos = new Set(); let marcado = null; let noAr = false; let aCarregar = false;
+  const larga = () => { if (!marcado) return; marcado.timers.forEach(clearTimeout); marcado.src.onended = null; try { marcado.src.stop(); } catch (e) { /* ainda não tocava */ } if (noAr) duckUp(); marcado = null; noAr = false; };
+  async function passagemDeAno() {
+    if (hora) await Promise.race([hora, new Promise((ok) => { setTimeout(ok, 5000); })]); // nada vai para o ar antes de saber a hora real
+    if (!running || aCarregar) return; // um de cada vez: nunca marca a mesma gravação duas vezes
+    if (marcado) { // o áudio parou entretanto (chamada, ecrã)? volta a acertar com o relógio
+      const falta = (marcado.quando - agora()) / 1000;
+      if (falta < 1.5 || Math.abs(marcado.t - ctx.currentTime - falta) < 0.15) return;
+      feitos.delete(marcado.id); larga();
+    }
+    const p = proximo(agora(), feitos); if (!p) return;
+    const l = ligacao; const { m } = p; feitos.add(m.id);
+    aCarregar = true; const buf = await fileBuffer(m.file); aCarregar = false;
+    if (!running || l !== ligacao) return;
+    if (!buf) { feitos.delete(m.id); return; } // sem rede: tenta outra vez daqui a 10 s
+    const quando = inicio(m); const falta = (quando - agora()) / 1000; const t = ctx.currentTime + Math.max(0, falta);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(voiceGain);
+    src.start(t, m.meio && falta < 0 ? -falta : 0);
+    const abre = () => { noAr = true; if (voiceSrc) { try { voiceSrc.stop(); } catch (e) { /* já parou */ } } if (window.speechSynthesis) window.speechSynthesis.cancel(); duckDown(); if (opts.onSay) opts.onSay(m.text); };
+    marcado = { id: m.id, src, t, quando, timers: [setTimeout(abre, Math.max(0, falta - 0.6) * 1000)] };
+    src.onended = () => { marcado = null; if (noAr) duckUp(); noAr = false; if (opts.onSay) opts.onSay(null); };
+    if (falta > 1.5) { feitos.delete(m.id); marcado.timers.push(setTimeout(() => feitos.add(m.id), (falta - 1) * 1000)); } // só conta como feito quando for mesmo para o ar
+  }
+
   // ---------- Sinal horário ----------
   function checkHour() {
     if (!running) return;
+    acerta(); passagemDeAno();
     const { hh, mm } = lisbonHour();
     // a edição fica pronta antes da hora: o servidor de voz pode demorar um minuto a acordar
     if (Number(mm) >= 53) edicaoPara(String((Number(hh) + 1) % 24).padStart(2, '0'));
     if (mm !== '00' || hh === lastHour) return;
     lastHour = hh;
+    if (festa(agora())) return;
     announceHour(hh);
     newsSummary({ hh });
   }
@@ -504,10 +539,13 @@ export function createIronWave(ctx, dest, opts = {}) {
       clearTimeout(whistleTimer); whistleTimer = setTimeout(whistle, 6000);
       applyFx();
       loop();
+      acerta();
+      if (vespera(Date.now())) MOMENTOS.forEach((m) => fileBuffer(m.file)); // guarda já no aparelho
+      passagemDeAno();
     },
     stop() {
       if (!running) return;
-      running = false;
+      running = false; larga(); feitos = new Set();
       clearInterval(hourTimer); hourTimer = null;
       clearTimeout(whistleTimer); clearTimeout(bulletinTimer); pending = [];
       synth.stop();
@@ -528,6 +566,7 @@ export function createIronWave(ctx, dest, opts = {}) {
     /** efeito AM e estática (guardados no aparelho) */
     get fx() { return { ...fx }; },
     setFx(next) { Object.assign(fx, next); saveFx(fx); applyFx(); },
+    testAnoNovo: () => (running ? say(MOMENTOS.map((m) => ({ text: m.text, file: m.file }))) : null),
     testHour: () => (running ? announceHour() : null),
     destroy() {
       this.stop(); synth.destroy();

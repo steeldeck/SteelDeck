@@ -8,6 +8,7 @@ _Última atualização: 2026-12-13 (Holotape: voltar, próximo EP, Player 1/2/3)
 - Numa sessão nova: `Artifact read` do URL antes de publicar (o ficheiro local da sessão anterior não existe).
 
 ## Feito recentemente
+- **IronWave, passagem de ano (v281)**: `src/radio/ironwave/anoNovo.js` marca 3 gravações no relógio do áudio, acertado pela hora do servidor do site (`acertaRelogio`) (23:50, 23:59 e contagem que começa às 23:59:44 com o zero às 00:00:00 de 1/1/2027); à meia-noite não há sinal horário nem noticiário. Só toca nessa data; os 3 `ano2027-*.mp3` podem sair depois.
 - **Holotape (SteelCine+/SatWave)**: botão voltar do Android (pasta/leitor/IPTV) regressa ao ecrã SteelCine+ (entrada `sdMedia` no histórico, `MediaTab.jsx`); em ecrã inteiro o 1.º voltar só sai do ecrã inteiro. Menu ≡ com "Voltar ao menu" fora do ecrã inicial.
   Barras VOLUME/BRILHO do ecrã inteiro passam a responder a tocar+arrastar em cima da barra (`dragBar` em `Player.jsx`).
   Fim do vídeo: cartão "PRÓXIMO EPISÓDIO" com contagem (ou "FIM DA PASTA" + Voltar ao menu); Definições > SteelCine+ (`src/media/CineSection.jsx`, settings `cineAuto`, `cineCountdown` 5/10/15/30).

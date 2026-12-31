@@ -72,6 +72,7 @@ const TEMPLATE = `
         <button type="button" data-rf="iwyellow">${tr('Testar Alerta Amarelo (Braga)')}</button>
         <button type="button" data-rf="iwred">${tr('Testar Alerta Vermelho (Braga)')}</button>
         <button type="button" data-rf="iwnews">${tr('Testar Resumo de Notícias')}</button>
+        <button type="button" data-rf="iwano">${tr('Testar Ano Novo')}</button>
       </div>
     </section>
     <section class="rf-right">
@@ -848,6 +849,7 @@ export function mountRadio(root, opts = {}) {
   on(el.iwhour, 'click', () => { if (ironOn()) iron.testHour(); });
   on(el.iwyellow, 'click', () => { if (ironOn()) iron.triggerAlert('yellow', 'Braga', 'Fortes chuvas das 18h até às 20h.', 'Precipitação'); });
   on(el.iwnews, 'click', () => { if (ironOn()) iron.newsSummary(); });
+  on(el.iwano, 'click', () => { if (ironOn()) iron.testAnoNovo(); });
   on(el.iwred, 'click', () => { if (ironOn()) iron.triggerAlert('red', 'Braga', '', 'Vento'); });
   on(window, IRONWAVE_ALERT_EVENT, (e) => { const d = e.detail || {}; if (ironOn()) iron.triggerAlert(d.level, d.district, d.message, d.type); });
   // notificações da app (tempo, alertas, greves): lidas em antena se a IronWave estiver a tocar
